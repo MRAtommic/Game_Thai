@@ -626,6 +626,7 @@ export function createCh5CharacterTexture(
   tex.generateMipmaps = false;
   tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
   return tex;
 }
 
@@ -760,6 +761,7 @@ export function createCh5BikeRiderTexture(frame = 0): THREE.CanvasTexture {
   tex.generateMipmaps = false;
   tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
   return tex;
 }
 

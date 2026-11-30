@@ -329,6 +329,7 @@ export class NorthernWorld {
     const tex = this.charFrames.get(kind)![0];
     const mat = new THREE.MeshStandardMaterial({
       map: tex,
+      transparent: true,
       alphaTest: 0.42,
       roughness: 0.72,
       metalness: 0.04,

@@ -3,8 +3,22 @@ import { isVoiceMuted, setVoiceMuted } from '../audio/VoiceActor';
 
 const UI_TRANS_KEY = 'reuan_chan_ui_transparent';
 const QUALITY_KEY = 'reuan_chan_graphics_quality';
+const DIALECT_KEY = 'reuan_chan_dialect_mode';
 
 export type GraphicsQuality = 'low' | 'medium' | 'high';
+export type DialectMode = 'local' | 'standard';
+
+export function getDialectMode(): DialectMode {
+  const stored = typeof localStorage !== 'undefined' ? localStorage.getItem(DIALECT_KEY) : null;
+  return stored === 'standard' ? 'standard' : 'local';
+}
+
+export function setDialectMode(mode: DialectMode): void {
+  if (typeof localStorage !== 'undefined') {
+    localStorage.setItem(DIALECT_KEY, mode);
+  }
+  window.dispatchEvent(new CustomEvent('reuan-dialect-changed', { detail: mode }));
+}
 
 export function getGraphicsQuality(): GraphicsQuality {
   const stored = typeof localStorage !== 'undefined' ? localStorage.getItem(QUALITY_KEY) : null;
@@ -94,6 +108,7 @@ export function bindSettingsMenu(sound?: SoundEngine): void {
   const syncStates = () => {
     markSegmented('seg-quality', getGraphicsQuality());
     markSegmented('seg-ui-trans', document.body.classList.contains('ui-transparent') ? '1' : '0');
+    markSegmented('seg-dialect', getDialectMode());
     const musicOn = getMusicOn();
     markSegmented('seg-music', musicOn ? 'on' : 'off');
     const mSpan = btnMusic?.querySelector('span');
@@ -149,6 +164,15 @@ export function bindSettingsMenu(sound?: SoundEngine): void {
     if (!btn) return;
     setUiTransparent(btn.dataset.val === '1');
     syncStates();
+  });
+
+  document.getElementById('seg-dialect')?.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.seg-btn');
+    const val = btn?.dataset.val;
+    if (val === 'local' || val === 'standard') {
+      setDialectMode(val);
+      syncStates();
+    }
   });
 
   document.getElementById('seg-sound')?.addEventListener('click', (e) => {

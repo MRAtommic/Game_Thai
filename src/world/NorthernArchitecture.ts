@@ -233,6 +233,10 @@ function makeTungTex(bodyHex: string, trimHex: string): THREE.CanvasTexture {
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
   return tex;
 }
 
@@ -271,6 +275,10 @@ function makeYiPengLanternTex(hueHex: string): THREE.CanvasTexture {
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
   return tex;
 }
 
@@ -360,6 +368,10 @@ function makeBuddhaAltarLannaTex(): THREE.CanvasTexture {
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
   return tex;
 }
 
@@ -432,6 +444,10 @@ function makeLannaSinghaTex(): THREE.CanvasTexture {
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
   return tex;
 }
 
@@ -1075,6 +1091,7 @@ export function buildNorthernLandmarks(outdoorGroup: THREE.Group): NorthernLandm
   const singhaTex = makeLannaSinghaTex();
   const singhaMat = new THREE.MeshStandardMaterial({
     map: singhaTex,
+    transparent: true,
     alphaTest: 0.4,
     roughness: 0.78,
     side: THREE.DoubleSide,
