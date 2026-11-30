@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { Ch5CharacterKind, createCh5CharacterTexture } from '../art/Chapter5Sprites';
+import { Ch5CharacterKind, createCh5BikeRiderTexture, createCh5CharacterTexture } from '../art/Chapter5Sprites';
 import { Ch5RoomId } from '../data/chapter5Data';
 import { TimePeriod, WeatherType } from '../types';
 import { getQualityPreset } from '../ui/SettingsMenu';
 import {
+  buildNorthernBikeMesh,
   buildNorthernInteriors,
   buildNorthernLandmarks,
   NorthernLandmarkHandles,
@@ -28,45 +29,43 @@ function makeGlowHaloTexture(innerColor: string, outerRgba: string): THREE.Canva
   return tex;
 }
 
-/** Soft feathered volumetric flashlight beam (zero hard edges or cone ring artifacts). */
+/** Soft radially feathered volumetric flashlight cone (smooth pixel falloff across every width). */
 function makeFeatheredBeamTexture(): THREE.CanvasTexture {
+  const w = 256;
+  const h = 128;
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 128;
+  c.width = w;
+  c.height = h;
   const ctx = c.getContext('2d')!;
-  ctx.clearRect(0, 0, 256, 128);
+  const img = ctx.createImageData(w, h);
+  const cy = h * 0.5;
 
-  const grad = ctx.createLinearGradient(0, 64, 256, 64);
-  grad.addColorStop(0, 'rgba(255, 248, 210, 0.55)');
-  grad.addColorStop(0.18, 'rgba(254, 240, 168, 0.28)');
-  grad.addColorStop(0.55, 'rgba(254, 230, 140, 0.09)');
-  grad.addColorStop(1, 'rgba(254, 220, 120, 0)');
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const tx = x / (w - 1);
+      // Cone half-width expands smoothly from flashlight bezel tip (5px) to wide spread (56px)
+      const halfSpan = 5 + tx * 51;
+      const dy = Math.abs(y - cy) / halfSpan;
+      if (dy >= 1) continue;
 
-  // Tapered soft beam silhouette masked cleanly inside canvas bounds
-  ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(4, 58);
-  ctx.lineTo(248, 6);
-  ctx.lineTo(248, 122);
-  ctx.lineTo(4, 70);
-  ctx.closePath();
-  ctx.clip();
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 256, 128);
+      const edgeSoft = Math.pow(Math.cos(dy * Math.PI * 0.5), 1.65);
+      const lengthFade = Math.pow(1 - tx, 1.85) * Math.min(1, tx * 16 + 0.15);
+      const alpha = Math.max(0, Math.min(1, edgeSoft * lengthFade * 0.42));
 
-  // Soft vertical edge feather mask so beam borders dissolve organically
-  const edgeMask = ctx.createLinearGradient(0, 0, 0, 128);
-  edgeMask.addColorStop(0, 'rgba(0,0,0,1)');
-  edgeMask.addColorStop(0.28, 'rgba(0,0,0,0)');
-  edgeMask.addColorStop(0.72, 'rgba(0,0,0,0)');
-  edgeMask.addColorStop(1, 'rgba(0,0,0,1)');
-  ctx.globalCompositeOperation = 'destination-out';
-  ctx.fillStyle = edgeMask;
-  ctx.fillRect(0, 0, 256, 128);
-  ctx.restore();
+      const idx = (y * w + x) * 4;
+      img.data[idx] = 255;
+      img.data[idx + 1] = 244;
+      img.data[idx + 2] = 196;
+      img.data[idx + 3] = Math.round(alpha * 255);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = false;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearFilter;
   return tex;
 }
 
@@ -89,6 +88,11 @@ export class NorthernWorld {
   private playerMesh!: THREE.Mesh;
   private playerDepthMat!: THREE.MeshDepthMaterial;
   private playerShadow!: THREE.Mesh;
+  private ridingBikeGroup!: THREE.Group;
+  private bikeWheels: THREE.Group[] = [];
+  private bikeCrank!: THREE.Group;
+  private bikeRiderFrames: THREE.CanvasTexture[] = [];
+  private nueaFlashFrames: THREE.CanvasTexture[] = [];
   private flashlightBeam!: THREE.Mesh;
   private flashlightLensGlow!: THREE.Sprite;
 
@@ -204,12 +208,20 @@ export class NorthernWorld {
       'nan_guard',
       'mae_ka_kad',
       'senior_ploy',
+      'cmu_boy_casual',
+      'cmu_girl_bob',
+      'cmu_girl_ponytail',
+      'cmu_boy_glasses',
+      'lanna_uncle',
+      'lanna_auntie',
       'palanquin_ghost',
       'jao_nang',
     ];
     kinds.forEach((k) => {
       this.charFrames.set(k, [0, 1, 2, 3].map((f) => createCh5CharacterTexture(k, f)));
     });
+    this.nueaFlashFrames = [0, 1, 2, 3].map((f) => createCh5CharacterTexture('nuea', f, true));
+    this.bikeRiderFrames = [0, 1, 2, 3].map((f) => createCh5BikeRiderTexture(f));
   }
 
   private buildLightsAndSky(): void {
@@ -388,6 +400,13 @@ export class NorthernWorld {
     this.scene.add(this.flashlightBeam, this.flashlightLensGlow, this.playerShadow);
     this.outdoorGroup.add(this.playerMesh);
 
+    const riderBike = buildNorthernBikeMesh();
+    this.ridingBikeGroup = riderBike.group;
+    this.bikeWheels = riderBike.wheels;
+    this.bikeCrank = riderBike.crank;
+    this.ridingBikeGroup.visible = false;
+    this.outdoorGroup.add(this.ridingBikeGroup);
+
     // Core story NPCs as lit 2.5D shadow-casting meshes anchored firmly to ground
     const addNpc = (id: string, kind: Ch5CharacterKind, x: number, z: number) => {
       const { mesh } = this.createLitCharMesh(kind, 1.48, 2.52);
@@ -411,17 +430,17 @@ export class NorthernWorld {
       z: number;
       curfewHide: boolean;
     }> = [
-      { kind: 'senior_ploy', minX: -108, maxX: -94, x: -100, dir: 1, speed: 1.35, z: -2.15, curfewHide: false },
-      { kind: 'nuea', minX: -92, maxX: -76, x: -87, dir: 1, speed: 1.15, z: -2.35, curfewHide: false },
-      { kind: 'mae_ka_kad', minX: -91, maxX: -77, x: -80, dir: -1, speed: 0.9, z: -2.05, curfewHide: false },
-      { kind: 'senior_ploy', minX: -88, maxX: -74, x: -78, dir: -1, speed: 0.0, z: -2.4, curfewHide: false }, // standing market shopper
-      { kind: 'senior_ploy', minX: -66, maxX: -48, x: -55, dir: -1, speed: 1.25, z: -2.2, curfewHide: false },
-      { kind: 'nuea', minX: -64, maxX: -40, x: -49, dir: 1, speed: 1.5, z: -2.45, curfewHide: true },
-      { kind: 'nuea', minX: -46, maxX: -24, x: -33, dir: -1, speed: 1.2, z: -2.25, curfewHide: true },
-      { kind: 'senior_ploy', minX: -17, maxX: -2, x: -11, dir: 1, speed: 1.1, z: -0.4, curfewHide: true }, // Ang Kaew stroller
-      { kind: 'nuea', minX: 14, maxX: 33, x: 24, dir: -1, speed: 1.3, z: -0.35, curfewHide: true }, // East pier student
-      { kind: 'senior_ploy', minX: -4, maxX: 12, x: 3, dir: 1, speed: 1.0, z: -0.5, curfewHide: true }, // Red Bridge dusk walker
-      { kind: 'mae_ka_kad', minX: 39, maxX: 55, x: 44, dir: 1, speed: 0.95, z: -2.2, curfewHide: true },
+      { kind: 'cmu_boy_casual', minX: -108, maxX: -94, x: -100, dir: 1, speed: 1.35, z: -2.15, curfewHide: false },
+      { kind: 'cmu_girl_ponytail', minX: -92, maxX: -76, x: -87, dir: 1, speed: 1.15, z: -2.35, curfewHide: false },
+      { kind: 'lanna_auntie', minX: -91, maxX: -77, x: -80, dir: -1, speed: 0.9, z: -2.05, curfewHide: false },
+      { kind: 'lanna_uncle', minX: -88, maxX: -74, x: -78, dir: -1, speed: 0.0, z: -2.4, curfewHide: false }, // standing market shopper
+      { kind: 'cmu_boy_glasses', minX: -66, maxX: -48, x: -55, dir: -1, speed: 1.25, z: -2.2, curfewHide: false }, // outside Doi Coffee
+      { kind: 'cmu_girl_bob', minX: -64, maxX: -40, x: -49, dir: 1, speed: 1.5, z: -2.45, curfewHide: true },
+      { kind: 'cmu_boy_casual', minX: -46, maxX: -24, x: -33, dir: -1, speed: 1.2, z: -2.25, curfewHide: true },
+      { kind: 'cmu_girl_ponytail', minX: -17, maxX: -2, x: -11, dir: 1, speed: 1.1, z: -0.4, curfewHide: true }, // Ang Kaew stroller
+      { kind: 'cmu_boy_glasses', minX: 14, maxX: 33, x: 24, dir: -1, speed: 1.3, z: -0.35, curfewHide: true }, // East pier student
+      { kind: 'cmu_girl_bob', minX: -4, maxX: 12, x: 3, dir: 1, speed: 1.0, z: -0.5, curfewHide: true }, // Red Bridge dusk walker
+      { kind: 'lanna_uncle', minX: 39, maxX: 55, x: 44, dir: 1, speed: 0.95, z: -2.2, curfewHide: true },
     ];
     walkerDefs.forEach((wd, idx) => {
       const built = this.createLitCharMesh(wd.kind, 1.42, 2.42);
@@ -618,7 +637,8 @@ export class NorthernWorld {
     showPalanquin: boolean,
     palanquinX: number,
     showJaoNang: boolean,
-    hideBikeProp: boolean
+    hideBikeProp: boolean,
+    isRidingBike = false
   ): void {
     this.animClock += dt;
 
@@ -635,20 +655,36 @@ export class NorthernWorld {
       this.outdoorGroup.add(this.playerMesh);
     }
 
-    // Surface elevation so player walks seamlessly onto the Ang Kaew pier & arched Red Bridge
+    // Surface elevation so player & bicycle walk/ride seamlessly onto Ang Kaew pier & arched Red Bridge
     const surfaceY = isOut ? this.surfaceHeightAt(playerX) : 0;
+    const riding = isRidingBike && isOut;
 
-    // Lit player character animation, shadow map update & grounded feet (0cm air gap!)
-    const frame = moving ? Math.floor(this.animClock * 7.5) % 4 : 0;
-    const tex = this.charFrames.get('nuea')![frame];
+    this.ridingBikeGroup.visible = riding;
+    this.ridingBikeGroup.position.set(playerX, 0.01 + surfaceY, 0.41);
+    this.ridingBikeGroup.scale.x = facing;
+    if (riding && moving) {
+      this.bikeWheels.forEach((w) => {
+        w.rotation.z -= 11.5 * dt;
+      });
+      this.bikeCrank.rotation.z -= 10.0 * dt;
+    }
+
+    // Lit player character animation (standing walk, raised flashlight pose OR seated pedaling pose!)
+    const frame = moving ? Math.floor(this.animClock * (riding ? 10 : 7.5)) % 4 : 0;
+    const tex = riding
+      ? this.bikeRiderFrames[frame]
+      : flashlightOn
+        ? this.nueaFlashFrames[frame]
+        : this.charFrames.get('nuea')![frame];
     const pMat = this.playerMesh.material as THREE.MeshStandardMaterial;
     if (pMat.map !== tex) {
       pMat.map = tex;
       this.playerDepthMat.map = tex;
     }
     this.playerMesh.scale.x = facing > 0 ? 1 : -1;
-    this.playerMesh.position.set(playerX, 1.24 + surfaceY, 0.45);
+    this.playerMesh.position.set(playerX, (riding ? 1.32 : 1.24) + surfaceY, 0.45);
     this.playerShadow.position.set(playerX, 0.025 + surfaceY, 0.45);
+    this.playerShadow.scale.set(riding ? 1.75 : 1.25, 0.68, 1);
 
     this.npcMeshes.forEach(({ mesh }) => {
       mesh.scale.x = playerX >= mesh.position.x ? 1 : -1;
@@ -690,9 +726,10 @@ export class NorthernWorld {
     this.rothDaengMesh.rotation.y = this.rothDaengDir > 0 ? 0 : Math.PI;
     this.landmarks.bikeGroup.visible = !hideBikeProp;
 
-    this.landmarks.waterTex.offset.x = (this.animClock * 0.025) % 1;
+    const windFactor = weather === 'storm' ? 2.8 : weather === 'windy' ? 2.1 : weather === 'rain' ? 1.5 : 1.0;
+    this.landmarks.waterTex.offset.x = (this.animClock * 0.025 * windFactor) % 1;
     this.landmarks.swayingLanterns.forEach((l, idx) => {
-      l.rotation.z = Math.sin(this.animClock * 1.9 + idx * 0.8) * 0.075;
+      l.rotation.z = Math.sin(this.animClock * 1.9 * windFactor + idx * 0.8) * (0.075 * Math.min(2.1, windFactor));
     });
     this.landmarks.candleFlames.forEach((f, idx) => {
       const s = 0.88 + Math.sin(this.animClock * 11 + idx * 2.1) * 0.18;
@@ -720,11 +757,24 @@ export class NorthernWorld {
       this.jaoNangMesh.position.y = 1.32 + Math.sin(this.animClock * 2.6) * 0.08;
     }
 
-    // Drifting mist & fireflies
+    // Drifting highland mist over Ang Kaew (thicker at dawn/morning & rain/storm!)
+    const periodNow = this.getTimePeriod(gameMinutes);
+    const mistOpacity =
+      !isOut
+        ? 0
+        : weather === 'rain' || weather === 'storm'
+          ? 0.56
+          : periodNow === 'dawn' || periodNow === 'morning'
+            ? 0.52
+            : periodNow === 'night'
+              ? 0.44
+              : 0.24;
     this.fogMistGroup.children.forEach((m, idx) => {
-      m.position.x = -24 + ((idx * 5.2 + this.animClock * 0.55) % 66);
+      m.position.x = -24 + ((idx * 5.2 + this.animClock * (weather === 'windy' || weather === 'storm' ? 1.15 : 0.55)) % 66);
+      const sp = m as THREE.Sprite;
+      if (sp.material) sp.material.opacity = mistOpacity;
     });
-    this.fireflyPoints.visible = isOut && (this.getTimePeriod(gameMinutes) === 'night' || this.getTimePeriod(gameMinutes) === 'evening');
+    this.fireflyPoints.visible = isOut && weather !== 'storm' && (periodNow === 'night' || periodNow === 'evening');
     if (this.fireflyPoints.visible) {
       const arr = (this.fireflyPoints.geometry.attributes.position as THREE.BufferAttribute).array as Float32Array;
       for (let i = 0; i < arr.length; i += 3) {
@@ -733,99 +783,170 @@ export class NorthernWorld {
       this.fireflyPoints.geometry.attributes.position.needsUpdate = true;
     }
 
-    // Dynamic Sky Gradient, Sunlight Shadows & Atmospheric Fog
+    // Dynamic Sky Gradient, Sunlight Shadows & Atmospheric Fog across Dawn / Morning / Noon / Evening / Night + Weather
     const h = (gameMinutes % 1440) / 60;
     const period = this.getTimePeriod(gameMinutes);
-    const skyKey = `${isOut ? period : 'interior'}`;
+    const isRainy = weather === 'rain' || weather === 'storm';
+    const skyKey = `${isOut ? period : 'interior'}_${isRainy ? weather : 'clear'}`;
     let fogHex = 0x5b8ec9;
     let ambInt = 0.55;
     let sunInt = 1.65;
+    let fogDensity = 0.0085;
+
     if (!isOut) {
       fogHex = 0x090d16;
       ambInt = 0.58;
       sunInt = 0.52;
+      fogDensity = 0.0055;
+      this.sunLight.color.setHex(0xfffbeb);
       if (this.lastSkyPeriod !== skyKey) this.paintSkyGradient('#020617', '#090d16', '#0f172a');
     } else if (period === 'night') {
-      fogHex = 0x090f1f;
+      fogHex = weather === 'storm' ? 0x050914 : 0x090f1f;
       ambInt = this.isTouch ? 0.42 : 0.34;
-      sunInt = 0.68; // crisp moonlight directional shadows!
-      if (this.lastSkyPeriod !== skyKey) this.paintSkyGradient('#020617', '#0a1428', '#162440');
+      sunInt = 0.68;
+      fogDensity = isRainy ? 0.019 : 0.015;
+      this.sunLight.color.setHex(0x93c5fd);
+      this.hemiLight.color.setHex(0x64748b);
+      if (this.lastSkyPeriod !== skyKey) {
+        this.paintSkyGradient(
+          isRainy ? '#020617' : '#020617',
+          isRainy ? '#0f172a' : '#0a1428',
+          isRainy ? '#1e293b' : '#162440'
+        );
+      }
     } else if (period === 'evening') {
-      fogHex = 0x6b3248;
-      ambInt = 0.52;
-      sunInt = 1.25;
-      if (this.lastSkyPeriod !== skyKey) this.paintSkyGradient('#1e1b4b', '#7c2d12', '#f97316');
+      fogHex = isRainy ? 0x475569 : 0x7c3a44;
+      ambInt = isRainy ? 0.44 : 0.56;
+      sunInt = isRainy ? 0.85 : 1.38;
+      fogDensity = isRainy ? 0.0145 : 0.01;
+      this.sunLight.color.setHex(isRainy ? 0xcbd5e1 : 0xfb923c);
+      this.hemiLight.color.setHex(isRainy ? 0x94a3b8 : 0xfdba74);
+      if (this.lastSkyPeriod !== skyKey) {
+        this.paintSkyGradient(
+          isRainy ? '#1e293b' : '#1e1b4b',
+          isRainy ? '#475569' : '#9a3412',
+          isRainy ? '#64748b' : '#fb923c'
+        );
+      }
     } else if (period === 'dawn') {
-      fogHex = 0x6f5a87;
-      ambInt = 0.54;
-      sunInt = 1.08;
-      if (this.lastSkyPeriod !== skyKey) this.paintSkyGradient('#1e293b', '#6d4c7d', '#fbbf24');
+      fogHex = isRainy ? 0x4b5563 : 0x8b6e9e;
+      ambInt = 0.56;
+      sunInt = isRainy ? 0.78 : 1.15;
+      fogDensity = isRainy ? 0.015 : 0.0125;
+      this.sunLight.color.setHex(0xfdba74);
+      this.hemiLight.color.setHex(0xe9d5ff);
+      if (this.lastSkyPeriod !== skyKey) {
+        this.paintSkyGradient(
+          isRainy ? '#1e293b' : '#1e293b',
+          isRainy ? '#475569' : '#7e3f6e',
+          isRainy ? '#94a3b8' : '#fbbf24'
+        );
+      }
+    } else if (period === 'morning') {
+      fogHex = isRainy ? 0x64748b : 0x7dd3fc;
+      ambInt = isRainy ? 0.52 : 0.64;
+      sunInt = isRainy ? 0.92 : 1.55;
+      fogDensity = isRainy ? 0.013 : 0.0105;
+      this.sunLight.color.setHex(isRainy ? 0xe2e8f0 : 0xfef3c7);
+      this.hemiLight.color.setHex(isRainy ? 0x94a3b8 : 0xbae6fd);
+      if (this.lastSkyPeriod !== skyKey) {
+        this.paintSkyGradient(
+          isRainy ? '#334155' : '#0284c7',
+          isRainy ? '#475569' : '#38bdf8',
+          isRainy ? '#94a3b8' : '#e0f2fe'
+        );
+      }
     } else {
-      if (this.lastSkyPeriod !== skyKey) this.paintSkyGradient('#1d4ed8', '#60a5fa', '#bae6fd');
+      // Noon (กลางวันแดดใสเมืองเหนือ)
+      fogHex = isRainy ? 0x64748b : 0x93c5fd;
+      ambInt = isRainy ? 0.54 : 0.68;
+      sunInt = isRainy ? 1.05 : 1.85;
+      fogDensity = isRainy ? 0.013 : 0.0075;
+      this.sunLight.color.setHex(isRainy ? 0xe2e8f0 : 0xffffff);
+      this.hemiLight.color.setHex(isRainy ? 0x94a3b8 : 0xdbeafe);
+      if (this.lastSkyPeriod !== skyKey) {
+        this.paintSkyGradient(
+          isRainy ? '#334155' : '#1d4ed8',
+          isRainy ? '#64748b' : '#60a5fa',
+          isRainy ? '#94a3b8' : '#dbeafe'
+        );
+      }
     }
     this.lastSkyPeriod = skyKey;
 
-    if (weather === 'rain' || weather === 'storm') {
-      ambInt *= 0.85;
+    if (weather === 'storm' && isOut && Math.random() < dt * 0.45) {
+      sunInt += 1.4; // atmospheric lightning glint during highland storms
     }
     (this.scene.fog as THREE.FogExp2).color.setHex(fogHex);
-    (this.scene.fog as THREE.FogExp2).density = isOut ? (period === 'night' ? 0.015 : 0.0085) : 0.0055;
+    (this.scene.fog as THREE.FogExp2).density = fogDensity;
     this.ambientLight.intensity = ambInt;
     this.sunLight.intensity = sunInt;
 
-    // Track directional key shadow camera with playerX so every roof, character & pillar casts real shadows
-    this.sunLight.position.set(playerX + 18, 24, 18);
+    // Track directional key shadow camera with playerX (dynamic midday vs sunset solar angle!)
+    const sunShift = period === 'dawn' ? -18 : period === 'morning' ? -8 : period === 'noon' ? 4 : 20;
+    const sunHeight = period === 'noon' ? 30 : period === 'morning' ? 24 : 18;
+    this.sunLight.position.set(playerX + sunShift, sunHeight, 18);
     this.sunLight.target.position.set(playerX, 0, -2);
     this.sunLight.target.updateMatrixWorld();
 
     // Celestial Orb + Halo + Drifting Clouds
     this.skyBackdrop.visible = isOut;
     this.skyBackdrop.position.x = this.smoothCamX;
-    this.sunMesh.visible = isOut && h >= 6 && h <= 18.2;
-    this.moonMesh.visible = isOut && (h > 18.2 || h < 6);
-    this.celestialHalo.visible = isOut;
-    this.starsPoints.visible = isOut && period === 'night';
+    this.sunMesh.visible = isOut && !isRainy && h >= 5.5 && h <= 18.6;
+    this.moonMesh.visible = isOut && !isRainy && (h > 18.6 || h < 5.5);
+    this.celestialHalo.visible = isOut && !isRainy;
+    this.starsPoints.visible = isOut && !isRainy && period === 'night';
     this.cloudGroup.visible = isOut;
+    const cloudSpeed = weather === 'storm' ? 1.35 : weather === 'windy' ? 0.95 : 0.45;
     this.cloudGroup.children.forEach((c, idx) => {
-      c.position.x = -125 + ((idx * 16 + this.animClock * 0.45) % 288);
+      c.position.x = -125 + ((idx * 16 + this.animClock * cloudSpeed) % 288);
     });
 
     if (this.sunMesh.visible) {
-      const ang = ((h - 6) / 12) * Math.PI;
-      this.sunMesh.position.set(this.smoothCamX + Math.cos(ang) * 26, 9 + Math.sin(ang) * 18, -44);
+      const ang = ((h - 5.5) / 13.1) * Math.PI;
+      this.sunMesh.position.set(this.smoothCamX - Math.cos(ang) * 28, 7 + Math.sin(ang) * 20, -44);
+      (this.sunMesh.material as THREE.MeshBasicMaterial).color.setHex(
+        period === 'evening' ? 0xf97316 : period === 'dawn' ? 0xfdba74 : 0xfef08a
+      );
       this.celestialHalo.position.copy(this.sunMesh.position);
-      this.celestialHalo.scale.set(18, 18, 1);
+      this.celestialHalo.scale.set(period === 'evening' ? 22 : 18, period === 'evening' ? 22 : 18, 1);
     } else if (this.moonMesh.visible) {
       this.moonMesh.position.set(this.smoothCamX - 10, 21, -44);
       this.celestialHalo.position.copy(this.moonMesh.position);
       this.celestialHalo.scale.set(13, 13, 1);
     }
 
-    // Rain particles
-    this.rainPoints.visible = isOut && (weather === 'rain' || weather === 'storm');
+    // Slanted Northern Highland Rain & Storm Particles
+    this.rainPoints.visible = isOut && isRainy;
     if (this.rainPoints.visible) {
       this.rainPoints.position.x = playerX;
       const arr = (this.rainPoints.geometry.attributes.position as THREE.BufferAttribute).array as Float32Array;
+      const fallSpeed = weather === 'storm' ? 21 : 15;
+      const driftSpeed = weather === 'storm' ? -4.2 : -1.6;
       for (let i = 0; i < arr.length; i += 3) {
-        arr[i + 1] -= dt * 15;
+        arr[i] += dt * driftSpeed;
+        arr[i + 1] -= dt * fallSpeed;
+        if (arr[i] < -22) arr[i] += 44;
         if (arr[i + 1] < 0) arr[i + 1] = 14;
       }
       this.rainPoints.geometry.attributes.position.needsUpdate = true;
     }
 
-    // Realistic SpotLight + Soft Feathered Additive Light Beam (zero hard edges!)
-    const beamY = 1.25 + surfaceY;
-    this.flashlight.position.set(playerX + facing * 0.4, beamY + 0.12, 1.75);
-    this.flashTarget.position.set(playerX + facing * 9.5, surfaceY + 0.6, -3.2);
-    this.flashlight.intensity = flashlightOn ? 8.5 : 0;
+    // Realistic SpotLight + Soft Radially Feathered Volumetric Beam starting directly at flashlight bezel tip!
+    const bezelX = playerX + facing * (riding ? 0.56 : 0.67);
+    const bezelY = (riding ? 0.96 : 1.42) + surfaceY;
+    this.flashlight.position.set(bezelX, bezelY + 0.05, 0.85);
+    this.flashTarget.position.set(playerX + facing * 10.2, surfaceY + 0.45, -2.6);
+    this.flashlight.intensity = flashlightOn ? 9.5 : 0;
 
     this.flashlightBeam.visible = flashlightOn;
     this.flashlightLensGlow.visible = flashlightOn;
     if (flashlightOn) {
-      this.flashlightBeam.position.set(playerX + facing * 4.65, beamY - 0.14, 0.55);
+      this.flashlightBeam.position.set(bezelX + facing * 4.35, bezelY - 0.14, 0.48);
       this.flashlightBeam.scale.x = facing > 0 ? 1 : -1;
-      this.flashlightBeam.rotation.z = facing > 0 ? -0.05 : 0.05;
-      this.flashlightLensGlow.position.set(playerX + facing * 0.42, beamY + 0.02, 0.56);
+      this.flashlightBeam.rotation.z = facing > 0 ? -0.055 : 0.055;
+      this.flashlightLensGlow.scale.set(0.28, 0.28, 1);
+      this.flashlightLensGlow.position.set(bezelX + facing * 0.04, bezelY, 0.49);
     }
     this.playerFillLight.position.set(playerX, 2.1 + surfaceY, 2.3);
 
@@ -846,6 +967,8 @@ export class NorthernWorld {
     window.removeEventListener('reuan-zoom-changed', this.onZoomHandler);
     window.removeEventListener('reuan-quality-changed', this.onQualityHandler);
     this.charFrames.forEach((arr) => arr.forEach((t) => t.dispose()));
+    this.nueaFlashFrames.forEach((t) => t.dispose());
+    this.bikeRiderFrames.forEach((t) => t.dispose());
     this.skyTex.dispose();
     this.renderer.dispose();
   }

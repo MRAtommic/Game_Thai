@@ -48,6 +48,7 @@ interface Ch3Flags {
   confrontedKongTwist: boolean;
   returnedChadaCrown: boolean;
   endingReached: EndingType | null;
+  checkedRestroom?: boolean;
 }
 
 interface Ch3SaveState {
@@ -101,6 +102,7 @@ const DEFAULT_CH3_FLAGS = (): Ch3Flags => ({
   confrontedKongTwist: false,
   returnedChadaCrown: false,
   endingReached: null,
+  checkedRestroom: false,
 });
 
 export class Chapter3Engine {
@@ -638,8 +640,8 @@ export class Chapter3Engine {
         floor: 0,
         x: 67.0,
         range: 3.6,
-        label: 'หลบเข้าอาคารห้องน้ำโรงเรียน (ที่ซ่อน)',
-        onInteract: () => this.enterHideSpot('อาคารห้องน้ำโรงเรียน'),
+        label: 'เดินเข้าไปในอาคารห้องน้ำนักเรียน (+67 ม.)',
+        onInteract: () => this.enterRoom('restroom', 0, 67.0),
       },
       {
         id: 'ch3_bball',
@@ -892,6 +894,36 @@ export class Chapter3Engine {
         range: 2.2,
         label: 'แท่นบูชาครูนาฏศิลป์ — คืนชฎาทอง & ปิดฉากความจริง',
         onInteract: () => this.interactMusicAltar(),
+      },
+
+      // INSIDE RESTROOM ('restroom')
+      {
+        id: 'restroom_exit',
+        floor: 0,
+        room: 'restroom',
+        x: -5.2,
+        range: 1.8,
+        label: 'เดินออกจากห้องน้ำนักเรียน',
+        onInteract: () => this.exitRoom(),
+      },
+      {
+        id: 'restroom_mirror',
+        floor: 0,
+        room: 'restroom',
+        x: -1.6,
+        range: 2.2,
+        label: 'ตรวจดูรอยลิปสติกบนกระจกอ่างล้างหน้า',
+        onInteract: () => this.interactRestroomMirror(),
+      },
+      {
+        id: 'restroom_stall',
+        floor: 0,
+        room: 'restroom',
+        x: 3.2,
+        range: 2.2,
+        getLabel: () => (this.ghostChase ? 'รีบเข้าซ่อนในห้องน้ำปิดประตูกลอน!!' : 'เข้าไปหลบซ่อนในห้องน้ำปิดประตูกลอน'),
+        label: 'หลบซ่อนในห้องน้ำปิดประตูกลอน',
+        onInteract: () => this.enterHideSpot('ห้องน้ำนักเรียนปิดประตูกลอน'),
       },
     ];
   }
@@ -1717,6 +1749,39 @@ export class Chapter3Engine {
     }
   }
 
+  private interactRestroomMirror(): void {
+    const f = this.state.flags;
+    if (f.checkedRestroom) {
+      this.adjustSanity(10);
+      this.showToast('ล้างหน้าเรียกสติที่อ่างล้างหน้า (+10 สติ) — รอยขูดปี 2554 ยังติดอยู่บนมุมกระจก');
+      return;
+    }
+    this.runHorrorMiniGame(
+      'stealth_search',
+      '🪞 เช็ดคราบฝ้าบนกระจกห้องน้ำที่แตกร้าว',
+      'น้ำจากก๊อกไหลออกมาเองเบาๆ! กดค้างเพื่อเช็ดกระจก — หยุดมือทันทีเมื่อเงาสะท้อนด้านหลังขยับ!',
+      () => {
+        f.checkedRestroom = true;
+        this.addClue('restroom_clue');
+        this.adjustSanity(20);
+        this.sound.playClueChime();
+        this.startDialogue([
+          {
+            speaker: 'ภีม',
+            role: 'หน้ากระจกอ่างล้างหน้าห้องน้ำนักเรียน',
+            portrait: 'player',
+            text: 'พอปาดไอน้ำออก... ตรงมุมกระจกมีรอยลิปสติกเก่าขูดซ่อนไว้เมื่อปี 2554: "ห้องดนตรีชั้น 3 มีคนเห็นทั้งหมด... อย่าเชื่อคำพูดครูหมวดศิลป์!" ชัดเลยว่ามีคนพยายามปิดปากดาวประกายในโรงเรียนนี้! (ลองกด [C] ถ่ายภาพไว้เป็นหลักฐานด้วยได้)',
+          },
+        ]);
+        this.saveGame();
+      },
+      () => {
+        this.adjustSanity(-12);
+        this.showToast('ก๊อกน้ำเปิดแรงกะทันหันและเงาชุดสไบวาบผ่านกระจกหลัง! (-12 สติ)', true);
+      }
+    );
+  }
+
   private openSleepModal(): void {
     this.openModal(
       'ห้องนอนของภีม — พักผ่อน & รอเวลา',
@@ -1752,6 +1817,13 @@ export class Chapter3Engine {
     this.sound.playCameraShutter();
     if (this.currentRoom === 'music_room' && Math.abs(this.state.x - 3.6) < 2.8) {
       this.interactMusicMirror();
+    } else if (this.currentRoom === 'restroom' && Math.abs(this.state.x - (-1.6)) < 2.6) {
+      if (!this.state.photos.includes('ภาพถ่ายรอยลิปสติกปี 2554 บนกระจกห้องน้ำ')) {
+        this.state.photos.push('ภาพถ่ายรอยลิปสติกปี 2554 บนกระจกห้องน้ำ');
+        this.adjustSanity(15);
+        this.saveGame();
+      }
+      this.showToast('📷 แชะ! ถ่ายภาพรอยลิปสติกบนกระจกห้องน้ำติดเงาชฎาลางๆ! (+15 สติ)');
     } else if (this.ghostChase || this.ghostShowTimer > 0) {
       if (!this.state.photos.includes('ภาพถ่ายผีนางรำกลางทางเดิน')) {
         this.state.photos.push('ภาพถ่ายผีนางรำกลางทางเดิน');
@@ -2230,7 +2302,7 @@ export class Chapter3Engine {
       'แผนผังโรงเรียนมัธยมจันทรารัตน์ & บ้านภีม',
       `
       <div class="map-floor"><strong>บ้านของภีม & ป้ายสองแถว (-124 .. -56)</strong><div style="font-size:0.84rem;color:#9fa6b8;margin-top:4px">บ้านภีม (-110) • จักรยาน (-104.5) • ป้ายสองแถว (-88)</div></div>
-      <div class="map-floor"><strong>ชั้น 0 — หน้าประตู อาคารเรียน โรงอาหาร ห้องน้ำ สนามบาส (-52 .. +124)</strong><div style="font-size:0.84rem;color:#9fa6b8;margin-top:4px">ประตู (-52) • ลุงมั่น (-44) • แก๊งไอ้ก้อง (-38.5) • บันไดขึ้นชั้น 1-3 (+33.2) • โรงอาหาร & สหกรณ์ (+50) • ห้องน้ำแยก (+67) • สนามบาส (+88) • ศาลตายาย (+112)</div></div>
+      <div class="map-floor"><strong>ชั้น 0 — หน้าประตู อาคารเรียน โรงอาหาร ห้องน้ำ สนามบาส (-52 .. +124)</strong><div style="font-size:0.84rem;color:#9fa6b8;margin-top:4px">ประตู (-52) • ลุงมั่น (-44) • แก๊งไอ้ก้อง (-38.5) • บันไดขึ้นชั้น 1-3 (+33.2) • โรงอาหาร & สหกรณ์ (+50) • ห้องน้ำนักเรียนเข้าด้านในได้ (+67) • สนามบาส (+88) • ศาลตายาย (+112)</div></div>
       <div class="map-floor"><strong>ชั้น 1: หอสมุด (+4) • ล็อกเกอร์ (+14/+28) • ห้องพักครู (+21.5)</strong></div>
       <div class="map-floor"><strong>ชั้น 2: ห้องเรียน ม.5/2 (+4) • ล็อกเกอร์ (+14) • ห้องน้ำหลบภัย (+25)</strong></div>
       <div class="map-floor"><strong>ชั้น 3: ห้องเก็บชุดหลบภัย (+8) • ห้องดนตรีไทยต้องคำสาป (+22)</strong></div>
@@ -2329,6 +2401,7 @@ export class Chapter3Engine {
       teacher_office: 21.5,
       classroom_2b: 4.0,
       music_room: 22.0,
+      restroom: 67.0,
     };
 
     let direction = '';

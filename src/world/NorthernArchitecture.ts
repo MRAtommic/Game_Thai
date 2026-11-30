@@ -17,6 +17,84 @@ import {
 } from './AyutthayaArchitecture';
 import { build25DBananaClump, build25DStreetTree } from './NatureModels';
 
+export interface NorthernBikeHandle {
+  group: THREE.Group;
+  wheels: THREE.Group[];
+  crank: THREE.Group;
+}
+
+/** Builds a detailed retro CMU bicycle facing +X with spinning spoked wheels, crankset, wicker basket & dynamo light. */
+export function buildNorthernBikeMesh(): NorthernBikeHandle {
+  const group = new THREE.Group();
+  const wheels: THREE.Group[] = [];
+
+  const frameMat = new THREE.MeshStandardMaterial({ color: '#dc2626', metalness: 0.48, roughness: 0.36 });
+  const tireMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.88 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', metalness: 0.82, roughness: 0.22 });
+  const seatMat = new THREE.MeshStandardMaterial({ color: '#451a03', roughness: 0.8 });
+  const basketMat = new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.85 });
+
+  [-0.58, 0.58].forEach((wx) => {
+    const wg = new THREE.Group();
+    wg.position.set(wx, 0.36, 0);
+
+    const tire = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.045, 8, 18), tireMat);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.018, 6, 18), rimMat);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.09, 8), rimMat);
+    hub.rotation.x = Math.PI / 2;
+    wg.add(tire, rim, hub);
+
+    // Metallic wheel spokes rotating with the tire
+    for (let s = 0; s < 4; s++) {
+      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.016, 0.016), rimMat);
+      spoke.rotation.z = (s * Math.PI) / 4;
+      wg.add(spoke);
+    }
+    group.add(wg);
+    wheels.push(wg);
+  });
+
+  // Classic diamond bicycle frame
+  addPartBox(group, 0.62, 0.06, 0.06, frameMat, 0.08, 0.78, 0); // top tube
+  const downTube = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.64, 6), frameMat);
+  downTube.position.set(0.18, 0.64, 0);
+  downTube.rotation.z = -0.82;
+  const seatTube = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.62, 6), frameMat);
+  seatTube.position.set(-0.16, 0.66, 0);
+  seatTube.rotation.z = 0.26;
+  const chainStay = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.54, 6), frameMat);
+  chainStay.position.set(-0.34, 0.42, 0);
+  chainStay.rotation.z = Math.PI / 2 - 0.14;
+  const seatStay = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.58, 6), frameMat);
+  seatStay.position.set(-0.38, 0.62, 0);
+  seatStay.rotation.z = -0.68;
+  const fork = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.84, 6), frameMat);
+  fork.position.set(0.46, 0.68, 0);
+  fork.rotation.z = 0.26;
+  group.add(downTube, seatTube, chainStay, seatStay, fork);
+
+  // Leather saddle + swept handlebars + woven basket + warm dynamo headlight
+  addPartBox(group, 0.28, 0.08, 0.19, seatMat, -0.22, 0.96, 0);
+  addPartBox(group, 0.16, 0.05, 0.48, rimMat, 0.4, 1.12, 0);
+  addPartBox(group, 0.08, 0.06, 0.12, rimMat, 0.36, 1.12, 0.22); // left grip
+  addPartBox(group, 0.08, 0.06, 0.12, rimMat, 0.36, 1.12, -0.22); // right grip
+  addPartBox(group, 0.28, 0.22, 0.3, basketMat, 0.58, 0.92, 0);
+  const headlight = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), new THREE.MeshBasicMaterial({ color: '#fef08a' }));
+  headlight.position.set(0.54, 0.78, 0);
+  group.add(headlight);
+
+  // Rotating center crankset & pedals
+  const crank = new THREE.Group();
+  crank.position.set(-0.06, 0.46, 0);
+  const gear = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.04, 12), rimMat);
+  gear.rotation.x = Math.PI / 2;
+  const crankArm = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.3, 0.18), tireMat);
+  crank.add(gear, crankArm);
+  group.add(crank);
+
+  return { group, wheels, crank };
+}
+
 export interface NorthernLandmarkHandles {
   bikeGroup: THREE.Group;
   waterTex: THREE.CanvasTexture;
@@ -750,27 +828,9 @@ export function buildNorthernLandmarks(outdoorGroup: THREE.Group): NorthernLandm
   bikeShed.add(shedRoof);
   outdoorGroup.add(bikeShed);
 
-  const bikeGroup = new THREE.Group();
-  bikeGroup.position.set(-98, 0.38, -2.6);
-  const frameMat = new THREE.MeshStandardMaterial({ color: '#dc2626', metalness: 0.45, roughness: 0.4 });
-  const tireMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.9 });
-  [-0.58, 0.58].forEach((wx) => {
-    const tire = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.045, 7, 16), tireMat);
-    tire.position.set(wx, 0, 0);
-    bikeGroup.add(tire);
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.08, 6), trimMat);
-    hub.rotation.x = Math.PI / 2;
-    hub.position.set(wx, 0, 0);
-    bikeGroup.add(hub);
-  });
-  addPartBox(bikeGroup, 0.85, 0.07, 0.07, frameMat, 0, 0.34, 0);
-  const fork = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.72, 6), frameMat);
-  fork.position.set(0.45, 0.34, 0);
-  fork.rotation.z = 0.32;
-  bikeGroup.add(fork);
-  addPartBox(bikeGroup, 0.18, 0.06, 0.45, trimMat, 0.46, 0.72, 0); // handlebars
-  addPartBox(bikeGroup, 0.28, 0.22, 0.28, new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.85 }), 0.62, 0.5, 0); // front basket
-  addPartBox(bikeGroup, 0.26, 0.09, 0.18, darkTeakMat, -0.3, 0.44, 0); // seat
+  const bikeHandle = buildNorthernBikeMesh();
+  const bikeGroup = bikeHandle.group;
+  bikeGroup.position.set(-98, 0, -2.55);
   outdoorGroup.add(bikeGroup);
 
   // ═══ 5. Kad Mua Night Market (x = -84) ═══
@@ -823,6 +883,7 @@ export function buildNorthernLandmarks(outdoorGroup: THREE.Group): NorthernLandm
   truckGroup.position.set(-70, 0, -2.3);
   const redPaint = new THREE.MeshStandardMaterial({ color: '#b91c1c', roughness: 0.35, metalness: 0.22 });
   const glassMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.15, metalness: 0.7 });
+  const tireMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.9 });
 
   // Chassis + cab hood + passenger roof + rear windows
   addPartBox(truckGroup, 4.35, 0.22, 1.85, darkIronMat, 0, 0.42, 0);
@@ -1357,19 +1418,43 @@ export function buildNorthernLandmarks(outdoorGroup: THREE.Group): NorthernLandm
     );
   }
 
-  // ═══ 15. CMU Fine Arts Sketch Studio & Student Plaza (x = -33) ═══
+  // ═══ 15. CMU Fine Arts Sketch Studio & Darkroom Building (x = -33) ═══
   const artPlaza = new THREE.Group();
-  artPlaza.position.set(-33, 0, -5.2);
-  addPartBox(artPlaza, 5.8, 0.2, 3.6, stoneMat, 0, 0.1, 0);
-  // Campus Notice Board & 3 wooden painting easels with canvases
-  addPartBox(artPlaza, 2.2, 1.4, 0.14, teakMat, -1.6, 1.35, -0.8);
-  addPartBox(artPlaza, 1.95, 1.15, 0.18, trimMat, -1.6, 1.35, -0.78);
-  [0.4, 1.6].forEach((ex) => {
-    addPartBox(artPlaza, 0.08, 1.45, 0.08, teakMat, ex, 0.75, 0.6);
-    addPartBox(artPlaza, 0.75, 0.65, 0.06, new THREE.MeshStandardMaterial({ color: '#fef3c7' }), ex, 1.25, 0.66);
+  artPlaza.position.set(-33, 0, -5.6);
+  addPartBox(artPlaza, 7.2, 0.35, 4.8, stoneMat, 0, 0.18, 0);
+  addPartBox(artPlaza, 6.4, 3.6, 3.8, teakMat, 0, 2.15, -0.4);
+  buildLannaTieredRoof(artPlaza, 0, 3.95, -0.4, 7.2, 4.5, roofSlateMat, goldMat, teakMat, 2);
+  const darkDoor = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.5, 2.2),
+    new THREE.MeshStandardMaterial({ map: createThaiDoorTexture('ห้องมืด', false) })
+  );
+  darkDoor.position.set(0, 1.45, 1.52);
+  artPlaza.add(darkDoor);
+  const darkSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.6, 0.72),
+    new THREE.MeshBasicMaterial({ map: makeAyutthayaSignTex('#2e0909', '#ef4444', '#fecaca', 'ห้องล้างฟิล์มวิจิตรฯ', 'Darkroom • กด [E] ล้างภาพ') })
+  );
+  darkSign.position.set(0, 3.15, 1.58);
+  artPlaza.add(darkSign);
+  // Framed CMU Notice Board & Painted Canvas Easels in front terrace
+  addPartBox(artPlaza, 2.0, 1.35, 0.14, darkTeakMat, -2.4, 1.25, 1.75);
+  const artNotice = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.8, 1.12),
+    new THREE.MeshBasicMaterial({ map: makeAyutthayaSignTex('#f8fafc', '#1e3a8a', '#1e293b', 'นิทรรศการวิจิตรศิลป์ มช.', 'ประกวดภาพถ่ายคืนเข้าพรรษา') })
+  );
+  artNotice.position.set(-2.4, 1.25, 1.84);
+  artPlaza.add(artNotice);
+  [1.75, 2.75].forEach((ex, ei) => {
+    addPartBox(artPlaza, 0.08, 1.4, 0.08, teakMat, ex, 0.72, 1.85);
+    const canvasPanel = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.8, 0.65),
+      new THREE.MeshStandardMaterial({ map: ei === 0 ? muralTex : roofLannaTex, roughness: 0.85 })
+    );
+    canvasPanel.position.set(ex, 1.22, 1.91);
+    artPlaza.add(canvasPanel);
   });
-  const artLight = new THREE.PointLight('#fde68a', 1.2, 9);
-  artLight.position.set(0, 2.4, 1.2);
+  const artLight = new THREE.PointLight('#fb7185', 1.4, 10);
+  artLight.position.set(0, 2.5, 2.2);
   artPlaza.add(artLight);
   outdoorGroup.add(artPlaza);
 
@@ -1729,6 +1814,35 @@ export function buildNorthernInteriors(): Map<Exclude<Ch5RoomId, 'outside'>, THR
   });
   addPartBox(wat, 0.55, 0.35, 0.45, brassMat, 2.2, 1.04, -3.45); // incense & offering table
   rooms.set('wat_chedi', wat);
+
+  // ── Room 5: ห้องล้างฟิล์มมืด (Darkroom) คณะวิจิตรศิลป์ ──
+  const darkMat = new THREE.MeshStandardMaterial({ color: '#1a0a0c', roughness: 0.92 });
+  const darkroom = createRoomShell(darkMat, tileMat, 'ออกลานคณะ', '#ef4444', 2.2);
+  addVolumetricShaft(darkroom, 2.0, 2.5, -3.6, '#ef4444', 0.14);
+  addCeilingLantern(darkroom, -1.6, 3.85, -1.9, '#ef4444');
+  addCeilingLantern(darkroom, 2.2, 3.85, -1.9, '#dc2626');
+
+  // Light Table on left side (-1.6)
+  addPartBox(darkroom, 1.85, 0.82, 1.0, darkTeakMat, -1.6, 0.41, -4.15);
+  addPartBox(darkroom, 1.35, 0.06, 0.78, new THREE.MeshBasicMaterial({ color: '#fef2f2' }), -1.6, 0.85, -4.15);
+
+  // Overhead Drying Wire with Hanging B&W / Red-tinted Photo Strips across room!
+  addPartBox(darkroom, 6.2, 0.03, 0.03, brassMat, 0.4, 3.15, -3.65);
+  const photoMat = new THREE.MeshStandardMaterial({ color: '#fda4af', roughness: 0.4 });
+  [-1.9, -0.9, 0.1, 1.1, 2.1].forEach((px, idx) => {
+    addPartBox(darkroom, 0.48, 0.64, 0.02, idx % 2 === 0 ? photoMat : plasterMat, px, 2.78, -3.65);
+  });
+
+  // Chemical Developing Sink & Photographic Enlarger at x = +2.2 (Interactable)
+  addPartBox(darkroom, 2.8, 0.88, 1.15, darkTeakMat, 2.2, 0.44, -4.15);
+  [1.35, 2.2, 3.05].forEach((tx, idx) => {
+    const trayCol = idx === 0 ? '#7f1d1d' : idx === 1 ? '#451a03' : '#1e293b';
+    addPartBox(darkroom, 0.62, 0.12, 0.56, new THREE.MeshStandardMaterial({ color: trayCol, roughness: 0.25 }), tx, 0.94, -4.1);
+  });
+  // Photo Enlarger column casting crimson beam
+  addPartBox(darkroom, 0.14, 1.1, 0.14, new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.6 }), 2.2, 1.42, -4.45);
+  addPartBox(darkroom, 0.36, 0.32, 0.44, new THREE.MeshStandardMaterial({ color: '#0f172a' }), 2.2, 1.85, -4.18);
+  rooms.set('darkroom', darkroom);
 
   return rooms;
 }

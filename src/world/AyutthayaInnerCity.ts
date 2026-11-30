@@ -507,6 +507,34 @@ export function buildAyutthayaInnerCity(
   pretaShadow.visible = false;
   scene.add(pretaShadow);
 
+  // Royal Physician Quarantine Pavilion & Soup Kitchen outside Ghost Gate (x = +171.5, z = -3.1)
+  const infX = 171.5;
+  addPartBox(scene, 5.6, 0.24, 3.0, darkWoodMat, infX, 0.12, -3.1);
+  [infX - 2.35, infX + 2.35].forEach((px) => {
+    addPartBox(scene, 0.2, 2.75, 0.2, darkWoodMat, px, 1.48, -1.85);
+    addPartBox(scene, 0.2, 2.75, 0.2, darkWoodMat, px, 1.48, -4.35);
+  });
+  addPartBox(scene, 5.0, 2.3, 1.8, terracottaWallMat, infX, 1.38, -3.45);
+  buildThaiTieredRoof(scene, infX, 2.95, -3.1, 6.2, 3.4, redTileMat, goldMat, greenTrimMat, 2);
+  const infDoor = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.28, 2.15),
+    new THREE.MeshStandardMaterial({ color: '#27120c', roughness: 0.85 })
+  );
+  infDoor.position.set(infX, 1.32, -2.53);
+  const infCauldron = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.38, 0.28, 0.45, 10),
+    ironMat
+  );
+  infCauldron.position.set(infX - 1.55, 0.45, -2.05);
+  const infSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.2, 0.68),
+    new THREE.MeshBasicMaterial({ map: makeAyutthayaSignTex('#451a03', '#f59e0b', '#fef3c7', 'โรงทานหมอหลวง & เรือนกักกัน', 'สมุดบัญชีสำเภา • ต้มยาสมุนไพร') })
+  );
+  infSign.position.set(infX, 2.65, -1.62);
+  const infLight = new THREE.PointLight('#fbbf24', 3.6, 14, 1.15);
+  infLight.position.set(infX, 2.4, -0.9);
+  scene.add(infDoor, infCauldron, infSign, infLight);
+
   // Evacuation Junk Fleet at East Canal Dock (+180)
   scene.add(buildJunkShipFn(180, 6.2, 'เรือสำเภาหลวงอพยพ', true));
 

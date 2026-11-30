@@ -34,7 +34,7 @@ export type { VillageMood };
 export const CH2_MIN_X = -118.0;
 export const CH2_MAX_X = 136.0;
 
-export type Ch2RoomId = 'outside' | 'stilt_house' | 'temple_sala' | 'kuti';
+export type Ch2RoomId = 'outside' | 'stilt_house' | 'temple_sala' | 'kuti' | 'midwife_hut';
 
 function paintSignTex(bg: string, border: string, textCol: string, line1: string, line2?: string): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -2153,6 +2153,38 @@ export class IsaanWorld {
         }
       }
     });
+
+    // 5) Abandoned Midwife's Hut deep in the Eastern Woods (กระต๊อบร้างหมอตำแยท้ายป่า x = +129.4)
+    const hutX = 129.4;
+    this.addBox(this.scene, 4.4, 0.26, 2.2, '#2d2219', hutX, 0.72, -2.35);
+    [-1.85, -0.6, 0.6, 1.85].forEach((hx) => {
+      this.addBox(this.scene, 0.16, 0.72, 0.16, '#271a11', hutX + hx, 0.36, -1.45);
+    });
+    const hutWalls = this.addBox(this.scene, 4.0, 2.25, 2.0, '#3b2b1e', hutX, 1.92, -2.42);
+    hutWalls.rotation.z = -0.025;
+    this.addThaiGableRoof(this.scene, hutX, 3.05, -2.42, 4.6, 2.45, 1.25, '#292524', '#57534e', '#1c1917');
+    for (let hs = 0; hs < 3; hs++) {
+      this.addBox(this.scene, 0.95, 0.14, 0.25, '#453121', hutX, 0.12 + hs * 0.24, -0.55 - hs * 0.24);
+    }
+    const hutDoor = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.12, 1.95),
+      new THREE.MeshStandardMaterial({ map: createThaiDoorTexture('กระต๊อบร้าง'), roughness: 0.9 })
+    );
+    hutDoor.position.set(hutX, 1.78, -1.4);
+    this.scene.add(hutDoor);
+    // Tattered black spell strips & warning board next to hut steps
+    [-1.4, 1.4].forEach((tx) => {
+      this.addBox(this.scene, 0.2, 0.78, 0.04, '#18181b', hutX + tx, 2.55, -1.36);
+    });
+    const hutSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.65, 0.52),
+      new THREE.MeshStandardMaterial({ map: paintSignTex('#18181b', '#65a30d', '#d9f99d', 'กระต๊อบร้างหมอตำแย') })
+    );
+    hutSign.position.set(hutX - 1.55, 1.85, -1.36);
+    this.scene.add(hutSign);
+    const hutGhostLight = new THREE.PointLight('#65a30d', 2.8, 12, 1.25);
+    hutGhostLight.position.set(hutX, 2.35, -0.4);
+    this.scene.add(hutGhostLight);
   }
 
   private buildSaiSinCircle(): void {
@@ -2226,8 +2258,22 @@ export class IsaanWorld {
       this.scene.add(g);
       this.roomGroups[room] = g;
 
-      const floorColor = room === 'stilt_house' ? '#6b472b' : room === 'temple_sala' ? '#d6d3d1' : '#cbd5e1';
-      const wallColor = room === 'stilt_house' ? '#8c623d' : room === 'temple_sala' ? '#f5f5f4' : '#e2e8f0';
+      const floorColor =
+        room === 'stilt_house'
+          ? '#6b472b'
+          : room === 'temple_sala'
+            ? '#d6d3d1'
+            : room === 'midwife_hut'
+              ? '#362a21'
+              : '#cbd5e1';
+      const wallColor =
+        room === 'stilt_house'
+          ? '#8c623d'
+          : room === 'temple_sala'
+            ? '#f5f5f4'
+            : room === 'midwife_hut'
+              ? '#453528'
+              : '#e2e8f0';
 
       const floor = new THREE.Mesh(
         new THREE.BoxGeometry(width, 0.28, 4.8),
@@ -2412,6 +2458,38 @@ export class IsaanWorld {
     const monkSprite = this.makeChar(this.charFrames.monk[0], 1.5, 2.24);
     monkSprite.position.set(1.8, 0.96, -0.85);
     kuti.add(monkSprite);
+
+    // 4) Abandoned Midwife's Hut Interior ('midwife_hut')
+    const midwifeHut = makeRoom('midwife_hut', '#84cc16', 1.85, 11.4);
+    // Tattered black Yantra cloth & rotten teak ceiling beam
+    this.addBox(midwifeHut, 11.0, 0.14, 0.16, '#271a11', 0, 3.3, -1.4);
+    [-2.4, 0.2, 2.8].forEach((yx) => {
+      this.addBox(midwifeHut, 0.65, 1.35, 0.04, '#18181b', yx, 2.1, -1.44);
+      this.addBox(midwifeHut, 0.48, 0.05, 0.05, '#a3e635', yx, 2.35, -1.41);
+    });
+    // Midwifery ledger table & faded white delivery bed with dark crimson stain (-0.6)
+    this.addBox(midwifeHut, 1.8, 0.14, 0.95, '#3b2b1e', -0.6, 0.68, -0.95);
+    [-1.4, 0.2].forEach((lx) => this.addBox(midwifeHut, 0.1, 0.65, 0.8, '#291c12', lx, 0.32, -0.95));
+    this.addBox(midwifeHut, 1.55, 0.05, 0.78, '#cbd5e1', -0.6, 0.77, -0.95);
+    this.addBox(midwifeHut, 0.55, 0.06, 0.42, '#7f1d1d', -0.4, 0.78, -0.92); // old bloodstain
+    this.addBox(midwifeHut, 0.36, 0.06, 0.26, '#eab308', -1.15, 0.79, -0.82); // old palm-leaf midwifery ledger
+    // Clay herb jars shelf (left of table)
+    this.addBox(midwifeHut, 1.15, 1.15, 0.42, '#453121', -2.6, 0.58, -1.15);
+    // Giant Earthenware Torso Vessel wrapped in ritual cloth at far right (+2.6)
+    const ritualJar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.42, 0.3, 0.96, 14),
+      new THREE.MeshStandardMaterial({ color: '#5c2818', roughness: 0.78 })
+    );
+    ritualJar.position.set(2.6, 0.48, -0.92);
+    midwifeHut.add(ritualJar);
+    this.addBox(midwifeHut, 0.94, 0.14, 0.94, '#f8fafc', 2.6, 0.94, -0.92); // white cloth lid
+    this.addBox(midwifeHut, 0.88, 0.18, 0.88, '#991b1b', 2.6, 0.52, -0.92); // red ritual band
+    const jarOrb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.14, 8, 8),
+      new THREE.MeshBasicMaterial({ color: '#bef264' })
+    );
+    jarOrb.position.set(2.6, 1.32, -0.92);
+    midwifeHut.add(jarOrb);
   }
 
   public getTimePeriod(gameMinutes: number): TimePeriod {

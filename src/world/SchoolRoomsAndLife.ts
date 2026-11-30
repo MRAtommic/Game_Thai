@@ -281,6 +281,36 @@ export function buildSchoolRooms(
   stageSpotlight.position.set(3.2, 4.1, 1.8);
   mr.add(stageSpotlight);
 
+  // 6. Enterable School Restroom ('restroom')
+  const rr = makeShell('restroom', 12.8, wallTex, '#cbd5e1', '#bae6fd', 2.4);
+  // Tiled blue lower wall dado
+  addBox(rr, 12.6, 1.45, 0.05, '#e0f2fe', 0, 0.72, -1.61, 0.35);
+  // Long tiled vanity sink counter + 3 basins + cracked mirror with faint crimson lipstick smear (-1.6)
+  addBox(rr, 3.6, 0.84, 0.62, '#f8fafc', -1.6, 0.42, -1.25, 0.3);
+  [-2.7, -1.6, -0.5].forEach((bx) => {
+    addBox(rr, 0.62, 0.08, 0.42, '#94a3b8', bx, 0.86, -1.24, 0.2);
+    addBox(rr, 0.06, 0.18, 0.08, '#475569', bx, 0.96, -1.45, 0.25);
+  });
+  addBox(rr, 3.4, 1.05, 0.05, '#475569', -1.6, 1.72, -1.58, 0.4);
+  addBox(rr, 3.25, 0.92, 0.04, '#bae6fd', -1.6, 1.72, -1.55, 0.12);
+  // Faint diagonal crack & red lipstick scrawl on mirror
+  addBox(rr, 0.75, 0.04, 0.02, '#991b1b', -1.65, 1.78, -1.52, 0.35).rotation.z = 0.08;
+  addBox(rr, 0.65, 0.025, 0.02, '#334155', -1.25, 1.65, -1.52, 0.2).rotation.z = -0.65;
+  // 3 Partitioned Restroom Stalls on right (+1.6, +3.2, +4.8)
+  [1.6, 3.2, 4.8].forEach((sx, si) => {
+    addBox(rr, 1.38, 2.05, 0.08, si === 1 ? '#0ea5e9' : '#0284c7', sx, 1.04, -0.68, 0.55);
+    addBox(rr, 0.08, 2.05, 0.95, '#e2e8f0', sx - 0.72, 1.04, -1.14, 0.6);
+    addBox(rr, 0.12, 0.08, 0.05, '#cbd5e1', sx + 0.45, 1.05, -0.63, 0.3);
+  });
+  addBox(rr, 0.08, 2.05, 0.95, '#e2e8f0', 5.52, 1.04, -1.14, 0.6);
+  // Wet-floor warning cone left of sinks (-3.8)
+  const wetCone = new THREE.Mesh(
+    new THREE.ConeGeometry(0.18, 0.52, 4),
+    new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.55 })
+  );
+  wetCone.position.set(-3.75, 0.26, -0.65);
+  rr.add(wetCone);
+
   return {
     classRoomStudentMeshes,
     classTeacherMesh,

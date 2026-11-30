@@ -12,6 +12,9 @@ export class SoundEngine {
   private initialized = false;
   private ayutthayaMusicTimer = 0.25;
   private ayutthayaMusicStep = 0;
+  private lannaMusicTimer = 0.22;
+  private lannaMusicStep = 0;
+  private lannaWindBellTimer = 3.2;
   private cricketTimer = 0;
   private ruralTimer = 2.5;
   private rotHaeBeatTimer = 0;
@@ -1700,5 +1703,197 @@ export class SoundEngine {
     gg.connect(this.masterGain);
     gong.start(now + 0.12);
     gong.stop(now + 1.5);
+  }
+
+  /**
+   * Authentic Northern Thai / Lanna Folk & Ceremonial Ensemble (สะล้อ ซอ ซึง & ปี่จุมล้านนา):
+   * Plucked Sueng lute, bowed Salor fiddle vibrato, Pi Jum reed harmony, temple gong & Sabat Chai drum.
+   */
+  public updateLannaMusic(
+    dt: number,
+    period: TimePeriod,
+    inTemple: boolean,
+    inDarkroom: boolean,
+    isPalanquin: boolean
+  ): void {
+    if (!this.ctx || !this.musicGain || !this.initialized || this.muted || !this.musicEnabled) return;
+
+    const isNightOrDusk = period === 'night' || period === 'evening';
+    this.lannaMusicTimer -= dt;
+    if (this.lannaMusicTimer > 0) return;
+
+    this.lannaMusicTimer = isPalanquin ? 0.23 : inDarkroom ? 0.48 : inTemple ? 0.45 : isNightOrDusk ? 0.4 : 0.34;
+    const now = this.ctx.currentTime;
+    const step = this.lannaMusicStep % 24;
+    this.lannaMusicStep++;
+    const out = this.musicGain;
+
+    // Lanna pentatonic motifs (Chiang Mai folk G/D pentatonic, melancholic nocturnal F#/C# Phrygian-Lanna, Sabat Chai minor tension)
+    const folkNotes = [
+      392, 440, 523.25, 587.33, 659.25, 587.33, 523.25, 440,
+      392, 523.25, 659.25, 783.99, 659.25, 587.33, 440, 392,
+      329.63, 392, 440, 523.25, 440, 392, 329.63, 293.66,
+    ];
+    const mistNotes = [
+      293.66, 329.63, 392, 440, 392, 349.23, 293.66, 261.63,
+      293.66, 392, 440, 523.25, 440, 349.23, 329.63, 293.66,
+      220, 261.63, 293.66, 329.63, 293.66, 261.63, 220, 196,
+    ];
+    const chaseNotes = [
+      392, 466.16, 523.25, 466.16, 587.33, 622.25, 587.33, 466.16,
+      392, 466.16, 622.25, 698.46, 622.25, 523.25, 466.16, 392,
+      349.23, 392, 466.16, 523.25, 466.16, 392, 349.23, 311.13,
+    ];
+    const freq = (isPalanquin ? chaseNotes : inTemple || isNightOrDusk || inDarkroom ? mistNotes : folkNotes)[step];
+
+    // 1) Sueng (ซึงล้านนา): crisp plucked wood-metal string + double-pick 'ซอยซึง' grace note in daytime folk
+    const playSuengNote = (t: number, noteFreq: number, peak: number) => {
+      if (!this.ctx) return;
+      const sueng = this.ctx.createOscillator();
+      const suengHarm = this.ctx.createOscillator();
+      const suengFlt = this.ctx.createBiquadFilter();
+      const suengGain = this.ctx.createGain();
+      sueng.type = 'triangle';
+      suengHarm.type = 'sine';
+      sueng.frequency.setValueAtTime(noteFreq, t);
+      suengHarm.frequency.setValueAtTime(noteFreq * 2, t);
+      suengFlt.type = 'lowpass';
+      suengFlt.frequency.setValueAtTime(isPalanquin ? 2600 : 2100, t);
+      suengFlt.frequency.exponentialRampToValueAtTime(620, t + 0.28);
+      suengGain.gain.setValueAtTime(0.0005, t);
+      suengGain.gain.linearRampToValueAtTime(peak, t + 0.008);
+      suengGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
+      sueng.connect(suengFlt);
+      suengHarm.connect(suengFlt);
+      suengFlt.connect(suengGain);
+      suengGain.connect(out);
+      sueng.start(t);
+      suengHarm.start(t);
+      sueng.stop(t + 0.36);
+      suengHarm.stop(t + 0.36);
+    };
+    const suengPeak = inDarkroom ? 0.032 : inTemple ? 0.042 : isPalanquin ? 0.062 : 0.058;
+    playSuengNote(now, freq, suengPeak);
+    if (!isNightOrDusk && !inDarkroom && !inTemple && !isPalanquin && step % 2 === 1) {
+      playSuengNote(now + 0.145, freq * 1.5, suengPeak * 0.45);
+    }
+
+    // 2) Salor (สะล้อ): expressive bowed fiddle with bow vibrato LFO every 3rd step
+    if (step % 3 === 0) {
+      const salor = this.ctx.createOscillator();
+      const vibLfo = this.ctx.createOscillator();
+      const vibGain = this.ctx.createGain();
+      const salorFlt = this.ctx.createBiquadFilter();
+      const sg = this.ctx.createGain();
+      salor.type = 'sawtooth';
+      salor.frequency.setValueAtTime(freq * 0.955, now);
+      salor.frequency.linearRampToValueAtTime(freq, now + 0.14);
+      vibLfo.frequency.value = 5.6;
+      vibGain.gain.value = 4.2;
+      vibLfo.connect(vibGain);
+      vibGain.connect(salor.frequency);
+      salorFlt.type = 'bandpass';
+      salorFlt.frequency.value = freq * 1.45;
+      salorFlt.Q.value = 2.6;
+      sg.gain.setValueAtTime(0.0005, now);
+      sg.gain.linearRampToValueAtTime(isPalanquin ? 0.048 : 0.036, now + 0.14);
+      sg.gain.exponentialRampToValueAtTime(0.0001, now + 0.88);
+      salor.connect(salorFlt);
+      salorFlt.connect(sg);
+      sg.connect(out);
+      salor.start(now);
+      vibLfo.start(now);
+      salor.stop(now + 0.92);
+      vibLfo.stop(now + 0.92);
+    }
+
+    // 3) Pi Jum (ปี่จุม): soft warm bamboo reed drone on every 6th step
+    if (step % 6 === 0) {
+      const pi = this.ctx.createOscillator();
+      const pg = this.ctx.createGain();
+      pi.type = 'sine';
+      pi.frequency.setValueAtTime(freq * 0.5, now);
+      pi.frequency.linearRampToValueAtTime(freq * 0.504, now + 0.55);
+      pg.gain.setValueAtTime(0.0005, now);
+      pg.gain.linearRampToValueAtTime(inDarkroom ? 0.025 : 0.038, now + 0.22);
+      pg.gain.exponentialRampToValueAtTime(0.0001, now + 1.35);
+      pi.connect(pg);
+      pg.connect(out);
+      pi.start(now);
+      pi.stop(now + 1.4);
+    }
+
+    // 4) Temple Gong (ฆ้องไชย) in sanctuaries/night + Sabat Chai (กลองสะบัดชัย) + Sawa Cymbals during Palanquin parade
+    if (step % 8 === 0 && (inTemple || isNightOrDusk || isPalanquin)) {
+      const gong = this.ctx.createOscillator();
+      const gg = this.ctx.createGain();
+      gong.type = 'sine';
+      gong.frequency.setValueAtTime(inTemple ? 196 : 146.83, now);
+      gg.gain.setValueAtTime(0.001, now);
+      gg.gain.linearRampToValueAtTime(inTemple ? 0.08 : 0.055, now + 0.025);
+      gg.gain.exponentialRampToValueAtTime(0.0001, now + 1.45);
+      gong.connect(gg);
+      gg.connect(out);
+      gong.start(now);
+      gong.stop(now + 1.5);
+    }
+
+    if (isPalanquin && (step % 2 === 0 || step % 6 === 3)) {
+      const drum = this.ctx.createOscillator();
+      const dg = this.ctx.createGain();
+      drum.type = 'triangle';
+      drum.frequency.setValueAtTime(step % 4 === 0 ? 115 : 88, now);
+      drum.frequency.exponentialRampToValueAtTime(40, now + 0.16);
+      dg.gain.setValueAtTime(0.001, now);
+      dg.gain.linearRampToValueAtTime(0.11, now + 0.01);
+      dg.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+      drum.connect(dg);
+      dg.connect(out);
+      drum.start(now);
+      drum.stop(now + 0.19);
+    } else if (!inDarkroom && step % 4 === 2) {
+      // Delicate Chhap / Sawa brass shimmer
+      const sawa = this.ctx.createOscillator();
+      const swg = this.ctx.createGain();
+      sawa.type = 'sine';
+      sawa.frequency.setValueAtTime(2840, now);
+      swg.gain.setValueAtTime(0.014, now);
+      swg.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+      sawa.connect(swg);
+      swg.connect(out);
+      sawa.start(now);
+      sawa.stop(now + 0.24);
+    }
+  }
+
+  /** Cool Chiang Mai pine wind chimes (กระดิ่งลม) & dusk crickets along Ang Kaew / Wat Chedi */
+  public updateLannaAmbience(dt: number, period: TimePeriod, isOutside: boolean, nearTemple: boolean): void {
+    if (!this.ctx || !this.masterGain || !this.initialized || this.muted || !isOutside) return;
+    this.lannaWindBellTimer -= dt;
+    if (this.lannaWindBellTimer > 0) return;
+
+    this.lannaWindBellTimer = nearTemple ? 2.8 + Math.random() * 2.5 : 4.2 + Math.random() * 4.0;
+    const now = this.ctx.currentTime;
+
+    if (nearTemple || Math.random() < 0.6) {
+      // Brass Lanna temple wind-bell harmonic cluster
+      const tones = [1567.98, 2093.0, 2637.02];
+      tones.forEach((f, idx) => {
+        const osc = this.ctx!.createOscillator();
+        const g = this.ctx!.createGain();
+        const t = now + idx * 0.09;
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f + Math.random() * 14, t);
+        g.gain.setValueAtTime(0.0005, t);
+        g.gain.linearRampToValueAtTime(nearTemple ? 0.022 : 0.012, t + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 1.15);
+        osc.connect(g);
+        g.connect(this.masterGain!);
+        osc.start(t);
+        osc.stop(t + 1.2);
+      });
+    } else if (period === 'night' || period === 'evening') {
+      this.playIsaanCicadaBuzz();
+    }
   }
 }

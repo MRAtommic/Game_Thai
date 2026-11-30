@@ -49,6 +49,7 @@ interface Ch2Flags {
   gaveAlmsMorning?: boolean;
   boughtFromTan?: boolean;
   soldFishToBua?: boolean;
+  checkedMidwifeHut?: boolean;
 }
 
 interface Ch2SaveState {
@@ -101,6 +102,7 @@ const DEFAULT_CH2_FLAGS = (): Ch2Flags => ({
   comfortedSisterCrisis: false,
   banishedKrasue: false,
   endingReached: null,
+  checkedMidwifeHut: false,
 });
 
 export class Chapter2Engine {
@@ -680,6 +682,16 @@ export class Chapter2Engine {
         onInteract: () => this.interactBoneUrnCemetery(),
       },
       {
+        id: 'ch2_midwife_hut_door',
+        x: 129.4,
+        range: 2.4,
+        label: 'แง้มประตูเข้าไปในกระต๊อบร้างหมอตำแยท้ายป่าช้า',
+        onInteract: () => {
+          this.sound.playDoorCreak();
+          this.enterRoom('midwife_hut', 129.4);
+        },
+      },
+      {
         id: 'ch2_takian',
         x: -96.5,
         range: 2.6,
@@ -865,6 +877,32 @@ export class Chapter2Engine {
         label: 'กราบนมัสการพูดคุยกับหลวงพี่',
         onInteract: () => this.interactLuangPhi(),
       },
+
+      // INSIDE ABANDONED MIDWIFE HUT ('midwife_hut')
+      {
+        id: 'midwife_exit',
+        room: 'midwife_hut',
+        x: -4.2,
+        range: 1.6,
+        label: 'เปิดประตูหนีออกจากกระต๊อบร้างสู่ป่าช้า',
+        onInteract: () => this.exitRoom(),
+      },
+      {
+        id: 'midwife_ledger',
+        room: 'midwife_hut',
+        x: -0.6,
+        range: 2.1,
+        label: 'อ่านสมุดข่อยทำคลอดเก่าแก่เมื่อ 20 ปีก่อน',
+        onInteract: () => this.interactMidwifeLedger(),
+      },
+      {
+        id: 'midwife_jar',
+        room: 'midwife_hut',
+        x: 2.6,
+        range: 2.1,
+        label: 'เปิดผ้าคลุมตรวจดู "ไหดินเผาขนาดใหญ่" มุมห้องมืด',
+        onInteract: () => this.interactMidwifeJar(),
+      },
     ];
   }
 
@@ -877,7 +915,7 @@ export class Chapter2Engine {
     }
     this.outsideReturnX = returnX;
     this.currentRoom = room;
-    this.state.x = room === 'temple_sala' ? -4.8 : room === 'stilt_house' ? -6.8 : -3.8;
+    this.state.x = room === 'temple_sala' ? -4.8 : room === 'stilt_house' ? -6.8 : room === 'midwife_hut' ? -3.4 : -3.8;
     this.playerZ = 0.65;
     this.facing = 1;
     this.updateHUD();
@@ -1393,6 +1431,59 @@ export class Chapter2Engine {
       return;
     }
     this.showToast('ตุ่มดินคลุมผ้าขาวใต้ถุนบ้านยายสายส่งกลิ่นคาวชื้นลอยออกมาจางๆ');
+  }
+
+  private interactMidwifeLedger(): void {
+    this.sound.playUIClick();
+    this.adjustSanity(10);
+    this.startDialogue([
+      {
+        speaker: 'สมุดข่อยทำคลอดเมื่อ 20 ปีก่อน',
+        role: 'บนโต๊ะไม้ผุในกระต๊อบร้างท้ายป่าช้า',
+        portrait: 'narrator',
+        text: '"วันเพ็ญเดือนสิบสอง ย่าบุญมานำชาวบ้านขับไล่แม่ครูหมอตำแยออกจากบ้านทุ่งกลางสายฝน... น้องสาวของแม่สายเสียเลือดตายคากระท่อมหลังนี้ ก่อนสิ้นใจแม่ครูสาบานว่าจะฝากอาคมดำไว้กับสายเลือดยายสายจนกว่าจะได้ชดใช้ด้วยลูกหลานเรือนนั้น!"',
+      },
+      {
+        speaker: 'หนุ่ม',
+        role: 'กำหมัดแน่นท่ามกลางความมืด',
+        portrait: 'player',
+        text: 'ที่แท้ยายสายไม่ได้ทำเพื่อความชั่วล้วนๆ แต่แค้นฝังใจเรื่องแม่กับน้องสาวที่ถูกไล่ต้อนเมื่อยี่สิบปีก่อน... ลองตรวจดูไหดินเผาขนาดใหญ่มุมห้องทางขวานั่นต่อซิ!',
+      },
+    ]);
+  }
+
+  private interactMidwifeJar(): void {
+    const f = this.state.flags;
+    if (f.checkedMidwifeHut) {
+      this.showToast('ไหดินเผาปิดผ้ายันต์ — คุณตรวจเก็บหลักฐานและเหรียญทำขวัญโบราณ (+80 ฿) ไปแล้ว');
+      return;
+    }
+    this.runHorrorMiniGame(
+      'stealth_search',
+      '🏺 แง้มผ้ายันต์ตรวจดู "ไหดินเผาขนาดใหญ่" ท้ายป่าช้า',
+      'กดค้างเพื่อค่อยๆ เปิดผ้าคลุมไหซ่อนอาคม — ระวังแสงเขียวจากมุมห้องและหยุดทันทีที่มีเสียงครางต่ำ!',
+      () => {
+        f.checkedMidwifeHut = true;
+        this.addClue('midwife_jar');
+        this.state.baht = (this.state.baht ?? 120) + 80;
+        this.adjustSanity(20);
+        this.sound.playCoinJingle();
+        this.updateExtraHud();
+        this.startDialogue([
+          {
+            speaker: 'หนุ่ม',
+            role: 'แง้มปากไหดินเผากลางแสงสีเขียวจางๆ',
+            portrait: 'player',
+            text: 'ยะเยือกสุดขีด... ข้างในไหมีคราบน้ำเหลืองเปื้อนผ้าซิ่นอาคมสำรองและรอยเล็บขูดรอบปากไห พร้อมถุงเงินพดด้วง/เหรียญเก่า (+80 ฿) — ที่นี่แหละคือจุดซ่อนร่างท่อนล่างของกระสือก่อนรุ่งสาง!',
+          },
+        ]);
+        this.saveGame();
+      },
+      () => {
+        this.adjustSanity(-15);
+        this.showToast('มือเย็นเฉียบคล้ายปลายเล็บเกี่ยวขอบไหจนต้องสะดุ้งถอย! (-15 สติ)', true);
+      }
+    );
   }
 
   private interactTempleSala(): void {
@@ -2123,7 +2214,7 @@ export class Chapter2Engine {
       <div class="map-floor"><strong>ตลาดใหญ่บ้านทุ่ง (-60 .. -24): ของกิน, ชาวบ้านเดินจับจ่าย & สืบคดี</strong><div style="font-size:0.84rem;color:#9fa6b8;margin-top:4px">ส้มตำแม่ลำไย (-57.8) • บ้านยายสาย (-52) • เขียงหมู (-44) • ป้าบัว (-36) • ตาชม (-28) • ท่ารถตลาด (-24.5)</div></div>
       <div class="map-floor"><strong>ย่านกลางทุ่ง (-20 .. +25): เรือนไม้หลังใหญ่, หอข่าว & สะพานหนองน้ำ</strong><div style="font-size:0.84rem;color:#9fa6b8;margin-top:4px">ดงกล้วยตานี (-20.5) • ยุ้งข้าว (-11.4) • หอกระจายข่าว (-8.6) • บ้านไม้ยกสูงของหนุ่ม (0 / บันได +5.9) • ตุ่มซ่อนตัว (+4.0) • เล้าไก่ (+10.2) • ศาลปู่ตา (+17.5) • ท่าน้ำ (+20.4) • สะพานไม้ & กอไผ่หลบภัย (+23.5)</div></div>
       <div class="map-floor"><strong>วัดป่าบ้านทุ่ง (+26.5 .. +59): เขตอภัยทาน & วงสายสิญจน์</strong><div style="font-size:0.84rem;color:#9fa6b8;margin-top:4px">ซุ้มมณฑป (+26.5) • วงสายสิญจน์ (+31.8) • พระอุโบสถเข้าด้านในได้ (+40.5) • กุฏิหลวงพี่ (+54.5)</div></div>
-      <div class="map-floor"><strong>งานวัด, อนามัย & ป่าช้า (+62 .. +125): ชิงช้าสวรรค์, อนามัย & โกศหมายเลข 4</strong><div style="font-size:0.84rem;color:#9fa6b8;margin-top:4px">ปาลูกโป่ง (+65.5) • ชิงช้าสวรรค์ (+76) • เวทีรำวง (+87.8) • อนามัยบ้านทุ่ง (+96) • ซุ้มป่าช้า (+103.5) • โกศหมายเลข 4 (+120.5)</div></div>
+      <div class="map-floor"><strong>งานวัด, อนามัย & ป่าช้า (+62 .. +134): ชิงช้าสวรรค์, โกศหมายเลข 4 & กระต๊อบร้าง</strong><div style="font-size:0.84rem;color:#9fa6b8;margin-top:4px">ปาลูกโป่ง (+65.5) • ชิงช้าสวรรค์ (+76) • เวทีรำวง (+87.8) • อนามัยบ้านทุ่ง (+96) • ซุ้มป่าช้า (+103.5) • โกศหมายเลข 4 (+120.5) • กระต๊อบร้างหมอตำแยเข้าด้านในได้ (+129.4)</div></div>
       `
     );
   }
@@ -2627,6 +2718,11 @@ export class Chapter2Engine {
       caption = 'ภาพชิงช้าไม้โรงเรียนประถมบ้านทุ่ง';
     } else if (this.currentRoom === 'outside' && Math.abs(x - 120.5) < 4.5) {
       caption = 'ภาพโกศบรรจุอัฐิหมายเลข 4 ท้ายป่าช้าวัด';
+    } else if (
+      (this.currentRoom === 'outside' && Math.abs(x - 129.4) < 4.5) ||
+      this.currentRoom === 'midwife_hut'
+    ) {
+      caption = 'ภาพกระต๊อบร้างหมอตำแย & ไหซ่อนร่างอาคมท้ายป่าช้า';
     }
 
     if (caption) {
@@ -2949,7 +3045,14 @@ export class Chapter2Engine {
       if (isMoving) {
         if (moveX !== 0) this.facing = moveX > 0 ? 1 : -1;
         const speed = this.ridingBike && this.currentRoom === 'outside' ? 10.8 : wantSprint ? 7.4 : 4.6;
-        const roomLimit = this.currentRoom === 'stilt_house' ? 7.1 : this.currentRoom === 'temple_sala' ? 6.0 : 5.1;
+        const roomLimit =
+          this.currentRoom === 'stilt_house'
+            ? 7.1
+            : this.currentRoom === 'temple_sala'
+              ? 6.0
+              : this.currentRoom === 'midwife_hut'
+                ? 4.7
+                : 5.1;
         const minX = this.currentRoom !== 'outside' ? -roomLimit : CH2_MIN_X;
         const maxX = this.currentRoom !== 'outside' ? roomLimit : CH2_MAX_X;
         this.state.x = Math.max(minX, Math.min(maxX, this.state.x + moveX * speed * dt));

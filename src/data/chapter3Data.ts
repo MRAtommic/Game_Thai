@@ -12,7 +12,8 @@ export type Ch3RoomId =
   | 'classroom_2b'
   | 'teacher_office'
   | 'library_room'
-  | 'music_room';
+  | 'music_room'
+  | 'restroom';
 
 export const CH3_ITEMS: Record<string, ItemDef> = {
   camera_phone: {
@@ -214,6 +215,13 @@ export const CH3_CLUES: Record<string, ClueDef> = {
       'ไอ้ก้องสารภาพว่าน้าวิไลใช้ให้หลอกเด็กใหม่ขึ้นชั้น 3 ล่อวิญญาณ ส่วนครูสมชายก็ติดสินบนเกรด 4 ให้ก้องคอยข่มขู่ทุกคนที่สืบคดีปี 2554!',
     category: 'occult',
   },
+  restroom_clue: {
+    id: 'restroom_clue',
+    title: 'รอยลิปสติกบนกระจกห้องน้ำนักเรียน',
+    detail:
+      'เหนืออ่างล้างหน้าในห้องน้ำนักเรียนมีรอยขูดสีแดงจางๆ เมื่อปี 2554: "ห้องดนตรีชั้น 3 มีคนเห็นทั้งหมด... อย่าเชื่อคำพูดครูหมวดศิลป์!" ชี้ให้เห็นว่าคนร้ายรู้เห็นตั้งแต่ก่อนดาวประกายสิ้นใจ',
+    category: 'suspect',
+  },
 };
 
 export const CH3_RULES: SchoolRuleDef[] = [
@@ -245,6 +253,7 @@ export function CH3_ZONE_NAMES(x: number, floor: number, room: Ch3RoomId): strin
   if (room === 'teacher_office') return 'ภายในห้องพักครูหมวดศิลปะ (ชั้น 1)';
   if (room === 'library_room') return 'ภายในหอสมุด & หอจดหมายเหตุ (ชั้น 1)';
   if (room === 'music_room') return 'ห้องดนตรีไทย & นาฏศิลป์ต้องคำสาป (ชั้น 3)';
+  if (room === 'restroom') return 'ภายในห้องน้ำนักเรียน (ชั้นล่างข้างโรงอาหาร)';
 
   if (floor === 1) return 'ระเบียงชั้น 1 อาคารเรียน — ห้องสมุด / ห้องพักครู / ล็อกเกอร์';
   if (floor === 2) return 'ระเบียงชั้น 2 อาคารเรียน — ห้อง ม.5/2 / ห้องน้ำ / ตู้ล็อกเกอร์';

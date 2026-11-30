@@ -27,6 +27,7 @@ interface Ch4Flags {
   riotStarted: boolean;
   sueaKhamDefeated: boolean;
   endingReached: EndingType | null;
+  inspectedInfirmaryManifest?: boolean;
 }
 
 interface Ch4SaveState {
@@ -62,6 +63,7 @@ const DEFAULT_CH4_FLAGS = (): Ch4Flags => ({
   riotStarted: false,
   sueaKhamDefeated: false,
   endingReached: null,
+  inspectedInfirmaryManifest: false,
 });
 
 export class Chapter4Engine {
@@ -899,6 +901,42 @@ export class Chapter4Engine {
       this.state.stamina = 100;
       this.bleedingTimer = 0;
       this.showToast('พักกายบนแคร่เรือนไทย หยุดเลือดออก & ฟื้น +30 เลือด!');
+    } else if (room === 'plague_infirmary') {
+      if (!this.state.flags.inspectedInfirmaryManifest) {
+        this.runHorrorMiniGame(
+          'stealth_search',
+          '📜 ตรวจค้นหีบสมุดข่อยบัญชีสินบนเรือสำเภา',
+          'หมอหลวงเฝ้าประตูอยู่ด้านนอก! กดค้างเพื่อแง้มหีบบัญชีลับ — หยุดมือทันทีเมื่อได้ยินเสียงฝีเท้า!',
+          () => {
+            this.state.flags.inspectedInfirmaryManifest = true;
+            this.addClue('ch4_clue_infirmary');
+            this.addItem('herb_medicine');
+            this.bleedingTimer = 0;
+            this.state.hp = Math.min(100, this.state.hp + 30);
+            this.state.sanity = Math.min(100, this.state.sanity + 25);
+            this.saveGame();
+            this.updateHUD();
+            this.startDialogue([
+              {
+                speaker: 'มั่น (พลิกสมุดข่อยบัญชีลับ)',
+                role: 'ในเรือนกักกันโรคห่านอกประตูผี',
+                portrait: 'player',
+                text: 'เจอแล้ว! สมุดบัญชีลงตราพระยาเจ้าท่า... ยอมรับเงินสินบนจากกัปตันสำเภาต่างชาติทั้งที่รู้ว่าคนเรือป่วยตายด้วยโรคห่า แถมสั่งขนศพมาโยนทิ้งหลุมรวมนอกกำแพงเพื่อปิดข่าว! (ได้ยาสมุนไพรหลวง & ฟื้น +30 เลือด)',
+              },
+            ]);
+          },
+          () => {
+            this.state.sanity = Math.max(0, this.state.sanity - 15);
+            this.updateHUD();
+            this.showToast('หมอหลวงเปิดม่านเข้ามาตรวจเตียงจนต้องรีบถอยออกมาก่อน (-15 สติ)');
+          }
+        );
+        return;
+      }
+      this.bleedingTimer = 0;
+      this.state.hp = Math.min(100, this.state.hp + 20);
+      this.updateHUD();
+      this.showToast('ซดน้ำสมุนไพรจากหม้อต้มหมอหลวง หยุดเลือดออก & ฟื้น +20 เลือด!');
     }
     this.saveGame();
   }
@@ -1074,6 +1112,9 @@ export class Chapter4Engine {
     }
     if (Math.abs(px - 136) < 3.0) {
       return { label: 'กราบหลวงตาคง (วัดไชยวัฒนาราม)', run: () => this.interactMonk() };
+    }
+    if (Math.abs(px - 171.5) < 3.0) {
+      return { label: 'เข้าภายในโรงทานหมอหลวง & เรือนกักกันโรคห่า (+171 ม.)', run: () => this.enterRoom('plague_infirmary', 171.5) };
     }
 
     // Pier boating prompt (narrow range so boat piers never mask building doorways; press [B] within 4.5m anytime)
@@ -1783,7 +1824,7 @@ export class Chapter4Engine {
       <div>🐘 <strong>+10 ถึง +35 ม. ประตูชัยกำแพงพระนคร & กองช้างศึก</strong> — ค่ายทหารขุนราม</div>
       <div>👑 <strong>+66 ม. พระบรมมหาราชวังอโยธยา</strong> — พระที่นั่งสรรเพชญ์ อุทยานสระบัว & สุพรรณหงส์</div>
       <div>🛕 <strong>+102 ถึง +136 ม. วัดพระศรีสรรเพชญ์ & วัดไชยฯ ๕ ยอด</strong> — เขตอภัยทานปลอดภัย</div>
-      <div>💀 <strong>+160 ม. ป่าช้าหลุมศพใหญ่ (หลังประตูผี) & +178 ม. กองสำเภาอพยพ</strong></div>
+      <div>💀 <strong>+160 ม. ป่าช้าหลุมศพใหญ่ (หลังประตูผี) • +171.5 ม. โรงทานหมอหลวง (เข้าด้านในได้) & +178 ม. กองสำเภาอพยพ</strong></div>
       <button type="button" class="primary-btn" id="map-open-mg" style="margin-top:6px">🎮 เปิดเล่นมินิเกมกรุงศรีอยุธยา (3 เกม) [J]</button>
     </div>`;
     document.getElementById('map-open-mg')?.addEventListener('click', () => this.openMiniGameHub());

@@ -9,7 +9,8 @@ export type Ch4RoomId =
   | 'noble_mansion'
   | 'garrison_fort'
   | 'royal_palace'
-  | 'temple_ubosot';
+  | 'temple_ubosot'
+  | 'plague_infirmary';
 
 export const CH4_ROOM_META: Record<
   Exclude<Ch4RoomId, 'outside'>,
@@ -70,6 +71,14 @@ export const CH4_ROOM_META: Record<
     camY: 3.15,
     actionX: 6.0,
     actionLabel: 'กราบพระประธานทองคำ & ตักน้ำพระพุทธมนต์ [E]',
+  },
+  plague_infirmary: {
+    name: 'ภายในโรงทานหมอหลวง & เรือนกักกันโรคห่า',
+    halfW: 8.6,
+    camZ: 13.0,
+    camY: 2.45,
+    actionX: 4.4,
+    actionLabel: 'ตรวจสมุดข่อยบัญชีสินบนสำเภา & หม้อยาหมอหลวง [E]',
   },
 };
 
@@ -403,6 +412,40 @@ export function buildAyutthayaInteriors(scene: THREE.Scene): Partial<Record<Ch4R
   peasant.visible = false;
   scene.add(peasant);
   rooms.peasant_house = peasant;
+
+  // =========================================================================
+  // 8) ROYAL PHYSICIAN QUARANTINE INFIRMARY (โรงทานหมอหลวง & เรือนกักกัน)
+  // =========================================================================
+  const infirmary = createRoomShell(8.6, 5.6, teakDarkMat, brickMat, teakMidMat, teakDarkMat, '#f59e0b', 2.8);
+  // Quarantine Patient Bamboo Cots with white linen sheets on left/center
+  [-2.6, 0.2].forEach((cx) => {
+    addPartBox(infirmary, 2.2, 0.42, 1.25, teakMidMat, cx, 0.21, -0.95);
+    addPartBox(infirmary, 2.0, 0.08, 1.05, whiteClothMat, cx, 0.44, -0.95);
+    addPartBox(infirmary, 0.42, 0.14, 0.72, redCarpetMat, cx - 0.72, 0.52, -0.95);
+  });
+  // Steaming Stone Herbal Cauldrons & Wooden Apothecary Cabinet
+  addPartBox(infirmary, 1.8, 2.35, 0.65, teakDarkMat, 2.4, 1.18, -1.65);
+  const herbPot = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.45, 0.34, 0.56, 12),
+    new THREE.MeshStandardMaterial({ color: '#451a03', roughness: 0.7 })
+  );
+  herbPot.position.set(4.4, 0.28, -0.8);
+  const steamOrb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.28, 8, 6),
+    new THREE.MeshBasicMaterial({ color: '#fde68a', transparent: true, opacity: 0.42 })
+  );
+  steamOrb.position.set(4.4, 0.82, -0.8);
+  // Royal Bribery Ledger Desk + Lacquered Palm-Leaf Scroll Chest (+4.4)
+  addPartBox(infirmary, 1.85, 0.82, 0.95, teakMidMat, 4.4, 0.41, -1.35);
+  addPartBox(infirmary, 0.65, 0.24, 0.42, redLacquerMat, 4.4, 0.94, -1.3);
+  addPartBox(infirmary, 0.42, 0.06, 0.28, goldMat, 4.95, 0.85, -1.25);
+  const physNpc = makeAyutthayaFigure('#f8fafc', '#1e293b', { hatCol: '#78350f' });
+  physNpc.position.set(3.2, 0, -0.35);
+  infirmary.add(herbPot, steamOrb, physNpc);
+  addExitDoorway(infirmary, -6.9, 5.6, teakMidMat, exitDarkMat);
+  infirmary.visible = false;
+  scene.add(infirmary);
+  rooms.plague_infirmary = infirmary;
 
   return rooms;
 }
