@@ -9,8 +9,13 @@ export type GraphicsQuality = 'low' | 'medium' | 'high';
 export type DialectMode = 'local' | 'standard';
 
 export function getDialectMode(): DialectMode {
-  const stored = typeof localStorage !== 'undefined' ? localStorage.getItem(DIALECT_KEY) : null;
-  return stored === 'standard' ? 'standard' : 'local';
+  if (typeof localStorage === 'undefined') return 'local';
+  const stored = localStorage.getItem(DIALECT_KEY);
+  if (stored !== 'standard' && stored !== 'local') {
+    localStorage.setItem(DIALECT_KEY, 'local');
+    return 'local';
+  }
+  return stored;
 }
 
 export function setDialectMode(mode: DialectMode): void {

@@ -27,6 +27,9 @@ let activeSerial = 0;
 let cachedVoices: SpeechSynthesisVoice[] = [];
 let ghostAudioCtx: AudioContext | null = null;
 const VOICE_MUTE_KEY = 'reuan_chan_voice_muted';
+if (typeof localStorage !== 'undefined' && localStorage.getItem(VOICE_MUTE_KEY) === null) {
+  localStorage.setItem(VOICE_MUTE_KEY, '0');
+}
 let voiceMuted = typeof localStorage !== 'undefined' && localStorage.getItem(VOICE_MUTE_KEY) === '1';
 
 export function isVoiceMuted(): boolean {
