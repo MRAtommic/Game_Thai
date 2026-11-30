@@ -321,6 +321,11 @@ export class Chapter5Engine {
       { id: 'wat_door', x: 113.2, range: 2.6, label: 'เข้าวิหารวัดพระธาตุเชิงดอย', onInteract: () => this.enterRoom('wat_chedi', 113.2) },
       { id: 'monk_lanna', x: 117, range: 2.5, label: 'กราบนมัสการพระครูบา', onInteract: () => this.interactMonk() },
       { id: 'bodhi_mound', x: 128, range: 3.0, label: 'ตรวจเนินดินใต้ต้นโพธิ์โบราณ', onInteract: () => this.interactBodhiMound() },
+      { id: 'forest_waterfall', x: 148, range: 3.2, label: '🌊 น้ำตกผาลาดดอยสุเทพ (ล้างหน้าเติมสติ / ถ่ายรูป)', onInteract: () => this.interactForestWaterfall() },
+      { id: 'mountain_pavilion', x: 154, range: 2.8, label: '🛖 ศาลาพักใจป่าดอย (พักเติมสติ + ชาร์จแบตโซลาร์)', onInteract: () => this.interactMountainPavilion() },
+      { id: 'doi_viewpoint', x: 168, range: 3.2, label: '🌄 จุดชมวิวทะเลหมอกดอยสุเทพ [E / C]', onInteract: () => this.interactDoiViewpoint() },
+      { id: 'wat_pa_monk', x: 191, range: 3.0, label: '🙏 กราบหลวงตาธุดงค์ วัดป่าผาธรรม (ฟังธรรม & ฟื้นสติ)', onInteract: () => this.interactWatPaMonk() },
+      { id: 'wat_pa_chedi', x: 202, range: 3.2, label: '🛕 ไหว้พระธาตุเจดีย์หินกลางป่า & เดินจงกรม', onInteract: () => this.interactWatPaChedi() },
 
       // Interiors
       { id: 'dorm_exit', room: 'dorm_room', x: -5.4, range: 1.8, label: 'ออกจากหอพักไปถนน มช.', onInteract: () => this.exitRoom() },
@@ -585,6 +590,8 @@ export class Chapter5Engine {
         <button class="secondary-btn" data-rt="6">🌉 อ่างแก้ว & สะพานแดง</button>
         <button class="secondary-btn" data-rt="46">📜 หอจดหมายเหตุล้านนา</button>
         <button class="secondary-btn" data-rt="113">🛕 วัดพระธาตุเชิงดอย</button>
+        <button class="secondary-btn" data-rt="148">🌲 น้ำตกผาลาด &amp; ทางขึ้นดอย (+148 ม.)</button>
+        <button class="secondary-btn" data-rt="182">🏔️ วัดป่าผาธรรมบนดอย (+182 ม.)</button>
       </div>
       `
     );
@@ -1289,7 +1296,22 @@ export class Chapter5Engine {
 
     if (this.currentRoom === 'outside') {
       if (this.palanquinActive || (this.isNightTime() && Math.abs(this.state.x - 6) < 10)) {
-        if (Math.abs(this.state.x - 6) < 10 && !f.tookDayPhotos) {
+        if (Math.abs(this.state.x - 148) < 6.5) {
+        this.interactForestWaterfall();
+        return;
+      }
+
+      if (Math.abs(this.state.x - 168) < 7.5) {
+        this.interactDoiViewpoint();
+        return;
+      }
+
+      if (Math.abs(this.state.x - 202) < 6.5) {
+        this.interactWatPaChedi();
+        return;
+      }
+
+      if (Math.abs(this.state.x - 6) < 10 && !f.tookDayPhotos) {
           f.tookDayPhotos = true;
           if (!this.state.photos.includes('ภาพสะพานแดงและดอยสุเทพยามเย็น')) {
             this.state.photos.push('ภาพสะพานแดงและดอยสุเทพยามเย็น');
@@ -1334,6 +1356,21 @@ export class Chapter5Engine {
         this.updateHUD();
         this.saveGame();
         this.showToast('📷 แชะ!! แฟลชกล้องเผยยันต์อักษรชาดโบราณซ่อนใต้ตะไคร่ซุ้มประตูโขง — ปลดล็อกเบาะแสลับ!');
+        return;
+      }
+
+      if (Math.abs(this.state.x - 148) < 6.5) {
+        this.interactForestWaterfall();
+        return;
+      }
+
+      if (Math.abs(this.state.x - 168) < 7.5) {
+        this.interactDoiViewpoint();
+        return;
+      }
+
+      if (Math.abs(this.state.x - 202) < 6.5) {
+        this.interactWatPaChedi();
         return;
       }
 
@@ -1711,13 +1748,15 @@ export class Chapter5Engine {
   private openMapModal(): void {
     this.sound.playUIClick();
     this.openModal(
-      'แผนผังเมืองเชียงใหม่ & เส้นทางขบวนเสลี่ยง (๒๕๐ ม.)',
+      'แผนผังเมืองเชียงใหม่ ดอยสุเทพ & วัดป่า (๓๒๔ ม.)',
       `
       <div class="map-floor"><strong>หอพัก มช. (-104) & กาดหมั้วคัวแลง (-84) & ท่ารถแดง (-70)</strong></div>
       <div class="map-floor"><strong>ศาลาธรรม (-44) — จุดหลบภัยศักดิ์สิทธิ์ & พี่พลอย (-60)</strong></div>
       <div class="map-floor"><strong>อ่างแก้ว & สะพานแดง (+6) — เส้นทางขบวนผีเสลี่ยงไร้หัวหลัง 19:30 น.</strong></div>
       <div class="map-floor"><strong>ลุงหนาน (+38) • หอจดหมายเหตุล้านนา (+46) • ประตูโขง (+70)</strong></div>
       <div class="map-floor"><strong>คุ้มหลวงเจ้านาง (+94) • วัดเชิงดอย (+117) • ต้นโพธิ์ (+128)</strong></div>
+      <div class="map-floor"><strong>🌲 ทางเดินขึ้นเขาดอยสุเทพ: น้ำตกผาลาด (+148) • ศาลาป่าดอย (+154) • จุดชมวิวดอย (+168)</strong></div>
+      <div class="map-floor"><strong>🛕 เขตอภัยทานยอดดอย: วัดป่าผาธรรม (+180..+194) • ธาตุเจดีย์หินกลางป่า (+202)</strong></div>
       `
     );
   }
@@ -1828,12 +1867,19 @@ export class Chapter5Engine {
       }
     }
 
+    if (this.currentRoom === 'outside' && this.state.x >= 178 && this.palanquinActive) {
+      this.palanquinActive = false;
+      this.palanquinCooldown = 16;
+      this.chaseBanner.classList.add('hidden');
+      this.showToast('เข้าสู่เขตอภัยทานวัดป่าผาธรรมแล้ว — ไอร้ายจากขบวนเสลี่ยงไม่อาจตามขึ้นมาได้!');
+    }
+
     const period = this.world.getTimePeriod(this.state.gameMinutes);
     this.sound.updateAmbience(dt, this.state.weather, period, this.state.sanity, 0, this.palanquinActive, false);
     this.sound.updateLannaMusic(
       dt,
       period,
-      this.currentRoom === 'wat_chedi',
+      this.currentRoom === 'wat_chedi' || (this.currentRoom === 'outside' && this.state.x >= 178),
       this.currentRoom === 'darkroom',
       this.palanquinActive
     );

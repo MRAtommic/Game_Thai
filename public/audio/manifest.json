@@ -1,0 +1,30 @@
+{
+  "sfx": {
+    "footstep_concrete": "",
+    "footstep_wood": "",
+    "footstep_wet": "",
+    "door_creak": "",
+    "thunder": "",
+    "scare": "",
+    "heartbeat": "",
+    "dog_howl": "",
+    "palanquin_drum": "",
+    "temple_bell": "",
+    "pickup": "",
+    "camera_shutter": "",
+    "bicycle_bell": ""
+  },
+  "ambience": {
+    "rain_loop": "",
+    "wind_loop": "",
+    "forest_night": ""
+  },
+  "bgm": {
+    "lanna_ambient": "",
+    "lanna_temple": "",
+    "lanna_chase": "",
+    "isaan_village": "",
+    "school_ambience": "",
+    "ayutthaya_river": ""
+  }
+}

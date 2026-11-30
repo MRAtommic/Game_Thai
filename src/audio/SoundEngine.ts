@@ -1,9 +1,11 @@
 import { TimePeriod, WeatherType } from '../types';
+import { SoundPackLoader } from './SoundPackLoader';
 
 export class SoundEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private musicGain: GainNode | null = null;
+  private pack = new SoundPackLoader();
   private rainGain: GainNode | null = null;
   private windGain: GainNode | null = null;
   private droneGain: GainNode | null = null;
@@ -45,16 +47,65 @@ export class SoundEngine {
     if (!AudioCtx) return;
 
     this.ctx = new AudioCtx();
+    const compressor = this.ctx.createDynamicsCompressor();
+    compressor.threshold.value = -16;
+    compressor.knee.value = 18;
+    compressor.ratio.value = 3.2;
+    compressor.attack.value = 0.012;
+    compressor.release.value = 0.22;
+    compressor.connect(this.ctx.destination);
+
     this.masterGain = this.ctx.createGain();
     this.masterGain.gain.value = this.muted ? 0 : 0.72;
-    this.masterGain.connect(this.ctx.destination);
+    this.masterGain.connect(compressor);
 
+    // Warm acoustic bus for Thai music (gentle 5.6kHz rolloff + lush natural room convolution reverb)
     this.musicGain = this.ctx.createGain();
     this.musicGain.gain.value = this.musicEnabled ? 0.85 : 0;
-    this.musicGain.connect(this.masterGain);
 
+    const musicWarmth = this.ctx.createBiquadFilter();
+    musicWarmth.type = 'lowpass';
+    musicWarmth.frequency.value = 5600;
+    musicWarmth.Q.value = 0.55;
+    this.musicGain.connect(musicWarmth);
+    musicWarmth.connect(this.masterGain);
+
+    const reverb = this.createRoomReverbNode(1.65, 2.8);
+    if (reverb) {
+      const wet = this.ctx.createGain();
+      wet.gain.value = 0.28;
+      musicWarmth.connect(reverb);
+      reverb.connect(wet);
+      wet.connect(this.masterGain);
+    }
+
+    this.pack.attach(this.ctx, this.masterGain, this.musicGain);
     this.setupAmbienceLayers();
     this.initialized = true;
+  }
+
+  private createRoomReverbNode(duration = 1.6, decay = 2.6): ConvolverNode | null {
+    if (!this.ctx) return null;
+    try {
+      const rate = this.ctx.sampleRate;
+      const len = Math.floor(rate * duration);
+      const ir = this.ctx.createBuffer(2, len, rate);
+      for (let ch = 0; ch < 2; ch++) {
+        const d = ir.getChannelData(ch);
+        let lp = 0;
+        for (let i = 0; i < len; i++) {
+          const env = Math.pow(1 - i / len, decay);
+          const raw = (Math.random() * 2 - 1) * env;
+          lp = lp * 0.72 + raw * 0.28; // warm timber/hall absorption
+          d[i] = lp;
+        }
+      }
+      const conv = this.ctx.createConvolver();
+      conv.buffer = ir;
+      return conv;
+    } catch {
+      return null;
+    }
   }
 
   public setMuted(muted: boolean): void {
@@ -190,8 +241,11 @@ export class SoundEngine {
       ? 0.22
       : Math.max(0, (70 - sanity) / 70) * 0.14 + (floor === 3 ? 0.06 : 0);
 
-    this.rainGain?.gain.setTargetAtTime(targetRain, now, 0.5);
-    this.windGain?.gain.setTargetAtTime(targetWind, now, 0.5);
+    const usedRainPack = this.pack.updateAmbienceLoop('rain_loop', targetRain);
+    const usedWindPack = this.pack.updateAmbienceLoop('wind_loop', targetWind);
+    this.pack.updateAmbienceLoop('forest_night', period === 'night' && floor === 0 ? 0.18 : 0);
+    this.rainGain?.gain.setTargetAtTime(usedRainPack ? 0 : targetRain, now, 0.5);
+    this.windGain?.gain.setTargetAtTime(usedWindPack ? 0 : targetWind, now, 0.5);
     this.droneGain?.gain.setTargetAtTime(Math.min(0.24, tension), now, 0.25);
 
     // Thrilling chase ostinato music
@@ -384,36 +438,45 @@ export class SoundEngine {
 
   public playFootstep(surface: 'concrete' | 'wood' | 'wet'): void {
     if (!this.ctx || !this.masterGain) return;
-    const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
+    const slot = surface === 'wood' ? 'footstep_wood' : surface === 'wet' ? 'footstep_wet' : 'footstep_concrete';
+    if (this.pack.playSfx(slot, 0.48, 0.08)) return;
 
-    if (surface === 'wood') {
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(140 + Math.random() * 25, now);
-      osc.frequency.exponentialRampToValueAtTime(55, now + 0.07);
-      gain.gain.setValueAtTime(0.11, now);
-    } else if (surface === 'wet') {
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(360 + Math.random() * 90, now);
-      osc.frequency.exponentialRampToValueAtTime(110, now + 0.06);
-      gain.gain.setValueAtTime(0.09, now);
-    } else {
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(110 + Math.random() * 20, now);
-      osc.frequency.exponentialRampToValueAtTime(42, now + 0.055);
-      gain.gain.setValueAtTime(0.1, now);
+    const now = this.ctx.currentTime;
+    // Organic filtered noise grit + soft muted heel thud (much less synthetic than bare sine sweeps)
+    const nBuf = this.createNoiseBuffer(0.09);
+    if (nBuf) {
+      const nSrc = this.ctx.createBufferSource();
+      nSrc.buffer = nBuf;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = surface === 'wet' ? 'bandpass' : 'lowpass';
+      bp.frequency.value = surface === 'wet' ? 1200 + Math.random() * 300 : surface === 'wood' ? 520 : 780;
+      bp.Q.value = surface === 'wet' ? 1.4 : 0.7;
+      const nGain = this.ctx.createGain();
+      nGain.gain.setValueAtTime(surface === 'wet' ? 0.08 : 0.055, now);
+      nGain.gain.exponentialRampToValueAtTime(0.0005, now + 0.075);
+      nSrc.connect(bp);
+      bp.connect(nGain);
+      nGain.connect(this.masterGain);
+      nSrc.start(now);
+      nSrc.stop(now + 0.085);
     }
 
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(surface === 'wood' ? 115 + Math.random() * 18 : 88 + Math.random() * 14, now);
+    osc.frequency.exponentialRampToValueAtTime(36, now + 0.055);
+    gain.gain.setValueAtTime(0.055, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
     osc.connect(gain);
     gain.connect(this.masterGain);
     osc.start(now);
-    osc.stop(now + 0.09);
+    osc.stop(now + 0.07);
   }
 
   public playThunder(): void {
     if (!this.ctx || !this.masterGain) return;
+    if (this.pack.playSfx('thunder', 0.85, 0.06)) return;
     const buf = this.createNoiseBuffer(2.8);
     if (!buf) return;
     const now = this.ctx.currentTime;
@@ -439,6 +502,7 @@ export class SoundEngine {
 
   public playDoorCreak(): void {
     if (!this.ctx || !this.masterGain) return;
+    if (this.pack.playSfx('door_creak', 0.68, 0.05)) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
@@ -559,6 +623,7 @@ export class SoundEngine {
 
   public playUIClick(): void {
     if (!this.ctx || !this.masterGain) return;
+    if (this.pack.playSfx('ui_click', 0.5, 0.03)) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
@@ -1335,7 +1400,12 @@ export class SoundEngine {
     isNight: boolean,
     inSanctuary: boolean
   ): void {
-    if (!this.ctx || !this.musicGain || !this.initialized || this.muted || !this.musicEnabled) return;
+    if (!this.ctx || !this.musicGain || !this.initialized || this.muted || !this.musicEnabled) {
+      this.pack.updateBgmLoop(null, 0);
+      return;
+    }
+
+    if (this.pack.updateBgmLoop('ayutthaya_river', 0.45)) return;
 
     const isWar = mood === 'riot' || mood === 'climax';
     const isSolemn = !inSanctuary && (mood === 'plague' || isNight) && !isWar;
@@ -1680,6 +1750,7 @@ export class SoundEngine {
   /** Deep Lanna processional drum & distant gong for Khabuan Daeng (Chapter 5). */
   public playPalanquinDrum(): void {
     if (!this.ctx || !this.masterGain || this.muted) return;
+    if (this.pack.playSfx('palanquin_drum', 0.78, 0.05)) return;
     const now = this.ctx.currentTime;
     const drum = this.ctx.createOscillator();
     const dg = this.ctx.createGain();
@@ -1716,7 +1787,13 @@ export class SoundEngine {
     inDarkroom: boolean,
     isPalanquin: boolean
   ): void {
-    if (!this.ctx || !this.musicGain || !this.initialized || this.muted || !this.musicEnabled) return;
+    if (!this.ctx || !this.musicGain || !this.initialized || this.muted || !this.musicEnabled) {
+      this.pack.updateBgmLoop(null, 0);
+      return;
+    }
+
+    const bgmSlot = isPalanquin ? 'lanna_chase' : inTemple ? 'lanna_temple' : 'lanna_ambient';
+    if (this.pack.updateBgmLoop(bgmSlot, isPalanquin ? 0.62 : 0.45)) return;
 
     const isNightOrDusk = period === 'night' || period === 'evening';
     this.lannaMusicTimer -= dt;

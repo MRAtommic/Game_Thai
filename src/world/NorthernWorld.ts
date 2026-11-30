@@ -7,11 +7,12 @@ import {
   buildNorthernBikeMesh,
   buildNorthernInteriors,
   buildNorthernLandmarks,
+  getNorthernSurfaceY,
   NorthernLandmarkHandles,
 } from './NorthernArchitecture';
 
 export const CH5_MIN_X = -116.0;
-export const CH5_MAX_X = 132.0;
+export const CH5_MAX_X = 208.0;
 
 function makeGlowHaloTexture(innerColor: string, outerRgba: string): THREE.CanvasTexture {
   const c = document.createElement('canvas');
@@ -256,10 +257,10 @@ export class NorthernWorld {
     this.skyTex = new THREE.CanvasTexture(this.skyCanvas);
     this.skyTex.colorSpace = THREE.SRGBColorSpace;
     this.skyBackdrop = new THREE.Mesh(
-      new THREE.PlaneGeometry(460, 130),
+      new THREE.PlaneGeometry(580, 140),
       new THREE.MeshBasicMaterial({ map: this.skyTex, depthWrite: false })
     );
-    this.skyBackdrop.position.set(8, 30, -48);
+    this.skyBackdrop.position.set(48, 30, -48);
     this.scene.add(this.skyBackdrop);
     this.paintSkyGradient('#020617', '#0f172a', '#1e293b');
 
@@ -411,7 +412,7 @@ export class NorthernWorld {
     // Core story NPCs as lit 2.5D shadow-casting meshes anchored firmly to ground
     const addNpc = (id: string, kind: Ch5CharacterKind, x: number, z: number) => {
       const { mesh } = this.createLitCharMesh(kind, 1.48, 2.52);
-      mesh.position.set(x, 1.24, z);
+      mesh.position.set(x, 1.24 + getNorthernSurfaceY(x), z);
       this.npcMeshes.set(id, { mesh, kind });
       this.outdoorGroup.add(mesh);
     };
@@ -419,6 +420,7 @@ export class NorthernWorld {
     addNpc('ploy', 'senior_ploy', -60, -1.5);
     addNpc('nan', 'nan_guard', 38, -1.7);
     addNpc('monk', 'monk_lanna', 117, -1.8);
+    addNpc('monk_watpa', 'monk_lanna', 191, -1.8);
 
     // Living Campus & Market Crowd (11 CMU students & Kad Mua villagers strolling around!)
     const walkerDefs: Array<{
@@ -442,6 +444,8 @@ export class NorthernWorld {
       { kind: 'cmu_boy_glasses', minX: 14, maxX: 33, x: 24, dir: -1, speed: 1.3, z: -0.35, curfewHide: true }, // East pier student
       { kind: 'cmu_girl_bob', minX: -4, maxX: 12, x: 3, dir: 1, speed: 1.0, z: -0.5, curfewHide: true }, // Red Bridge dusk walker
       { kind: 'lanna_uncle', minX: 39, maxX: 55, x: 44, dir: 1, speed: 0.95, z: -2.2, curfewHide: true },
+      { kind: 'cmu_boy_casual', minX: 138, maxX: 170, x: 150, dir: 1, speed: 1.05, z: -1.35, curfewHide: true },
+      { kind: 'lanna_auntie', minX: 181, maxX: 199, x: 188, dir: -1, speed: 0.8, z: -1.45, curfewHide: true },
     ];
     walkerDefs.forEach((wd, idx) => {
       const built = this.createLitCharMesh(wd.kind, 1.42, 2.42);
@@ -539,12 +543,13 @@ export class NorthernWorld {
     this.rainPoints.visible = false;
     this.scene.add(this.rainPoints);
 
-    // Warm Golden Fireflies around Ang Kaew, Forest & Bodhi Shrine
-    const ffCount = 120;
+    // Warm Golden Fireflies around Ang Kaew, Forest & Mountain Wat Pa
+    const ffCount = 150;
     const ffPos = new Float32Array(ffCount * 3);
     for (let i = 0; i < ffCount; i++) {
-      ffPos[i * 3] = -112 + Math.random() * 242;
-      ffPos[i * 3 + 1] = 0.4 + Math.random() * 3.4;
+      const fx = -112 + Math.random() * 320;
+      ffPos[i * 3] = fx;
+      ffPos[i * 3 + 1] = 0.4 + getNorthernSurfaceY(fx) + Math.random() * 3.4;
       ffPos[i * 3 + 2] = -7 + Math.random() * 8.5;
     }
     const ffGeo = new THREE.BufferGeometry();
@@ -609,12 +614,7 @@ export class NorthernWorld {
   }
 
   private surfaceHeightAt(x: number): number {
-    if (x < -18.5 || x > 34.5) return 0;
-    if (x >= -0.85 && x <= 12.85) {
-      const t = (x - 6) / 6.85;
-      return 0.64 + Math.max(0, 1 - t * t) * 0.42;
-    }
-    return 0.45;
+    return getNorthernSurfaceY(x);
   }
 
   public getTimePeriod(gameMinutes: number): TimePeriod {
@@ -886,13 +886,14 @@ export class NorthernWorld {
     // Track directional key shadow camera with playerX (dynamic midday vs sunset solar angle!)
     const sunShift = period === 'dawn' ? -18 : period === 'morning' ? -8 : period === 'noon' ? 4 : 20;
     const sunHeight = period === 'noon' ? 30 : period === 'morning' ? 24 : 18;
-    this.sunLight.position.set(playerX + sunShift, sunHeight, 18);
-    this.sunLight.target.position.set(playerX, 0, -2);
+    this.sunLight.position.set(playerX + sunShift, sunHeight + surfaceY, 18);
+    this.sunLight.target.position.set(playerX, surfaceY, -2);
     this.sunLight.target.updateMatrixWorld();
 
     // Celestial Orb + Halo + Drifting Clouds
     this.skyBackdrop.visible = isOut;
     this.skyBackdrop.position.x = this.smoothCamX;
+    this.skyBackdrop.position.y = 30 + surfaceY * 0.65;
     this.sunMesh.visible = isOut && !isRainy && h >= 5.5 && h <= 18.6;
     this.moonMesh.visible = isOut && !isRainy && (h > 18.6 || h < 5.5);
     this.celestialHalo.visible = isOut && !isRainy;
@@ -900,7 +901,7 @@ export class NorthernWorld {
     this.cloudGroup.visible = isOut;
     const cloudSpeed = weather === 'storm' ? 1.35 : weather === 'windy' ? 0.95 : 0.45;
     this.cloudGroup.children.forEach((c, idx) => {
-      c.position.x = -125 + ((idx * 16 + this.animClock * cloudSpeed) % 288);
+      c.position.x = -125 + ((idx * 20 + this.animClock * cloudSpeed) % 380);
     });
 
     if (this.sunMesh.visible) {
@@ -955,7 +956,7 @@ export class NorthernWorld {
     this.smoothCamX += (playerX - this.smoothCamX) * Math.min(1, dt * 8);
     const baseZ = this.zoomMode === 'ใกล้' ? 10.6 : this.zoomMode === 'กว้าง' ? 16.8 : 13.8;
     const zDist = baseZ / this.zoomFactor;
-    const camY = (this.zoomMode === 'ใกล้' ? 2.15 : this.zoomMode === 'กว้าง' ? 2.75 : 2.38) + surfaceY * 0.45;
+    const camY = (this.zoomMode === 'ใกล้' ? 2.15 : this.zoomMode === 'กว้าง' ? 2.75 : 2.38) + surfaceY * 0.96;
     const interiorY = 2.28;
     this.camera.position.set(this.smoothCamX, isOut ? camY : interiorY, isOut ? zDist : 9.0 / this.zoomFactor);
     this.camera.lookAt(this.smoothCamX, (isOut ? camY : interiorY) - 0.12, -0.5);

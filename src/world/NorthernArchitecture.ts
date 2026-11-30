@@ -583,6 +583,23 @@ function addLannaLanternPost(
   swayingLanterns.push(holder);
 }
 
+/** Shared surface height across road, Ang Kaew Red Bridge, and Doi Suthep Forest Temple climb. */
+export function getNorthernSurfaceY(x: number): number {
+  if (x >= -18.5 && x <= 34.5) {
+    if (x >= -0.85 && x <= 12.85) {
+      const t = (x - 6) / 6.85;
+      return 0.64 + Math.max(0, 1 - t * t) * 0.42;
+    }
+    return 0.45;
+  }
+  if (x > 132.0) {
+    if (x >= 164.0) return 5.4;
+    const p = (x - 132.0) / 32.0;
+    return (0.5 - 0.5 * Math.cos(Math.PI * p)) * 5.4;
+  }
+  return 0;
+}
+
 /** Builds all multi-part, textured 2.5D Chiang Mai / Lanna exterior landmarks & environment. */
 export function buildNorthernLandmarks(outdoorGroup: THREE.Group): NorthernLandmarkHandles {
   const grassTex = makeGrassGroundTex();
@@ -625,11 +642,11 @@ export function buildNorthernLandmarks(outdoorGroup: THREE.Group): NorthernLandm
 
   // ═══ 1. Ground Terrain, Textured Road & Campus Red-White Curbs ═══
   const terrain = new THREE.Mesh(
-    new THREE.PlaneGeometry(320, 68),
+    new THREE.PlaneGeometry(430, 78),
     new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.96 })
   );
   terrain.rotation.x = -Math.PI / 2;
-  terrain.position.set(8, -0.02, -4);
+  terrain.position.set(48, -0.02, -4);
   terrain.receiveShadow = true;
   outdoorGroup.add(terrain);
 
@@ -663,6 +680,8 @@ export function buildNorthernLandmarks(outdoorGroup: THREE.Group): NorthernLandm
     { x: -12, r: 52, h: 21.5, z: -28, col: '#152238' },
     { x: 54, r: 46, h: 18, z: -26, col: '#1d2d47' },
     { x: 108, r: 40, h: 15.5, z: -25, col: '#223452' },
+    { x: 168, r: 48, h: 23, z: -28, col: '#192a44' },
+    { x: 222, r: 44, h: 21, z: -26, col: '#1f324d' },
   ];
   ridgeDefs.forEach((rd) => {
     const m = new THREE.Mesh(
@@ -1537,6 +1556,227 @@ export function buildNorthernLandmarks(outdoorGroup: THREE.Group): NorthernLandm
     tuftTop.scale.set(1.2, 0.75, 1.0);
     bamGrp.add(tuftTop);
     outdoorGroup.add(bamGrp);
+  }
+
+  // ═══ 18. Mountain Climb, Highland Forest, Waterfall & Wat Pa Phra Tham (x = +132 .. +214) ═══
+  const earthTrailMat = new THREE.MeshStandardMaterial({ color: '#4d3b2b', roughness: 0.94 });
+  const mossyRockMat = new THREE.MeshStandardMaterial({ color: '#374151', roughness: 0.92 });
+  const cliffGreenMat = new THREE.MeshStandardMaterial({ color: '#1b3821', roughness: 0.96 });
+  const thatchMat = new THREE.MeshStandardMaterial({ color: '#785a3a', roughness: 0.92 });
+
+  // Continuous sloped mountain road & rocky hillside foundation from x=132 (y=0) to x=216 (y=5.4)
+  const segW = 2.0;
+  for (let mx = 132; mx < 216; mx += segW) {
+    const cx = mx + segW * 0.5;
+    const yL = getNorthernSurfaceY(mx);
+    const yR = getNorthernSurfaceY(mx + segW);
+    const yMid = (yL + yR) * 0.5;
+    const slope = Math.atan2(yR - yL, segW);
+    const segLen = Math.hypot(segW, yR - yL) + 0.08;
+
+    // Earthen walking path surface aligned with getNorthernSurfaceY
+    const pathSlab = new THREE.Mesh(new THREE.BoxGeometry(segLen, 0.24, 5.2), earthTrailMat);
+    pathSlab.position.set(cx, yMid - 0.1, 0.1);
+    pathSlab.rotation.z = slope;
+    pathSlab.receiveShadow = true;
+    outdoorGroup.add(pathSlab);
+
+    // Underlying hillside earthen/rock fill so no gap appears underneath the elevated mountain trail
+    if (yMid > 0.05) {
+      const hillMass = new THREE.Mesh(new THREE.BoxGeometry(segW + 0.15, yMid + 0.2, 22), cliffGreenMat);
+      hillMass.position.set(cx, (yMid - 0.2) * 0.5, -5.2);
+      outdoorGroup.add(hillMass);
+
+      // Trailside stone stepping border + timber safety rail every few meters along climb
+      if (mx < 166 && Math.round(mx) % 4 === 0) {
+        addPartBox(outdoorGroup, 0.14, 0.85, 0.14, darkTeakMat, cx, yMid + 0.42, -2.2);
+        addPartBox(outdoorGroup, 2.4, 0.1, 0.1, teakMat, cx, yMid + 0.78, -2.2).rotation.z = slope;
+      }
+    }
+  }
+
+  // Dense Doi Suthep Forest Pines, Giant Ferns & Bamboo along the Mountain Ascent (134 .. 214)
+  for (let fx = 134; fx <= 214; fx += 4.6) {
+    // Keep clear in front of Waterfall (148), Sala (154), Viewpoint (168), Wat Pa Gate (180), Meditation Hall (192), Chedi (202)
+    if (
+      Math.abs(fx - 148) < 3.4 ||
+      Math.abs(fx - 154) < 3.0 ||
+      Math.abs(fx - 168) < 4.0 ||
+      Math.abs(fx - 180) < 2.6 ||
+      Math.abs(fx - 192) < 5.2 ||
+      Math.abs(fx - 202) < 3.2
+    ) {
+      continue;
+    }
+    const sy = getNorthernSurfaceY(fx);
+    const zBack = -4.6 - (Math.abs(fx * 3) % 3) * 1.4;
+    const mTree = build25DStreetTree({ dark: Math.round(fx) % 2 === 0, scale: 1.08 + (Math.abs(fx) % 3) * 0.22 });
+    mTree.position.set(fx, sy, zBack);
+    outdoorGroup.add(mTree);
+
+    // Tall mountain pine silhouette further up the slope
+    const pTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 3.2, 6), darkTeakMat);
+    pTrunk.position.set(fx + 1.4, sy + 1.6, zBack - 3.6);
+    const pCone = new THREE.Mesh(new THREE.ConeGeometry(1.45, 4.4, 7), cliffGreenMat);
+    pCone.position.set(fx + 1.4, sy + 4.4, zBack - 3.6);
+    outdoorGroup.add(pTrunk, pCone);
+  }
+
+  // Landmarks 18A: Phalat Highland Forest Waterfall & Mountain Stream (x = +148)
+  {
+    const wfY = getNorthernSurfaceY(148);
+    const wfGrp = new THREE.Group();
+    wfGrp.position.set(148, wfY, -5.2);
+    // Rocky granite cliff boulders flanking waterfall
+    [-1.4, 0, 1.5].forEach((rx, ri) => {
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.5 + (ri === 1 ? 0.55 : 0), 1), mossyRockMat);
+      rock.position.set(rx, ri === 1 ? 2.4 : 1.1, -0.5);
+      rock.scale.set(1.2, ri === 1 ? 1.85 : 1.0, 0.9);
+      wfGrp.add(rock);
+    });
+    // Cascading mountain waterfall sheet + turquoise plunge pool
+    const fallMat = new THREE.MeshBasicMaterial({ color: '#7dd3fc', transparent: true, opacity: 0.78 });
+    const cascade = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 3.8), fallMat);
+    cascade.position.set(0, 1.9, 0.52);
+    const pool = new THREE.Mesh(
+      new THREE.CircleGeometry(2.3, 18),
+      new THREE.MeshStandardMaterial({ map: waterTex, color: '#38bdf8', roughness: 0.2, metalness: 0.4 })
+    );
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.set(0, 0.08, 1.5);
+    const wfLight = new THREE.PointLight('#38bdf8', 1.4, 11);
+    wfLight.position.set(0, 1.8, 1.8);
+    wfGrp.add(cascade, pool, wfLight);
+    outdoorGroup.add(wfGrp);
+  }
+
+  // Landmarks 18B: Trailside Forest Rest Pavilion (ศาลาพักใจป่าดอย x = +154)
+  {
+    const slY = getNorthernSurfaceY(154);
+    const forestSala = new THREE.Group();
+    forestSala.position.set(154, slY, -4.3);
+    [-1.4, 1.4].forEach((px) => {
+      addPartBox(forestSala, 0.16, 2.8, 0.16, darkTeakMat, px, 1.4, -1.0);
+      addPartBox(forestSala, 0.16, 2.8, 0.16, darkTeakMat, px, 1.4, 1.0);
+    });
+    addPartBox(forestSala, 3.4, 0.3, 2.5, teakMat, 0, 0.35, 0);
+    addPartBox(forestSala, 2.4, 0.12, 0.55, teakMat, 0, 0.85, 0.2); // wooden rest bench
+    buildLannaTieredRoof(forestSala, 0, 2.8, 0, 3.8, 2.9, roofLannaMat, goldMat, teakMat, 2, true, darkTeakMat);
+    addLannaLanternPost(forestSala, 0, 2.7, 1.25, lanternGoldTex, swayingLanterns);
+    const fSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.5, 0.65),
+      new THREE.MeshBasicMaterial({ map: makeAyutthayaSignTex('#1c1917', '#fbbf24', '#fef3c7', 'ศาลาพักใจป่าดอย', 'ทางขึ้นวัดป่าผาธรรม') })
+    );
+    fSign.position.set(0, 2.35, 1.15);
+    forestSala.add(fSign);
+    const sGlow = new THREE.PointLight('#fb923c', 1.4, 10);
+    sGlow.position.set(0, 2.1, 1.5);
+    forestSala.add(sGlow);
+    outdoorGroup.add(forestSala);
+  }
+
+  // Landmarks 18C: Doi Suthep Valley Viewpoint Balcony (จุดชมวิวทะเลหมอกเชียงใหม่ x = +168, y = 5.4)
+  {
+    const vpY = getNorthernSurfaceY(168);
+    const vpGrp = new THREE.Group();
+    vpGrp.position.set(168, vpY, -2.5);
+    addPartBox(vpGrp, 6.4, 0.25, 2.8, teakMat, 0, 0.1, 0);
+    [-2.8, -1.4, 0, 1.4, 2.8].forEach((rx) => {
+      addPartBox(vpGrp, 0.14, 1.05, 0.14, darkTeakMat, rx, 0.55, -1.25);
+    });
+    addPartBox(vpGrp, 6.2, 0.12, 0.16, teakMat, 0, 1.02, -1.25);
+    const vpSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.1, 0.72),
+      new THREE.MeshBasicMaterial({ map: makeAyutthayaSignTex('#0f172a', '#eab308', '#fef08a', 'จุดชมวิวดอยสุเทพ', 'กด [C / E] ถ่ายวิวเมืองเชียงใหม่') })
+    );
+    vpSign.position.set(0, 1.95, -1.35);
+    addPartBox(vpGrp, 0.14, 1.95, 0.14, darkTeakMat, 0, 0.98, -1.4);
+    vpGrp.add(vpSign);
+    // Warm flickering Chiang Mai city lights shimmering down in the valley far below!
+    const cityGlowMat = new THREE.MeshBasicMaterial({ color: '#fde047' });
+    for (let ci = 0; ci < 18; ci++) {
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.11, 5, 5), cityGlowMat);
+      dot.position.set(-4.2 + ci * 0.5, -2.8 - (ci % 3) * 0.45, -8.5 - (ci % 4) * 1.1);
+      vpGrp.add(dot);
+    }
+    outdoorGroup.add(vpGrp);
+  }
+
+  // Landmarks 18D: Ancient Wat Pa Phra Tham Stone Gate, Monk Kuti, Meditation Hall & Forest Chedi (x = +180 .. +204, y = 5.4)
+  {
+    const wpY = 5.4;
+
+    // Stone Forest Temple Archway Gate (x = +180)
+    const wpGate = new THREE.Group();
+    wpGate.position.set(180, wpY, -2.5);
+    [-1.8, 1.8].forEach((px) => addPartBox(wpGate, 0.65, 3.8, 0.65, mossyRockMat, px, 1.9, 0));
+    addPartBox(wpGate, 4.6, 0.7, 0.85, mossyRockMat, 0, 3.85, 0);
+    buildLannaTieredRoof(wpGate, 0, 4.2, 0, 4.9, 1.6, roofLannaMat, goldMat, trimMat, 1);
+    const wpGateSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.2, 0.78),
+      new THREE.MeshBasicMaterial({ map: makeAyutthayaSignTex('#1c1917', '#eab308', '#fef08a', 'วัดป่าผาธรรม (ดอยสุเทพ)', 'เขตอภัยทานวิปัสสนา') })
+    );
+    wpGateSign.position.set(0, 3.9, 0.5);
+    wpGate.add(wpGateSign);
+    addLannaLanternPost(wpGate, -1.8, 3.3, 0.55, lanternGoldTex, swayingLanterns);
+    addLannaLanternPost(wpGate, 1.8, 3.3, 0.55, lanternGoldTex, swayingLanterns);
+    outdoorGroup.add(wpGate);
+
+    // Monk Bamboo-Thatch Kuti (x = +185)
+    const kuti = new THREE.Group();
+    kuti.position.set(185, wpY, -5.2);
+    addPartBox(kuti, 3.6, 0.45, 3.0, teakMat, 0, 0.22, 0);
+    addPartBox(kuti, 3.0, 2.2, 2.4, bambooMat, 0, 1.5, 0);
+    const kDoor = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.75), new THREE.MeshStandardMaterial({ map: createThaiDoorTexture('กุฏิป่า') }));
+    kDoor.position.set(0, 1.32, 1.22);
+    const kRoof = new THREE.Mesh(new THREE.ConeGeometry(2.6, 1.8, 4), thatchMat);
+    kRoof.rotation.y = Math.PI / 4;
+    kRoof.position.set(0, 3.4, 0);
+    kuti.add(kDoor, kRoof);
+    outdoorGroup.add(kuti);
+
+    // Open-air Forest Sala Vipassana Meditation Hall (ศาลาวิปัสสนาวัดป่า x = +192.5)
+    const salaWatPa = new THREE.Group();
+    salaWatPa.position.set(192.5, wpY, -5.4);
+    addPartBox(salaWatPa, 8.2, 0.52, 4.8, stoneMat, 0, 0.26, 0);
+    [-3.4, 0, 3.4].forEach((px) => {
+      addPartBox(salaWatPa, 0.24, 3.4, 0.24, darkTeakMat, px, 1.9, -1.9);
+      if (px !== 0) addPartBox(salaWatPa, 0.24, 3.4, 0.24, darkTeakMat, px, 1.9, 1.9);
+    });
+    buildLannaTieredRoof(salaWatPa, 0, 3.55, 0, 8.8, 5.4, roofCrimsonMat, goldMat, teakMat, 2, true, darkTeakMat);
+    // Golden forest Buddha & beeswax candles inside open hall
+    const buddhaTexWatPa = makeBuddhaAltarLannaTex();
+    const wpBuddha = new THREE.Sprite(new THREE.SpriteMaterial({ map: buddhaTexWatPa, transparent: true, depthWrite: false }));
+    wpBuddha.position.set(0, 1.85, -1.1);
+    wpBuddha.scale.set(1.75, 2.15, 1);
+    addPartBox(salaWatPa, 2.2, 0.55, 1.0, goldMat, 0, 0.78, -1.1);
+    salaWatPa.add(wpBuddha);
+    addLannaLanternPost(salaWatPa, -2.5, 3.45, 2.1, lanternGoldTex, swayingLanterns);
+    addLannaLanternPost(salaWatPa, 2.5, 3.45, 2.1, lanternGoldTex, swayingLanterns);
+    const wpHallGlow = new THREE.PointLight('#fbbf24', 2.2, 16);
+    wpHallGlow.position.set(0, 2.6, 1.2);
+    salaWatPa.add(wpHallGlow);
+    outdoorGroup.add(salaWatPa);
+
+    // Mossy Ancient Stone Forest Chedi (ธาตุเจดีย์หินมอสส์กลางป่า x = +202)
+    const fpChedi = new THREE.Group();
+    fpChedi.position.set(202, wpY, -5.2);
+    addPartBox(fpChedi, 4.4, 0.7, 4.4, mossyRockMat, 0, 0.35, 0);
+    addPartBox(fpChedi, 3.2, 1.2, 3.2, stoneMat, 0, 1.3, 0);
+    const fpBell = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.4, 2.2, 12), goldMat);
+    fpBell.position.y = 3.0;
+    const fpSpire = new THREE.Mesh(new THREE.ConeGeometry(0.65, 3.4, 10), goldMat);
+    fpSpire.position.y = 5.6;
+    const fpGlow = new THREE.PointLight('#fef08a', 1.9, 14);
+    fpGlow.position.set(0, 4.2, 1.8);
+    fpChedi.add(fpBell, fpSpire, fpGlow);
+    [-1.4, 1.4].forEach((cx) => {
+      const fl = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.24, 5), new THREE.MeshBasicMaterial({ color: '#fb923c' }));
+      fl.position.set(cx, 0.85, 2.05);
+      fpChedi.add(fl);
+      candleFlames.push(fl);
+    });
+    outdoorGroup.add(fpChedi);
   }
 
   return {
