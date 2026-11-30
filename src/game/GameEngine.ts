@@ -739,6 +739,8 @@ export class GameEngine {
     this.sound.playScare();
     this.scareFlash.classList.add('active');
     setTimeout(() => this.scareFlash.classList.remove('active'), 240);
+    const cLabel = this.chaseBanner.querySelector('span:last-child');
+    if (cLabel) cLabel.textContent = 'มีบางอย่างกำลังตามคุณมา! รีบหนีเข้าป้อมยาม หรือ ห้อง 202';
     this.chaseBanner.classList.remove('hidden');
     this.showToast(reason, true);
   }

@@ -440,6 +440,11 @@ export class Chapter5Engine {
       this.ridingBike = false;
       this.touchBike.classList.remove('active');
     }
+    if (room !== 'koom_palace' && this.palanquinActive) {
+      this.palanquinActive = false;
+      this.palanquinCooldown = 14;
+      this.chaseBanner.classList.add('hidden');
+    }
     this.sound.playDoorCreak();
     this.outsideReturnX = returnX;
     this.currentRoom = room;
@@ -536,9 +541,23 @@ export class Chapter5Engine {
         <button class="secondary-btn" data-buy="sai_oua" data-p="30">🌭 ไส้อั่วสมุนไพร (30 ฿ — ฟื้นสติ +30% & กำลังวิ่ง 100%)</button>
         <button class="secondary-btn" data-buy="inhaler" data-p="25">🌿 ยาดมพิมเสนล้านนา (25 ฿ — ฟื้นสติ +35%)</button>
         <button class="secondary-btn" data-buy="battery_cell" data-p="30">🔋 แบตสำรองไฟฉาย (30 ฿ — ฟื้นแบต +85%)</button>
+        <button class="secondary-btn" id="ch5-work-kad">🧺 ช่วยแม่คำปันจัดร้าน &amp; ถ่ายรูปโปรโมตกาด (+40 ฿ / ใช้แรง 15%)</button>
       </div>
       `
     );
+    document.getElementById('ch5-work-kad')?.addEventListener('click', () => {
+      if (this.stamina < 15) {
+        this.showToast('เหนื่อยเกินไปแล้ว! พักหายใจสักครู่หรือกลับหอพักนอนเอาแรง', true);
+        return;
+      }
+      this.stamina -= 15;
+      this.state.baht += 40;
+      this.sound.playCoinJingle();
+      this.closeModal();
+      this.updateExtraHud();
+      this.saveGame();
+      this.showToast('ช่วยแม่คำปันจัดร้านและถ่ายรูปโปรโมตกาดหมั้ว ได้ค่าขนม +40 ฿! (หรือนอนพักหอ 108 เพื่อชาร์จแบตฟรี 100%)');
+    });
     this.modalBody.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((b) => {
       b.addEventListener('click', () => {
         const id = b.dataset.buy!;
@@ -762,12 +781,18 @@ export class Chapter5Engine {
     }
 
     if (!f.witnessedParade) {
+      f.tookDayPhotos = true;
       f.witnessedParade = true;
+      if (!this.state.photos.includes('ภาพสะพานแดงและดอยสุเทพยามเย็น')) {
+        this.state.photos.push('ภาพสะพานแดงและดอยสุเทพยามเย็น');
+      }
       this.palanquinActive = true;
       this.palanquinX = 32;
       this.palanquinDir = -1;
+      this.setPalanquinChaseBanner();
       this.chaseBanner.classList.remove('hidden');
       this.sound.playPalanquinDrum();
+      this.updateHUD();
       this.saveGame();
       this.playCutscene('palanquin_parade', () => {
         this.startDialogue([
@@ -1263,23 +1288,31 @@ export class Chapter5Engine {
     }
 
     if (this.currentRoom === 'outside') {
-      if (this.palanquinActive || (this.isNightTime() && Math.abs(this.state.x - 6) < 8)) {
+      if (this.palanquinActive || (this.isNightTime() && Math.abs(this.state.x - 6) < 10)) {
+        if (Math.abs(this.state.x - 6) < 10 && !f.tookDayPhotos) {
+          f.tookDayPhotos = true;
+          if (!this.state.photos.includes('ภาพสะพานแดงและดอยสุเทพยามเย็น')) {
+            this.state.photos.push('ภาพสะพานแดงและดอยสุเทพยามเย็น');
+          }
+        }
         f.snappedParadePhoto = true;
         this.addClue('red_procession_photo');
         if (!this.state.photos.includes('ภาพถ่ายตราจอง — ขบวนเสลี่ยงไร้หัวสะพานแดง')) {
           this.state.photos.push('ภาพถ่ายตราจอง — ขบวนเสลี่ยงไร้หัวสะพานแดง');
         }
+        this.updateHUD();
         this.saveGame();
         this.showToast('📷 แชะ!! ในรูปติดนิ้วชี้ของบ่าวไร้หัวตรงหน้าเลนส์ ("คนแบกคนที่ ๔ คือเจ้า!")', true);
         return;
       }
 
-      if (Math.abs(this.state.x - -44) < 5.5 && !f.photoSala) {
+      if (Math.abs(this.state.x - -44) < 7.5 && !f.photoSala) {
         f.photoSala = true;
         this.addClue('photo_sala_clue');
         if (!this.state.photos.includes('ภาพรอยเล็บขูดหลังเสาศาลาธรรม (ต้นน้ำ 67)')) {
           this.state.photos.push('ภาพรอยเล็บขูดหลังเสาศาลาธรรม (ต้นน้ำ 67)');
         }
+        this.updateHUD();
         this.saveGame();
         this.startDialogue([
           {
@@ -1292,18 +1325,19 @@ export class Chapter5Engine {
         return;
       }
 
-      if (Math.abs(this.state.x - 70) < 5.5 && !f.photoArch) {
+      if (Math.abs(this.state.x - 70) < 7.5 && !f.photoArch) {
         f.photoArch = true;
         this.addClue('arch_seal_clue');
         if (!this.state.photos.includes('ภาพยันต์ชาดแดงบนซุ้มประตูโขงโบราณ')) {
           this.state.photos.push('ภาพยันต์ชาดแดงบนซุ้มประตูโขงโบราณ');
         }
+        this.updateHUD();
         this.saveGame();
         this.showToast('📷 แชะ!! แฟลชกล้องเผยยันต์อักษรชาดโบราณซ่อนใต้ตะไคร่ซุ้มประตูโขง — ปลดล็อกเบาะแสลับ!');
         return;
       }
 
-      if (Math.abs(this.state.x - 6) < 8 && !f.tookDayPhotos) {
+      if (Math.abs(this.state.x - 6) < 10 && !f.tookDayPhotos) {
         this.interactRedBridge();
         return;
       }
@@ -1471,7 +1505,7 @@ export class Chapter5Engine {
     let text = 'เดินชมกาดหมั้ว & คุยกับพี่พลอย';
     if (!f.talkedKadIntro) { tx = -84; text = 'แวะถามข่าวลือที่กาดหมั้วคัวแลง (-84 ม.)'; }
     else if (!f.talkedPloyIntro) { tx = -60; text = 'คุยกับปี้พลอยเรื่องงานถ่ายภาพหน้าศาลาธรรม (-60 ม.)'; }
-    else if (!f.tookDayPhotos) { tx = 6; text = 'ถ่ายภาพสะพานแดงอ่างแก้วช่วงเย็น (+6 ม.) [E / C]'; }
+    else if (!f.tookDayPhotos && !f.witnessedParade) { tx = 6; text = 'ถ่ายภาพสะพานแดงอ่างแก้ว (+6 ม.) [E / C]'; }
     else if (!f.photoSala) { tx = -44; text = 'ลองกด [C] ถ่ายเสาศาลาธรรมดูร่องรอยผิดปกติ (-44 ม.)'; }
     else if (!f.confrontedPloy) { tx = -60; text = 'นำภาพรอยเล็บหลังเสาไปแฉถามความจริงจากปี้พลอย (-60 ม.)'; }
     else if (!this.isNightTime() && !f.witnessedParade) { tRoom = 'dorm_room'; tx = 2.2; text = 'กลับหอพัก 108 นอนรอเวลาคืนเข้าพรรษา (20:30)'; }
@@ -1696,6 +1730,16 @@ export class Chapter5Engine {
     setTimeout(() => el.remove(), 4200);
   }
 
+  private setPalanquinChaseBanner(): void {
+    const label = this.chaseBanner.querySelector('span:last-child');
+    if (label) {
+      label.textContent = formatDialectText(
+        '🥁 ขบวนเสลี่ยงผีแดงกำลังผ่านมา! ฮีบหลบหลังเสาศาลาธรรม / ตอม่อสะพาน แล้วกด [E] กลั้นหายใจ!',
+        'lanna'
+      );
+    }
+  }
+
   private playCutscene(id: Parameters<CutscenePlayer['play']>[0], cb: () => void): void {
     this.cutscene.play(id, cb);
   }
@@ -1762,6 +1806,7 @@ export class Chapter5Engine {
         this.palanquinActive = true;
         this.palanquinX = this.state.x > 40 ? -10 : 72;
         this.palanquinDir = this.state.x > this.palanquinX ? 1 : -1;
+        this.setPalanquinChaseBanner();
         this.chaseBanner.classList.remove('hidden');
         this.sound.playPalanquinDrum();
         this.showToast('🥁 เสียงกลองสะบัดชัยดังขึ้น! ขบวนเสลี่ยงแดงกำลังเดินผ่านมา รีบหาจุดกำบังและกลั้นหายใจ!', true);

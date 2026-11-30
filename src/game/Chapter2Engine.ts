@@ -3196,6 +3196,13 @@ export class Chapter2Engine {
         this.sound.playScare();
         this.krasueChase = true;
         this.krasueChaseTimer = 12;
+        const cLabel = this.chaseBanner.querySelector('span:last-child');
+        if (cLabel) {
+          cLabel.textContent = formatDialectText(
+            '🔥 ดวงไฟผีกระสือกำลังไล่ตามมา! ฮีบหนีเข้าวงสายสิญจน์ลานวัด หรือกลับขึ้นเฮือนไม้!',
+            'isaan'
+          );
+        }
         this.chaseBanner.classList.remove('hidden');
         this.showToast('แสงไฟฉายส่องโดนผีกระสือกลางทุ่ง! มันหันหัวพุ่งตรงเข้ามาหาคุณแล้ว!', true);
       }

@@ -1469,7 +1469,9 @@ export class Chapter3Engine {
               this.ghostChaseTimer = 14;
               this.ghostFloor = 3;
               this.ghostX = 4.5;
-              this.chaseBanner.classList.remove('hidden');
+              const cLabel = this.chaseBanner.querySelector('span:last-child');
+        if (cLabel) cLabel.textContent = '💃 ผีนางรำกำลังตามแสงไฟฉายมา! รีบวิ่งไปซ่อนในล็อกเกอร์ หรือ ห้องน้ำหลบภัย!';
+        this.chaseBanner.classList.remove('hidden');
               this.sound.playScare();
               this.showToast('วิญญาณผีนางรำตื่นขึ้นหน้ากระจกแล้ว!! ถ่ายรูปหน้ากระจก [C / E] แล้วรีบหนี!', true);
             });
@@ -2636,6 +2638,8 @@ export class Chapter3Engine {
         this.ghostChase = true;
         this.ghostChaseTimer = 12;
         this.ghostShowTimer = 2.5;
+        const cLabel = this.chaseBanner.querySelector('span:last-child');
+        if (cLabel) cLabel.textContent = '💃 ผีนางรำกำลังตามแสงไฟฉายมา! รีบวิ่งไปซ่อนในล็อกเกอร์ หรือ ห้องน้ำหลบภัย!';
         this.chaseBanner.classList.remove('hidden');
         this.sound.playScare();
         this.showToast('เสียงระนาดดังลั่น! ผีนางรำกำลังลอยตามแสงไฟฉายมาแล้ว — รีบหนีซ่อนในล็อกเกอร์!', true);
