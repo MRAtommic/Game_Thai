@@ -1176,6 +1176,69 @@ export class Chapter5Engine {
     );
   }
 
+  private interactForestWaterfall(): void {
+    this.adjustSanity(20);
+    this.sound.playClueChime();
+    if (!this.state.photos.includes('ภาพน้ำตกผาลาดกลางป่าดอยสุเทพ')) {
+      this.state.photos.push('ภาพน้ำตกผาลาดกลางป่าดอยสุเทพ');
+      this.saveGame();
+    }
+    this.showToast('🌊 น้ำตกผาลาดไหลเย็นชุ่มฉ่ำ ล้างหน้าเรียกสติ (+20 สติ & เก็บภาพน้ำตกกลางป่าแล้ว)');
+  }
+
+  private interactMountainPavilion(): void {
+    this.adjustSanity(22);
+    this.state.battery = Math.min(100, this.state.battery + 35);
+    this.stamina = 100;
+    this.updateExtraHud();
+    this.saveGame();
+    this.showToast('🛖 นั่งพักรับลมเย็นที่ศาลาป่าดอย (+22 สติ, กำลังวิ่ง 100%, ชาร์จแบตโซลาร์ +35%)');
+  }
+
+  private interactDoiViewpoint(): void {
+    this.sound.playCameraShutter();
+    this.adjustSanity(18);
+    if (!this.state.photos.includes('ภาพทะเลหมอกและแสงไฟเชียงใหม่จากจุดชมวิวดอยสุเทพ')) {
+      this.state.photos.push('ภาพทะเลหมอกและแสงไฟเชียงใหม่จากจุดชมวิวดอยสุเทพ');
+      this.saveGame();
+    }
+    this.startDialogue([
+      {
+        speaker: 'กล้อง (มองแสงไฟเมืองเชียงใหม่ทอดยาวสุดสายตาเบื้องล่าง)',
+        role: 'จุดชมวิวบนดอย (+168 ม.)',
+        portrait: 'player',
+        text: 'ขึ้นมาสูงขนาดนี้แล้ว... เห็นทั้งแสงโคมอ่างแก้วกับยอดพระธาตุข้างล่างเลย ลมภูเขาก็เย็นชื่นใจมาก! เดินลึกเข้าไปอีกหน่อยข้างหน้ามีซุ้มประตูหิน "วัดป่าผาธรรม" อยู่กลางป่าสนด้วย (+18 สติ)',
+      },
+    ]);
+  }
+
+  private interactWatPaMonk(): void {
+    this.sound.playTempleBell();
+    this.adjustSanity(45);
+    if (!this.state.inventory.includes('lanna_holy_water')) {
+      this.addItem('lanna_holy_water');
+    }
+    this.saveGame();
+    this.startDialogue([
+      {
+        speaker: 'หลวงตาธุดงค์ (วัดป่าผาธรรม)',
+        role: 'พระวิปัสสนากรรมฐานกลางดอย',
+        portrait: 'uncle',
+        text: 'เจริญพรโยมกล้อง... เดินขึ้นมาถึงวัดป่ากลางดอยได้นับว่ามีบุญสัมพันธ์ดีแท้ ด้านบนนี้เป็นเขตอภัยทานและป่าสงวน สัตว์ป่าและภูตผีเร่ร่อนมิอาจเข้ามากล้ำกรายได้ พักให้หายเหนื่อยแล้วจำไว้ว่า "ความเมตตาและการให้อภัย" คือสิ่งที่จะปลดปล่อยบ่วงเสลี่ยงข้างล่างนั้นได้ดีที่สุด (+45 สติ)',
+      },
+    ]);
+  }
+
+  private interactWatPaChedi(): void {
+    this.sound.playTempleBell();
+    this.adjustSanity(30);
+    if (!this.state.photos.includes('ภาพธาตุเจดีย์หินมอสส์ วัดป่าผาธรรม')) {
+      this.state.photos.push('ภาพธาตุเจดีย์หินมอสส์ วัดป่าผาธรรม');
+      this.saveGame();
+    }
+    this.showToast('🛕 กราบพระธาตุเจดีย์หินกลางป่าและเดินจงกรมใต้ร่มไทร จิตใจสงบมั่นคง (+30 สติ)');
+  }
+
   private triggerEnding(type: EndingType): void {
     this.state.flags.endingReached = type;
     this.paused = true;
@@ -1296,22 +1359,7 @@ export class Chapter5Engine {
 
     if (this.currentRoom === 'outside') {
       if (this.palanquinActive || (this.isNightTime() && Math.abs(this.state.x - 6) < 10)) {
-        if (Math.abs(this.state.x - 148) < 6.5) {
-        this.interactForestWaterfall();
-        return;
-      }
-
-      if (Math.abs(this.state.x - 168) < 7.5) {
-        this.interactDoiViewpoint();
-        return;
-      }
-
-      if (Math.abs(this.state.x - 202) < 6.5) {
-        this.interactWatPaChedi();
-        return;
-      }
-
-      if (Math.abs(this.state.x - 6) < 10 && !f.tookDayPhotos) {
+        if (Math.abs(this.state.x - 6) < 10 && !f.tookDayPhotos) {
           f.tookDayPhotos = true;
           if (!this.state.photos.includes('ภาพสะพานแดงและดอยสุเทพยามเย็น')) {
             this.state.photos.push('ภาพสะพานแดงและดอยสุเทพยามเย็น');
