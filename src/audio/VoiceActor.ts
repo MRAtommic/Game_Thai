@@ -26,6 +26,11 @@ interface VoiceSpec {
 let activeSerial = 0;
 let cachedVoices: SpeechSynthesisVoice[] = [];
 let ghostAudioCtx: AudioContext | null = null;
+let voiceManifest: Set<string> | null = null;
+let voiceManifestLoading = false;
+const voiceBuffers = new Map<string, AudioBuffer>();
+let activeVoiceSource: AudioBufferSourceNode | null = null;
+let activeVoiceGain: GainNode | null = null;
 const VOICE_MUTE_KEY = 'reuan_chan_voice_muted';
 if (typeof localStorage !== 'undefined' && localStorage.getItem(VOICE_MUTE_KEY) === null) {
   localStorage.setItem(VOICE_MUTE_KEY, '0');
@@ -191,17 +196,59 @@ function cleanDialogueForSpeech(raw: string): string {
     .trim();
 }
 
-function playGhostEchoShimmer(): void {
+function getVoiceAudioCtx(): AudioContext | null {
   try {
     const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!Ctx) return;
+    if (!Ctx) return null;
     if (!ghostAudioCtx) ghostAudioCtx = new Ctx();
     if (ghostAudioCtx.state === 'suspended') {
       void ghostAudioCtx.resume();
     }
-    const now = ghostAudioCtx.currentTime;
-    const osc = ghostAudioCtx.createOscillator();
-    const gain = ghostAudioCtx.createGain();
+    return ghostAudioCtx;
+  } catch {
+    return null;
+  }
+}
+
+function ensureVoiceManifest(): void {
+  if (voiceManifest || voiceManifestLoading || typeof fetch === 'undefined') return;
+  voiceManifestLoading = true;
+  void fetch('./audio/voice_manifest.json')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((arr) => {
+      if (Array.isArray(arr)) {
+        voiceManifest = new Set(arr.filter((x): x is string => typeof x === 'string'));
+      }
+    })
+    .catch(() => {
+      // Optional voice pack; fallback to Web Speech if unavailable
+    })
+    .finally(() => {
+      voiceManifestLoading = false;
+    });
+}
+
+if (typeof window !== 'undefined') {
+  ensureVoiceManifest();
+}
+
+function fnv1a32(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < bytes.length; i++) {
+    h ^= bytes[i];
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, '0');
+}
+
+function playGhostEchoShimmer(): void {
+  const ctx = getVoiceAudioCtx();
+  if (!ctx) return;
+  try {
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
     osc.type = 'sine';
     osc.frequency.setValueAtTime(220, now);
     osc.frequency.exponentialRampToValueAtTime(155, now + 0.85);
@@ -209,7 +256,7 @@ function playGhostEchoShimmer(): void {
     gain.gain.linearRampToValueAtTime(0.035, now + 0.14);
     gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.9);
     osc.connect(gain);
-    gain.connect(ghostAudioCtx.destination);
+    gain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + 0.95);
   } catch {
@@ -217,8 +264,70 @@ function playGhostEchoShimmer(): void {
   }
 }
 
+async function playVoicePackLine(hash: string, spec: VoiceSpec, serial: number): Promise<boolean> {
+  const ctx = getVoiceAudioCtx();
+  if (!ctx) return false;
+  try {
+    let buf = voiceBuffers.get(hash);
+    if (!buf) {
+      const res = await fetch(`./audio/voice/${hash}.mp3`);
+      if (!res.ok) return false;
+      const arr = await res.arrayBuffer();
+      buf = await ctx.decodeAudioData(arr);
+      voiceBuffers.set(hash, buf);
+    }
+    if (serial !== activeSerial || voiceMuted) return true;
+
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const gain = ctx.createGain();
+    gain.gain.value = Math.min(1, spec.volume * 1.05);
+    src.connect(gain);
+    gain.connect(ctx.destination);
+
+    if (spec.kind === 'ghost') {
+      const delay = ctx.createDelay(0.5);
+      delay.delayTime.value = 0.16;
+      const echoGain = ctx.createGain();
+      echoGain.gain.value = 0.28;
+      src.connect(delay);
+      delay.connect(echoGain);
+      echoGain.connect(ctx.destination);
+    }
+
+    activeVoiceSource = src;
+    activeVoiceGain = gain;
+    src.onended = () => {
+      if (activeVoiceSource === src) {
+        activeVoiceSource = null;
+        activeVoiceGain = null;
+      }
+    };
+    src.start();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function stopVoiceActing(): void {
   activeSerial++;
+  if (activeVoiceSource) {
+    try {
+      activeVoiceSource.stop();
+    } catch {
+      // Ignore if already stopped
+    }
+    activeVoiceSource = null;
+  }
+  if (activeVoiceGain) {
+    try {
+      activeVoiceGain.disconnect();
+    } catch {
+      // Ignore
+    }
+    activeVoiceGain = null;
+  }
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();
   }
@@ -240,11 +349,28 @@ export function speakDialogueLine(
 
   const serial = activeSerial;
   const spec = classifyCharacter(speaker, role, portrait);
-  const voice = pickThaiVoice(spec.preferFemale);
+  ensureVoiceManifest();
 
   if (spec.kind === 'ghost') {
     playGhostEchoShimmer();
   }
+
+  const voiceHash = fnv1a32(`${spec.kind}|${spoken}`);
+  if (voiceManifest?.has(voiceHash)) {
+    void playVoicePackLine(voiceHash, spec, serial).then((played) => {
+      if (!played && serial === activeSerial && !voiceMuted) {
+        speakWithBrowserTts(spoken, text, spec, serial);
+      }
+    });
+    return;
+  }
+
+  speakWithBrowserTts(spoken, text, spec, serial);
+}
+
+function speakWithBrowserTts(spoken: string, text: string, spec: VoiceSpec, serial: number): void {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  const voice = pickThaiVoice(spec.preferFemale);
 
   // Speak smoothly as a single natural utterance with subtle emotional pitch/rate shifts
   const utt = new SpeechSynthesisUtterance(spoken);

@@ -775,7 +775,13 @@ export class SoundEngine {
   }
 
   public updateIsaanAmbience(dt: number, period: TimePeriod, isOutside: boolean, isChasing: boolean): void {
-    if (!this.ctx || !this.initialized || !isOutside || isChasing) return;
+    if (!this.ctx || !this.initialized) return;
+    if (this.muted || !this.musicEnabled || isChasing) {
+      this.pack.updateBgmLoop(null, 0);
+    } else {
+      this.pack.updateBgmLoop('isaan_village', isOutside ? 0.42 : 0.26);
+    }
+    if (!isOutside || isChasing) return;
     this.ruralTimer -= dt;
     if (this.ruralTimer > 0) return;
 
