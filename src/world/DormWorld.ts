@@ -140,6 +140,8 @@ export class DormWorld {
   private zombieMeshes: THREE.Mesh[] = [];
   private zombieShadows: THREE.Mesh[] = [];
   private playerGunGroup: THREE.Group;
+  private playerFlashFrames: THREE.CanvasTexture[] = [];
+  private flashlightBeamMesh: THREE.Mesh;
   private gunFlashMesh: THREE.Group;
   private gunFlashLight: THREE.PointLight;
   private gunTracerMesh: THREE.Mesh;
@@ -228,14 +230,62 @@ export class DormWorld {
     this.lightningLight.position.set(-6, 20, 12);
     this.scene.add(this.lightningLight);
 
-    this.flashlight = new THREE.SpotLight('#fff0cc', 0, 13, Math.PI / 4.2, 0.55, 1.3);
+    this.flashlight = new THREE.SpotLight('#fff0cc', 0, 14.5, Math.PI / 4.0, 0.62, 1.25);
     this.flashlightTarget = new THREE.Object3D();
     this.scene.add(this.flashlight);
     this.scene.add(this.flashlightTarget);
     this.flashlight.target = this.flashlightTarget;
 
+    // Soft feathered 2D volumetric beam for Ch1 handheld flashlight (matches lens bezel)
+    const beamCanvas = document.createElement('canvas');
+    beamCanvas.width = 256;
+    beamCanvas.height = 128;
+    const bCtx = beamCanvas.getContext('2d')!;
+    const coneGrad = bCtx.createLinearGradient(0, 64, 256, 64);
+    coneGrad.addColorStop(0.0, 'rgba(255, 250, 214, 0.92)');
+    coneGrad.addColorStop(0.18, 'rgba(254, 240, 138, 0.56)');
+    coneGrad.addColorStop(0.55, 'rgba(253, 224, 71, 0.20)');
+    coneGrad.addColorStop(1.0, 'rgba(253, 224, 71, 0)');
+    bCtx.fillStyle = coneGrad;
+    bCtx.fillRect(0, 0, 256, 128);
+    bCtx.globalCompositeOperation = 'destination-in';
+    const vertMask = bCtx.createRadialGradient(0, 64, 4, 108, 64, 152);
+    vertMask.addColorStop(0.0, 'rgba(255,255,255,1)');
+    vertMask.addColorStop(0.5, 'rgba(255,255,255,0.68)');
+    vertMask.addColorStop(1.0, 'rgba(255,255,255,0)');
+    bCtx.fillStyle = vertMask;
+    bCtx.beginPath();
+    bCtx.moveTo(0, 56);
+    bCtx.lineTo(256, 4);
+    bCtx.lineTo(256, 124);
+    bCtx.lineTo(0, 72);
+    bCtx.closePath();
+    bCtx.fill();
+    bCtx.globalCompositeOperation = 'source-over';
+    const beamTex = new THREE.CanvasTexture(beamCanvas);
+    beamTex.generateMipmaps = false;
+    beamTex.minFilter = THREE.LinearFilter;
+    beamTex.magFilter = THREE.LinearFilter;
+    beamTex.needsUpdate = true;
+    const beamGeo = new THREE.PlaneGeometry(5.6, 2.25);
+    beamGeo.translate(2.8, 0, 0);
+    this.flashlightBeamMesh = new THREE.Mesh(
+      beamGeo,
+      new THREE.MeshBasicMaterial({
+        map: beamTex,
+        transparent: true,
+        opacity: 0.72,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+      })
+    );
+    this.flashlightBeamMesh.visible = false;
+    this.scene.add(this.flashlightBeamMesh);
+
     for (let f = 0; f < 4; f++) {
-      this.charFrames.player.push(createCharacterTexture('player', f));
+      this.charFrames.player.push(createCharacterTexture('player', f, false));
+      this.playerFlashFrames.push(createCharacterTexture('player', f, true));
       this.charFrames.student.push(createCharacterTexture('student', f));
       this.charFrames.worker.push(createCharacterTexture('worker', f));
       this.charFrames.worker_yellow.push(createCharacterTexture('worker_yellow', f));
@@ -2558,15 +2608,24 @@ export class DormWorld {
     this.playerShadow.position.set(playerX, yBase + 0.026, playerZ);
 
     const walkFrame = isMoving ? Math.floor(this.animClock * (isSneaking ? 5 : 9)) % 4 : 0;
+    const showTorch = flashlightOn && !drunkMode && !isHidden;
     const pMat = this.playerMesh.material as THREE.MeshStandardMaterial;
-    pMat.map = this.charFrames.player[walkFrame];
+    pMat.map = showTorch ? this.playerFlashFrames[walkFrame] : this.charFrames.player[walkFrame];
     pMat.transparent = true;
     pMat.opacity = isHidden ? 0.45 : 1.0;
     this.setMeshFacing(this.playerMesh, playerFacing);
 
-    this.flashlight.position.set(playerX + playerFacing * 0.28, footGroundedY + 0.25, playerZ + 0.25);
-    this.flashlightTarget.position.set(playerX + playerFacing * 5.4, footGroundedY - 0.1, playerZ - 0.55);
-    this.flashlight.intensity = flashlightOn ? 12.5 : 0;
+    const bezelX = playerX + playerFacing * 0.62;
+    const bezelY = footGroundedY + 0.22;
+    this.flashlight.position.set(bezelX, bezelY, playerZ + 0.16);
+    this.flashlightTarget.position.set(playerX + playerFacing * 5.8, footGroundedY - 0.05, playerZ - 0.5);
+    this.flashlight.intensity = showTorch ? 18.0 : 0;
+    this.flashlightBeamMesh.visible = showTorch;
+    if (showTorch) {
+      this.flashlightBeamMesh.position.set(bezelX, bezelY, playerZ + 0.04);
+      this.flashlightBeamMesh.scale.set(playerFacing, 1, 1);
+      this.flashlightBeamMesh.rotation.z = playerFacing > 0 ? -0.04 : 0.04;
+    }
 
     const uncleFrame = Math.floor(this.animClock * 1.5) % 2;
     (this.uncleMesh.material as THREE.MeshStandardMaterial).map = this.charFrames.uncle[uncleFrame];

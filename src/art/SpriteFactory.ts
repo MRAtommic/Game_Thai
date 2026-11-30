@@ -30,7 +30,8 @@ export type CharacterKind =
 export function drawCharacterCanvas(
   kind: CharacterKind,
   frame = 0,
-  targetCanvas?: HTMLCanvasElement
+  targetCanvas?: HTMLCanvasElement,
+  holdingFlashlight = false
 ): HTMLCanvasElement {
   const w = 128;
   const h = 192;
@@ -78,9 +79,21 @@ export function drawCharacterCanvas(
     ctx.stroke();
     drawRoundedRect(ctx, 73, 108 + bob, 20, 22, 4, '#5c442c');
 
-    // Front arm swinging opposite to front leg
-    drawRoundedRect(ctx, 81 + stride * 0.85, 72 + bob, 11, 43, 5, '#e2e8f2');
-    drawCircle(ctx, 86 + stride * 0.85, 116 + bob, 5, '#e6b892');
+    // Front arm: raised holding flashlight when turned on, or swinging normally
+    if (holdingFlashlight) {
+      drawRoundedRect(ctx, 79, 73 + bob, 24, 11, 5, '#e2e8f2');
+      drawCircle(ctx, 102, 79 + bob, 5, '#e6b892');
+      // Flashlight cylinder + metallic head + glowing warm lens
+      drawRoundedRect(ctx, 97, 74 + bob, 16, 7, 2, '#1e293b');
+      drawRoundedRect(ctx, 111, 72 + bob, 6, 11, 2, '#64748b');
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(117, 77 + bob, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      drawRoundedRect(ctx, 81 + stride * 0.85, 72 + bob, 11, 43, 5, '#e2e8f2');
+      drawCircle(ctx, 86 + stride * 0.85, 116 + bob, 5, '#e6b892');
+    }
 
     drawRoundedRect(ctx, 58, 56 + bob, 12, 15, 4, '#d3a27a');
     drawHead(ctx, 64, 41 + bob, 19, 22, '#e6b892', '#cc9970');
@@ -745,10 +758,18 @@ function drawHead(
   ctx.fill();
 }
 
-export function createCharacterTexture(kind: CharacterKind, frame = 0): THREE.CanvasTexture {
-  const canvas = drawCharacterCanvas(kind, frame);
+export function createCharacterTexture(
+  kind: CharacterKind,
+  frame = 0,
+  holdingFlashlight = false
+): THREE.CanvasTexture {
+  const canvas = drawCharacterCanvas(kind, frame, undefined, holdingFlashlight);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
   return tex;
 }
 

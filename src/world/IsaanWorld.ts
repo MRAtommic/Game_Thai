@@ -446,6 +446,8 @@ export class IsaanWorld {
   private bikeWheels: THREE.Group[] = [];
   private bikeCrank: THREE.Group = new THREE.Group();
   private noomBikeFrames: THREE.CanvasTexture[] = [];
+  private noomFlashFrames: THREE.CanvasTexture[] = [];
+  private flashlightBeamMesh: THREE.Mesh;
 
   private swayingPlants: THREE.Mesh[] = [];
   private villageLights: { light: THREE.PointLight; base: number }[] = [];
@@ -522,13 +524,61 @@ export class IsaanWorld {
     this.sunMoonLight.shadow.mapSize.set(qp.shadowSize, qp.shadowSize);
     this.scene.add(this.sunMoonLight);
 
-    this.flashlight = new THREE.SpotLight('#fff0cc', 0, 14, Math.PI / 4, 0.55, 1.2);
+    this.flashlight = new THREE.SpotLight('#fff0cc', 0, 15, Math.PI / 4, 0.6, 1.2);
     this.flashlightTarget = new THREE.Object3D();
     this.scene.add(this.flashlight, this.flashlightTarget);
     this.flashlight.target = this.flashlightTarget;
 
+    // Soft feathered 2D volumetric flashlight beam cone matching bezel position
+    const beamCanvas = document.createElement('canvas');
+    beamCanvas.width = 256;
+    beamCanvas.height = 128;
+    const bCtx = beamCanvas.getContext('2d')!;
+    const coneGrad = bCtx.createLinearGradient(0, 64, 256, 64);
+    coneGrad.addColorStop(0.0, 'rgba(255, 250, 214, 0.92)');
+    coneGrad.addColorStop(0.18, 'rgba(254, 240, 138, 0.56)');
+    coneGrad.addColorStop(0.55, 'rgba(253, 224, 71, 0.20)');
+    coneGrad.addColorStop(1.0, 'rgba(253, 224, 71, 0)');
+    bCtx.fillStyle = coneGrad;
+    bCtx.fillRect(0, 0, 256, 128);
+    bCtx.globalCompositeOperation = 'destination-in';
+    const vertMask = bCtx.createRadialGradient(0, 64, 4, 108, 64, 152);
+    vertMask.addColorStop(0.0, 'rgba(255,255,255,1)');
+    vertMask.addColorStop(0.5, 'rgba(255,255,255,0.68)');
+    vertMask.addColorStop(1.0, 'rgba(255,255,255,0)');
+    bCtx.fillStyle = vertMask;
+    bCtx.beginPath();
+    bCtx.moveTo(0, 56);
+    bCtx.lineTo(256, 4);
+    bCtx.lineTo(256, 124);
+    bCtx.lineTo(0, 72);
+    bCtx.closePath();
+    bCtx.fill();
+    bCtx.globalCompositeOperation = 'source-over';
+    const beamTex = new THREE.CanvasTexture(beamCanvas);
+    beamTex.generateMipmaps = false;
+    beamTex.minFilter = THREE.LinearFilter;
+    beamTex.magFilter = THREE.LinearFilter;
+    beamTex.needsUpdate = true;
+    const beamGeo = new THREE.PlaneGeometry(5.6, 2.25);
+    beamGeo.translate(2.8, 0, 0);
+    this.flashlightBeamMesh = new THREE.Mesh(
+      beamGeo,
+      new THREE.MeshBasicMaterial({
+        map: beamTex,
+        transparent: true,
+        opacity: 0.72,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+      })
+    );
+    this.flashlightBeamMesh.visible = false;
+    this.scene.add(this.flashlightBeamMesh);
+
     for (let f = 0; f < 4; f++) {
-      this.charFrames.noom.push(createCh2CharacterTexture('noom', f));
+      this.charFrames.noom.push(createCh2CharacterTexture('noom', f, false));
+      this.noomFlashFrames.push(createCh2CharacterTexture('noom', f, true));
       this.noomBikeFrames.push(createCh2BikeRiderTexture(f));
     }
     for (let f = 0; f < 2; f++) {
@@ -2574,14 +2624,26 @@ export class IsaanWorld {
     this.playerMesh.position.set(playerX, py, playerZ);
     this.playerShadow.position.set(playerX, 0.024, playerZ);
     const walkFrame = isMoving ? Math.floor(this.animClock * (riding ? 10 : 9)) % 4 : 0;
-    (this.playerMesh.material as THREE.MeshStandardMaterial).map = riding
+    const pMat = this.playerMesh.material as THREE.MeshStandardMaterial;
+    pMat.map = riding
       ? this.noomBikeFrames[walkFrame]
-      : this.charFrames.noom[walkFrame];
+      : flashlightOn
+        ? this.noomFlashFrames[walkFrame]
+        : this.charFrames.noom[walkFrame];
+    pMat.transparent = true;
     this.setMeshFacing(this.playerMesh, playerFacing);
 
-    this.flashlight.position.set(playerX + playerFacing * 0.28, py + 0.25, playerZ + 0.25);
-    this.flashlightTarget.position.set(playerX + playerFacing * 5.6, py - 0.1, playerZ - 0.55);
-    this.flashlight.intensity = flashlightOn ? 12.5 : 0;
+    const bezelX = playerX + playerFacing * (riding ? 0.78 : 0.62);
+    const bezelY = py + (riding ? 0.14 : 0.23);
+    this.flashlight.position.set(bezelX, bezelY, playerZ + 0.16);
+    this.flashlightTarget.position.set(playerX + playerFacing * 6.0, py - 0.05, playerZ - 0.5);
+    this.flashlight.intensity = flashlightOn ? 18.0 : 0;
+    this.flashlightBeamMesh.visible = flashlightOn;
+    if (flashlightOn) {
+      this.flashlightBeamMesh.position.set(bezelX, bezelY, playerZ + 0.04);
+      this.flashlightBeamMesh.scale.set(playerFacing, 1, 1);
+      this.flashlightBeamMesh.rotation.z = playerFacing > 0 ? -0.04 : 0.04;
+    }
 
     const swayAmp = weather === 'storm' ? 0.11 : weather === 'windy' ? 0.075 : 0.04;
     const swaySpd = weather === 'storm' ? 4.2 : weather === 'windy' ? 3.1 : 1.9;

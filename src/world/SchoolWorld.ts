@@ -69,6 +69,8 @@ export class SchoolWorld {
   private dustCount = 140;
   private lampCones: THREE.Mesh[] = [];
   private peemBikeFrames: THREE.CanvasTexture[] = [];
+  private peemFlashFrames: THREE.CanvasTexture[] = [];
+  private flashlightBeamMesh: THREE.Mesh;
   private shopStates: { shutter: THREE.Mesh; light: THREE.PointLight; staff: THREE.Mesh; guest: THREE.Mesh }[] = [];
 
   private rainLines: THREE.LineSegments;
@@ -135,10 +137,57 @@ export class SchoolWorld {
     this.rimLight.position.set(14, 16, -18);
     this.scene.add(this.rimLight);
 
-    this.flashlight = new THREE.SpotLight('#fff0c8', 0, 18, Math.PI / 4, 0.5, 1.1);
+    this.flashlight = new THREE.SpotLight('#fff0c8', 0, 18, Math.PI / 4, 0.55, 1.1);
     this.flashlightTarget = new THREE.Object3D();
     this.scene.add(this.flashlight, this.flashlightTarget);
     this.flashlight.target = this.flashlightTarget;
+
+    // Soft feathered 2D volumetric flashlight beam cone matching bezel position
+    const beamCanvas = document.createElement('canvas');
+    beamCanvas.width = 256;
+    beamCanvas.height = 128;
+    const bCtx = beamCanvas.getContext('2d')!;
+    const coneGrad = bCtx.createLinearGradient(0, 64, 256, 64);
+    coneGrad.addColorStop(0.0, 'rgba(255, 250, 214, 0.92)');
+    coneGrad.addColorStop(0.18, 'rgba(254, 240, 138, 0.56)');
+    coneGrad.addColorStop(0.55, 'rgba(253, 224, 71, 0.20)');
+    coneGrad.addColorStop(1.0, 'rgba(253, 224, 71, 0)');
+    bCtx.fillStyle = coneGrad;
+    bCtx.fillRect(0, 0, 256, 128);
+    bCtx.globalCompositeOperation = 'destination-in';
+    const vertMask = bCtx.createRadialGradient(0, 64, 4, 108, 64, 152);
+    vertMask.addColorStop(0.0, 'rgba(255,255,255,1)');
+    vertMask.addColorStop(0.5, 'rgba(255,255,255,0.68)');
+    vertMask.addColorStop(1.0, 'rgba(255,255,255,0)');
+    bCtx.fillStyle = vertMask;
+    bCtx.beginPath();
+    bCtx.moveTo(0, 56);
+    bCtx.lineTo(256, 4);
+    bCtx.lineTo(256, 124);
+    bCtx.lineTo(0, 72);
+    bCtx.closePath();
+    bCtx.fill();
+    bCtx.globalCompositeOperation = 'source-over';
+    const beamTex = new THREE.CanvasTexture(beamCanvas);
+    beamTex.generateMipmaps = false;
+    beamTex.minFilter = THREE.LinearFilter;
+    beamTex.magFilter = THREE.LinearFilter;
+    beamTex.needsUpdate = true;
+    const beamGeo = new THREE.PlaneGeometry(5.6, 2.25);
+    beamGeo.translate(2.8, 0, 0);
+    this.flashlightBeamMesh = new THREE.Mesh(
+      beamGeo,
+      new THREE.MeshBasicMaterial({
+        map: beamTex,
+        transparent: true,
+        opacity: 0.72,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+      })
+    );
+    this.flashlightBeamMesh.visible = false;
+    this.scene.add(this.flashlightBeamMesh);
 
     this.bikeHeadlight = new THREE.SpotLight('#fef08a', 0, 16, Math.PI / 5, 0.45, 1.0);
     this.bikeHeadlightTarget = new THREE.Object3D();
@@ -148,7 +197,10 @@ export class SchoolWorld {
     (['peem', 'student_boy', 'student_girl'] as Ch3CharKind[]).forEach((k) => {
       for (let f = 0; f < 4; f++) this.charFrames[k].push(createCh3CharacterTexture(k, f));
     });
-    for (let f = 0; f < 4; f++) this.peemBikeFrames.push(createPeemBikeTexture(f));
+    for (let f = 0; f < 4; f++) {
+      this.peemBikeFrames.push(createPeemBikeTexture(f));
+      this.peemFlashFrames.push(createCh3CharacterTexture('peem', f, true));
+    }
     (['mom_ch3', 'teacher_somchai', 'teacher_wilai', 'janitor_man', 'kong_bully', 'vendor_coop', 'dancer_ghost', 'dancer_chase'] as Ch3CharKind[]).forEach(
       (k) => {
         for (let f = 0; f < 2; f++) this.charFrames[k].push(createCh3CharacterTexture(k, f));
@@ -822,9 +874,12 @@ export class SchoolWorld {
     this.playerMesh.position.set(px, yBase + (riding ? 1.13 : 0.96), pz);
     this.playerShadow.position.set(px, yBase + 0.026, pz);
     const pf = isMoving ? Math.floor(this.animClock * (riding ? 10 : 8)) % 4 : 0;
+    const showTorch = flashlightOn && !isHiding;
     (this.playerMesh.material as THREE.MeshStandardMaterial).map = riding
       ? this.peemBikeFrames[pf]
-      : this.charFrames.peem[pf];
+      : showTorch
+        ? this.peemFlashFrames[pf]
+        : this.charFrames.peem[pf];
     // Flip UV horizontally instead of negative scale.x so front normal always faces +Z toward street/room lights!
     const uv = this.playerMesh.geometry.attributes.uv as THREE.BufferAttribute;
     if (facing === 1) {
@@ -856,9 +911,17 @@ export class SchoolWorld {
       this.bikeHeadlight.intensity = 0;
     }
 
-    this.flashlight.position.set(px + facing * 0.3, yBase + 1.18, pz + 0.25);
+    const bezelX = px + facing * (riding ? 0.54 : 0.58);
+    const bezelY = yBase + (riding ? 0.84 : 1.16);
+    this.flashlight.position.set(bezelX, bezelY, pz + 0.16);
     this.flashlightTarget.position.set(px + facing * 6.5, yBase + 0.9, pz - 0.5);
-    this.flashlight.intensity = flashlightOn && !isHiding ? 16.0 : 0;
+    this.flashlight.intensity = showTorch ? 18.0 : 0;
+    this.flashlightBeamMesh.visible = showTorch;
+    if (showTorch) {
+      this.flashlightBeamMesh.position.set(bezelX, bezelY, pz + 0.04);
+      this.flashlightBeamMesh.scale.set(facing, 1, 1);
+      this.flashlightBeamMesh.rotation.z = facing > 0 ? -0.04 : 0.04;
+    }
 
     // Ghost Dancer visibility + terrifying pulsing chase strobe!
     const ghostVisible = showGhost && !chadaReturned && (!isInside || room === 'music_room');

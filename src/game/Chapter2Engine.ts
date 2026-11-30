@@ -2,6 +2,7 @@ import { drawCh2CharacterCanvas, drawCh2ItemIconDataUrl } from '../art/Chapter2S
 import { SoundEngine } from '../audio/SoundEngine';
 import { speakDialogueLine, stopVoiceActing } from '../audio/VoiceActor';
 import { CH2_CLUES, CH2_ITEMS, CH2_RULES, CH2_ZONE_NAMES } from '../data/chapter2Data';
+import { formatDialectText } from '../data/dialectTranslator';
 import { DialogueLine, EndingType, FloorIndex, TimePeriod, WeatherType } from '../types';
 import { CutscenePlayer, IsaanCutsceneId } from '../ui/CutscenePlayer';
 import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
@@ -438,6 +439,13 @@ export class Chapter2Engine {
     document.getElementById('btn-rules')!.addEventListener('click', () => { blur(); this.openRulesModal(); }, sig);
     document.getElementById('btn-notebook')!.addEventListener('click', () => { blur(); this.openNotebookModal(); }, sig);
     document.getElementById('btn-map')!.addEventListener('click', () => { blur(); this.openMapModal(); }, sig);
+    window.addEventListener(
+      'reuan-dialect-changed',
+      () => {
+        if (this.activeDialogue.length > 0) this.renderDialogueLine();
+      },
+      sig
+    );
     this.btnSound.addEventListener(
       'click',
       () => {
@@ -2086,10 +2094,13 @@ export class Chapter2Engine {
   private renderDialogueLine(): void {
     const line = this.activeDialogue[this.dialogueIndex];
     if (!line) return;
-    this.dialogueSpeaker.textContent = line.speaker;
-    this.dialogueRole.textContent = line.role;
-    this.dialogueText.textContent = line.text;
-    speakDialogueLine(line.speaker, line.role, line.text, line.portrait, this.sound.isMuted());
+    const speaker = formatDialectText(line.speaker, 'isaan');
+    const role = formatDialectText(line.role, 'isaan');
+    const text = formatDialectText(line.text, 'isaan');
+    this.dialogueSpeaker.textContent = speaker;
+    this.dialogueRole.textContent = role;
+    this.dialogueText.textContent = text;
+    speakDialogueLine(speaker, role, text, line.portrait, this.sound.isMuted());
     const ctx = this.dialoguePortrait.getContext('2d')!;
     ctx.clearRect(0, 0, 96, 96);
     const kindMap: Record<string, Parameters<typeof drawCh2CharacterCanvas>[0]> = {
@@ -2114,7 +2125,7 @@ export class Chapter2Engine {
       line.choices.forEach((ch) => {
         const b = document.createElement('button');
         b.className = 'choice-btn';
-        b.textContent = ch.label;
+        b.textContent = formatDialectText(ch.label, 'isaan');
         b.addEventListener('click', () => {
           this.sound.playUIClick();
           stopVoiceActing();
@@ -2177,7 +2188,10 @@ export class Chapter2Engine {
     this.sound.playUIClick();
     this.openModal(
       'ความเชื่อโบราณเรื่องผีกระสือ',
-      CH2_RULES.map((r) => `<div class="rule-card"><div class="rule-title">${r.number} ${r.title}</div><div>${r.desc}</div></div>`).join('')
+      CH2_RULES.map(
+        (r) =>
+          `<div class="rule-card"><div class="rule-title">${r.number} ${formatDialectText(r.title, 'isaan')}</div><div>${formatDialectText(r.desc, 'isaan')}</div></div>`
+      ).join('')
     );
   }
 
@@ -2189,7 +2203,7 @@ export class Chapter2Engine {
         : this.state.clues
           .map((id) => {
             const c = CH2_CLUES[id];
-            return `<div class="clue-item"><div class="clue-title">${c.title}</div><div>${c.detail}</div></div>`;
+            return `<div class="clue-item"><div class="clue-title">${formatDialectText(c.title, 'isaan')}</div><div>${formatDialectText(c.detail, 'isaan')}</div></div>`;
           })
           .join('');
     const photos = this.state.photos ?? [];
@@ -2197,7 +2211,7 @@ export class Chapter2Engine {
       photos.length === 0
         ? '<p style="color:#9fa6b8;font-size:0.85rem">ยังไม่มีภาพถ่ายหลักฐาน (กด [C] หรือปุ่ม 📷 ใกล้สิ่งผิดปกติ)</p>'
         : photos
-          .map((p, idx) => `<div class="clue-item"><div class="clue-title">📷 ภาพหลักฐานที่ ${idx + 1}</div><div>${p}</div></div>`)
+          .map((p, idx) => `<div class="clue-item"><div class="clue-title">📷 ภาพหลักฐานที่ ${idx + 1}</div><div>${formatDialectText(p, 'isaan')}</div></div>`)
           .join('');
     this.openModal(
       `สมุดสืบ & ภาพหลักฐาน (${this.state.clues.length}/${Object.keys(CH2_CLUES).length})`,
@@ -2989,7 +3003,7 @@ export class Chapter2Engine {
   private showToast(msg: string, horror = false): void {
     const el = document.createElement('div');
     el.className = `toast ${horror ? 'horror' : ''}`;
-    el.textContent = msg;
+    el.textContent = formatDialectText(msg, 'isaan');
     this.toastContainer.appendChild(el);
     setTimeout(() => el.remove(), 4200);
   }

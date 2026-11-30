@@ -16,7 +16,8 @@ export type Ch3CharKind =
 export function drawCh3CharacterCanvas(
   kind: Ch3CharKind,
   frame = 0,
-  targetCanvas?: HTMLCanvasElement
+  targetCanvas?: HTMLCanvasElement,
+  holdingFlashlight = false
 ): HTMLCanvasElement {
   const w = 128;
   const h = 192;
@@ -234,7 +235,9 @@ export function drawCh3CharacterCanvas(
   // Arms
   ctx.fillStyle = '#d9a77e';
   ctx.fillRect(36 - stride * 0.7, 74 + bob, 9, 36);
-  ctx.fillRect(83 + stride * 0.7, 74 + bob, 9, 36);
+  if (!(holdingFlashlight && kind === 'peem')) {
+    ctx.fillRect(83 + stride * 0.7, 74 + bob, 9, 36);
+  }
 
   // Torso
   ctx.fillStyle = torsoCol;
@@ -253,6 +256,19 @@ export function drawCh3CharacterCanvas(
     ctx.stroke();
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(72, 104 + bob, 18, 20);
+    if (holdingFlashlight) {
+      // Raised front arm + aluminum flashlight + glowing warm lens
+      ctx.fillStyle = '#d9a77e';
+      ctx.fillRect(79, 75 + bob, 23, 9);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(96, 73 + bob, 16, 7);
+      ctx.fillStyle = '#64748b';
+      ctx.fillRect(110, 71 + bob, 6, 11);
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(116, 76.5 + bob, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
   } else if (kind === 'student_girl') {
     ctx.fillStyle = '#1e3a8a'; // Bow tie
     ctx.fillRect(58, 72 + bob, 12, 6);
@@ -292,9 +308,17 @@ export function drawCh3CharacterCanvas(
   return canvas;
 }
 
-export function createCh3CharacterTexture(kind: Ch3CharKind, frame = 0): THREE.CanvasTexture {
-  const tex = new THREE.CanvasTexture(drawCh3CharacterCanvas(kind, frame));
+export function createCh3CharacterTexture(
+  kind: Ch3CharKind,
+  frame = 0,
+  holdingFlashlight = false
+): THREE.CanvasTexture {
+  const tex = new THREE.CanvasTexture(drawCh3CharacterCanvas(kind, frame, undefined, holdingFlashlight));
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
   return tex;
 }
 

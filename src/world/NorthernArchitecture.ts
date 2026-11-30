@@ -1549,21 +1549,64 @@ export function buildNorthernInteriors(): Map<Exclude<Ch5RoomId, 'outside'>, THR
   const brassMat = new THREE.MeshStandardMaterial({ color: '#d97706', metalness: 0.6, roughness: 0.35 });
   const muralMat = new THREE.MeshStandardMaterial({ map: muralTex, roughness: 0.76 });
 
-  const addVolumetricShaft = (g: THREE.Group, x: number, y: number, z: number, colorHex: string, opacity = 0.09) => {
+  const makeSoftLightShaftTex = () => {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 256;
+    const ctx = c.getContext('2d')!;
+    // Vertical soft fade (0 at top -> peak upper-mid -> 0 at bottom)
+    const vGrad = ctx.createLinearGradient(0, 0, 0, 256);
+    vGrad.addColorStop(0.0, 'rgba(255,255,255,0)');
+    vGrad.addColorStop(0.18, 'rgba(255,255,255,0.65)');
+    vGrad.addColorStop(0.55, 'rgba(255,255,255,0.38)');
+    vGrad.addColorStop(0.88, 'rgba(255,255,255,0.08)');
+    vGrad.addColorStop(1.0, 'rgba(255,255,255,0)');
+    ctx.fillStyle = vGrad;
+    ctx.fillRect(0, 0, 128, 256);
+    // Horizontal soft fade so edges are completely feathered (no hard cone outline)
+    ctx.globalCompositeOperation = 'destination-in';
+    const hGrad = ctx.createLinearGradient(0, 0, 128, 0);
+    hGrad.addColorStop(0.0, 'rgba(255,255,255,0)');
+    hGrad.addColorStop(0.22, 'rgba(255,255,255,0.55)');
+    hGrad.addColorStop(0.5, 'rgba(255,255,255,1)');
+    hGrad.addColorStop(0.78, 'rgba(255,255,255,0.55)');
+    hGrad.addColorStop(1.0, 'rgba(255,255,255,0)');
+    ctx.fillStyle = hGrad;
+    ctx.fillRect(0, 0, 128, 256);
+    ctx.globalCompositeOperation = 'source-over';
+    const tex = new THREE.CanvasTexture(c);
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.needsUpdate = true;
+    return tex;
+  };
+  const softShaftTex = makeSoftLightShaftTex();
+
+  const addVolumetricShaft = (
+    g: THREE.Group,
+    x: number,
+    y: number,
+    z: number,
+    colorHex: string,
+    opacity = 0.09,
+    tiltZ = 0
+  ) => {
+    // Soft feathered 2.5D light wash (no hard diagonal cylinder seams)
     const shaft = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.45, 1.45, 4.4, 12, 1, true),
+      new THREE.PlaneGeometry(2.6, 3.8),
       new THREE.MeshBasicMaterial({
+        map: softShaftTex,
         color: colorHex,
         transparent: true,
-        opacity,
+        opacity: opacity * 1.15,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
       })
     );
     shaft.position.set(x, y, z);
-    shaft.rotation.z = -0.32;
-    shaft.rotation.x = 0.28;
+    shaft.rotation.z = tiltZ;
     g.add(shaft);
   };
 
@@ -1676,7 +1719,7 @@ export function buildNorthernInteriors(): Map<Exclude<Ch5RoomId, 'outside'>, THR
   dormWin.position.set(-1.6, 2.75, -5.01);
   dorm.add(dormWin);
   addPartBox(dorm, 2.28, 0.14, 0.24, darkTeakMat, -1.6, 1.92, -4.92); // window sill
-  addVolumetricShaft(dorm, -1.2, 2.0, -3.5, '#7dd3fc', 0.085);
+  addVolumetricShaft(dorm, -1.35, 2.05, -3.65, '#7dd3fc', 0.075, -0.14);
 
   // Study desk, rolling chair, stacked textbooks, polaroid frame & warm desk lamp
   addPartBox(dorm, 2.2, 0.82, 1.05, teakMat, -1.6, 0.41, -4.25);

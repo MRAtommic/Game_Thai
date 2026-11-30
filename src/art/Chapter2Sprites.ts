@@ -76,7 +76,8 @@ function drawLeg(
 export function drawCh2CharacterCanvas(
   kind: Ch2CharacterKind,
   frame = 0,
-  targetCanvas?: HTMLCanvasElement
+  targetCanvas?: HTMLCanvasElement,
+  holdingFlashlight = false
 ): HTMLCanvasElement {
   const w = 128;
   const h = 192;
@@ -114,8 +115,19 @@ export function drawCh2CharacterCanvas(
     ctx.lineTo(81, 118 + bob);
     ctx.stroke();
 
-    drawRoundedRect(ctx, 81 + stride * 0.85, 72 + bob, 11, 36, 5, '#46688a');
-    drawCircle(ctx, 86 + stride * 0.85, 110 + bob, 5, '#d9a47c');
+    if (holdingFlashlight) {
+      drawRoundedRect(ctx, 79, 73 + bob, 24, 10, 5, '#46688a');
+      drawCircle(ctx, 102, 78 + bob, 5, '#d9a47c');
+      drawRoundedRect(ctx, 97, 73 + bob, 16, 7, 2, '#1e293b');
+      drawRoundedRect(ctx, 111, 71 + bob, 6, 11, 2, '#64748b');
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(117, 76 + bob, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      drawRoundedRect(ctx, 81 + stride * 0.85, 72 + bob, 11, 36, 5, '#46688a');
+      drawCircle(ctx, 86 + stride * 0.85, 110 + bob, 5, '#d9a47c');
+    }
 
     drawRoundedRect(ctx, 58, 56 + bob, 12, 14, 4, '#c7936c');
     drawHead(ctx, 64, 41 + bob, 19, 21, '#dba67e', '#bf8a63');
@@ -326,9 +338,17 @@ export function drawCh2CharacterCanvas(
   return canvas;
 }
 
-export function createCh2CharacterTexture(kind: Ch2CharacterKind, frame = 0): THREE.CanvasTexture {
-  const tex = new THREE.CanvasTexture(drawCh2CharacterCanvas(kind, frame));
+export function createCh2CharacterTexture(
+  kind: Ch2CharacterKind,
+  frame = 0,
+  holdingFlashlight = false
+): THREE.CanvasTexture {
+  const tex = new THREE.CanvasTexture(drawCh2CharacterCanvas(kind, frame, undefined, holdingFlashlight));
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
   return tex;
 }
 

@@ -402,6 +402,14 @@ export class Chapter5Engine {
     this.btnNotebook.addEventListener('click', () => this.openNotebookModal(), sig);
     this.btnMap.addEventListener('click', () => this.openMapModal(), sig);
 
+    window.addEventListener(
+      'reuan-dialect-changed',
+      () => {
+        if (this.activeDialogue.length > 0) this.renderDialogueLine();
+      },
+      sig
+    );
+
     this.btnSound.addEventListener('click', () => {
       const m = !this.sound.isMuted();
       this.sound.setMuted(m);
@@ -467,13 +475,13 @@ export class Chapter5Engine {
         this.saveGame();
         this.startDialogue([
           {
-            speaker: 'เหนือ (จ้องกระดาษอัดภาพที่ค่อยๆ ปรากฏขึ้นในถาดน้ำยาไฟแดง!)',
+            speaker: 'กล้อง (จ้องกระดาษอัดภาพที่ค่อยๆ ปรากฏขึ้นในถาดน้ำยาไฟแดง!)',
             role: 'ห้องล้างฟิล์มมืด วิจิตรศิลป์',
             portrait: 'player',
             text: 'เฮ้ย... ในเงามืดมุมภาพข้างสะพานแดงไม่ได้มีแค่บ่าวสี่คน... แต่มุมล่างซ้ายกลับเห็น **หน้ารุ่นพี่ต้นน้ำ** ยืนซ้อนอยู่ข้างหลังขบวน แถมข้างบนยังมีเงาประตูคุ้มหลวงเก่าฉายซ้อนขึ้นมาด้วย!!',
           },
           {
-            speaker: 'เหนือ',
+            speaker: 'กล้อง',
             role: 'ห้องล้างฟิล์มมืด วิจิตรศิลป์',
             portrait: 'player',
             text: 'นี่มันหลักฐานยืนยันว่าต้นน้ำโดนลากเข้าขบวนไปจริงเมื่อปีก่อน... และเป้าหมายสุดท้ายของพวกเขาก็คือการปลดปล่อยของที่อยู่ในคุ้มหลวง!',
@@ -743,7 +751,7 @@ export class Chapter5Engine {
       this.saveGame();
       this.startDialogue([
         {
-          speaker: 'เหนือ (ซูมดูรูปที่เพิ่งกดถ่ายเมื่อกี้)',
+          speaker: 'กล้อง (ซูมดูรูปที่เพิ่งกดถ่ายเมื่อกี้)',
           role: 'กลางสะพานแดงอ่างแก้ว',
           portrait: 'player',
           text: 'เดี๋ยวก่อน... บนสะพานเมื่อกี้ไม่มีคนเลยสักคน แต่ทำไมเงาสะท้อนในน้ำอ่างแก้วถึงมีเงาคนสี่คนแบกแคร่ยืนเรียงกันอยู่?! แถมตรงลำตัวแต่ละคน... ไม่มีหัวสักคนเดียว! ลองกลับไปพักหอ [108] รอหลัง 19:30 น. เพื่อพิสูจน์คืนเข้าพรรษาดู!',
@@ -769,7 +777,7 @@ export class Chapter5Engine {
             text: '"...ตึง!! ตึง!! ตึง!! แคร่เสลี่ยงหนักนัก... บ่าวคนที่สี่อยู่หนใด... เจ้าหนุ่มแบกกล้องนั่นไง!!"',
           },
           {
-            speaker: 'เหนือ (ข้อมือซ้ายชาเย็นเฉียบขึ้นมาทันที!)',
+            speaker: 'กล้อง (ข้อมือซ้ายชาเย็นเฉียบขึ้นมาทันที!)',
             role: 'กลางสะพานแดงอ่างแก้ว',
             portrait: 'player',
             text: 'เชี่ย!! ผิวน้ำอ่างแก้วแข็งตัวเป็นไอหมอก กลิ่นดอกจำปีเน่าคลุ้งไปหมดแล้ว! ร่างหัวขาดข้างหน้ามันชี้มาที่ข้อมือผม! ต้องกด [C] ถ่ายรูปเก็บหลักฐาน แล้วฮีบพุ่งไปหลบหลัง **เสา/ตอม่อ** กลั้นหายใจ้เดี๋ยวนี้!!',
@@ -791,7 +799,7 @@ export class Chapter5Engine {
           this.saveGame();
           this.startDialogue([
             {
-              speaker: 'เหนือ (จ้องมองแหวนเงินเก่าคร่ำในมือ)',
+              speaker: 'กล้อง (จ้องมองแหวนเงินเก่าคร่ำในมือ)',
               role: 'ริมตอม่อสะพานแดง',
               portrait: 'player',
               text: 'เจอแต๊ๆ ด้วย... แหวนเงินสลักอักษรธรรมล้านนา "ไอ้มิ่ง — บัวคำ" พอหยิบขึ้นมาปุ๊บ เสียงกลองรอบสะพานก็เบาลงเหมือนมีคนถอนหายใจโล่งอก... เหลือแต่ **ปิ่นหยกของเจ้านาง** ที่ยังถูกกักขังอยู่ในคุ้มเก่าฝั่งตะวันออก!',
@@ -818,7 +826,7 @@ export class Chapter5Engine {
           text: 'หยุดอยู่ตรงนั้นแหละไอ้หล้า! ค่ำมืดดึกดื่นมาเดินป้วนเปี้ยนแถวเขตคุ้มหลวงยะหยัง? ตางนี้บ่าใช่สวนสาธารณะเน้อ กุญแจคุ้มอยู่กับข้า ไผ่กะห้ามล่วงล้ำเข้าไปหลังสองทุ่มเด็ดขาด!',
         },
         {
-          speaker: 'เหนือ',
+          speaker: 'กล้อง',
           role: 'นศ.ปี 1 วิจิตรศิลป์ มช.',
           portrait: 'player',
           text: 'ลุงหนานครับ ผมบ่าได้จะมาบุกรุก — แต่ขบวนผีเสลี่ยงตรงสะพานแดงมันจองตัวผมเป็นคนแบกคนที่สี่แล้ว! ลุงพอจะฮู้วิธีถอนคำสาปจากเอกสารในหอจดหมายเหตุก่อครับ?',
@@ -840,7 +848,7 @@ export class Chapter5Engine {
       this.saveGame();
       this.startDialogue([
         {
-          speaker: 'เหนือ (กดเปิดเทปปี 2528 จ่อหน้าลุงหนาน)',
+          speaker: 'กล้อง (กดเปิดเทปปี 2528 จ่อหน้าลุงหนาน)',
           role: 'หน้าป้อมยามคุ้มเก่า',
           portrait: 'player',
           text: 'ลุงหนานครับ ฟังเสียงปู่ของลุงเองเถอะ! ในเทปปู่ลุงสารภาพหมดแล้วว่า **ตระกูลลุงรับทองเจ้าเมืองมาผูกยันต์สะกดปิ่นหยกไว้ในคุ้ม** แล้วปล่อยให้ขบวนผีต้องทรมานมาเป็นร้อยปี!',
@@ -887,13 +895,13 @@ export class Chapter5Engine {
         this.saveGame();
         this.startDialogue([
           {
-            speaker: 'เหนือ (ค่อยๆ พลิกพับสาอักษรธรรมด้วยมืออันสั่นเทา)',
+            speaker: 'กล้อง (ค่อยๆ พลิกพับสาอักษรธรรมด้วยมืออันสั่นเทา)',
             role: 'ภายในหอจดหมายเหตุล้านนา',
             portrait: 'player',
             text: 'จ.ศ. 1234 (พ.ศ. 2415) — "เจ้านางบัวคำต้องโทษอาญาแผ่นดินฐานรักใคร่บ่าวแบกเสลี่ยงนามไอ้มิ่ง เจ้าเมืองสั่งประหารกุดศีรษะกลางป่าห้วยแก้ว แล้วจ้างคนเฝ้าคุ้มเอาปิ่นหยกซ่อนสะกดไว้ ส่วนแหวนของไอ้มิ่งหล่นหายตรงสะพานข้ามคูเมืองเก่า..."',
           },
           {
-            speaker: 'เหนือ',
+            speaker: 'กล้อง',
             role: 'ภายในหอจดหมายเหตุล้านนา',
             portrait: 'player',
             text: 'ใต้กองพับสายังซ่อน **ม้วนเทปแม่เหล็กปี 2528** กับรายชื่อคนหายเมื่อปีที่แล้ว! ลองกดใช้งานม้วนเทปในกระเป๋าไอเทม เพื่อฟังว่า "ปู่หนาน" พูดความลับอะไรไว้!',
@@ -948,7 +956,7 @@ export class Chapter5Engine {
           this.enterRoom('koom_palace', 94);
           this.startDialogue([
             {
-              speaker: 'เหนือ (ส่องไฟฉายกวาดมองโถงไม้สักมืดทึบ)',
+              speaker: 'กล้อง (ส่องไฟฉายกวาดมองโถงไม้สักมืดทึบ)',
               role: 'ภายในคุ้มหลวงเจ้านาง',
               portrait: 'player',
               text: 'ลมไม่มีสักนิด แต่ม่านแดงข้างหีบกลับพลิ้วไหวเหมือนมีคนยืนแอบอยู่... ลองยกกล้อง **[C]** ถ่ายเสาหิ้งเก๊าผีดูสักที หรือย่องเข้าไปเปิดหีบผ้าซิ่นปลายห้องเลย!',
@@ -997,7 +1005,7 @@ export class Chapter5Engine {
                       speaker: 'วิญญาณเจ้านางบัวคำ (ดวงตาสีแดงสั่นไหว น้ำตาไหลอาบแก้ม)',
                       role: 'โถงคุ้มหลวง',
                       portrait: 'prim',
-                      text: '"...นะ...นั่นมันแหวนเงินของพี่มิ่ง!! เหนือ... จงฮีบนำเราทั้งสองไปพบพระครูบาที่ **วัดพระธาตุเชิงดอย** ก่อนที่ขบวนบริวารอันขาดสติหน้าคุ้มจะฉีกร่างเจ้าเสียก่อน!!"',
+                      text: '"...นะ...นั่นมันแหวนเงินของพี่มิ่ง!! กล้อง... จงฮีบนำเราทั้งสองไปพบพระครูบาที่ **วัดพระธาตุเชิงดอย** ก่อนที่ขบวนบริวารอันขาดสติหน้าคุ้มจะฉีกร่างเจ้าเสียก่อน!!"',
                     },
                   ]);
                 },
@@ -1006,7 +1014,7 @@ export class Chapter5Engine {
                 label: 'คว้าปิ่นหยกแล้ววิ่งหนีออกจากคุ้มทันที!',
                 action: () => {
                   this.adjustSanity(-15);
-                  this.showToast('เสียงกรีดร้องก้องคุ้ม!! เหนือโดนแรงอาฆาตเสียสติ -15! รีบหลบหลังเสาหรือพุ่งไปวัดเชิงดอย!', true);
+                  this.showToast('เสียงกรีดร้องก้องคุ้ม!! กล้องโดนแรงอาฆาตเสียสติ -15! รีบหลบหลังเสาหรือพุ่งไปวัดเชิงดอย!', true);
                 },
               },
             ],
@@ -1114,7 +1122,7 @@ export class Chapter5Engine {
               text: '"...รอยจองตัวบนข้อมือของอ้ายและแม่หญิงคนนั้น ข้าขอปลดคืนให้ทั้งหมด... รักษาชีวิตไว้ทำหน้าที่ของคนเป็นหื้อดีเถิด"',
             },
             {
-              speaker: 'เหนือ (มองหิ่งห้อยนับร้อยลอยขึ้นสู่ยอดพระธาตุดอยสุเทพ)',
+              speaker: 'กล้อง (มองหิ่งห้อยนับร้อยลอยขึ้นสู่ยอดพระธาตุดอยสุเทพ)',
               role: 'รุ่งสางแห่งเชียงใหม่',
               portrait: 'player',
               text: f.confrontedPloy
@@ -1144,19 +1152,19 @@ export class Chapter5Engine {
       true: {
         title: 'Chapter 5 True Ending — ฟ้าสางไร้เงาเสลี่ยง',
         sub: 'เปิดโปงทุกความจริง + กู้ภาพถ่ายอาถรรพ์ + ปลดปล่อยเจ้านางบัวคำ ไอ้มิ่ง และพี่พลอย 100%',
-        body: 'ภาพถ่ายเงาอ่างแก้ว รอยเล็บหลังเสาศาลาธรรม ยันต์ซุ้มประตูโขง ภาพเงาคุ้มหลวง เทปคำสารภาพตระกูลลุงหนาน แหวนเงินไอ้มิ่ง และปิ่นหยกเจ้านางถูกเชื่อมร้อยเข้าด้วยกันอย่างสมบูรณ์! เหนือให้อภัยพี่พลอยและร่วมปลดบ่วงกรรมจนตำนานสยองขวัญคืนเข้าพรรษาจบลงอย่างสงบสุขตลอดกาล',
+        body: 'ภาพถ่ายเงาอ่างแก้ว รอยเล็บหลังเสาศาลาธรรม ยันต์ซุ้มประตูโขง ภาพเงาคุ้มหลวง เทปคำสารภาพตระกูลลุงหนาน แหวนเงินไอ้มิ่ง และปิ่นหยกเจ้านางถูกเชื่อมร้อยเข้าด้วยกันอย่างสมบูรณ์! กล้องให้อภัยพี่พลอยและร่วมปลดบ่วงกรรมจนตำนานสยองขวัญคืนเข้าพรรษาจบลงอย่างสงบสุขตลอดกาล',
       },
       normal: {
         title: 'Chapter 5 Normal Ending — รอดพ้นคืนเข้าพรรษา',
         sub: 'ถอนตราจองคนแบกที่ ๔ สำเร็จ แต่ยังมีปมบางส่วนที่ค้างคา',
         body: f.confrontedPloy && !f.forgavePloy
-          ? 'เหนือคืนของแทนใจให้เจ้านางบัวคำและไอ้มิ่งสำเร็จจนเอาชีวิตรอดมาได้ แต่การทอดทิ้งพี่พลอยไว้กับความรู้สึกผิดทำให้ยังเหลือร่องรอยปริศนาบางจุด (ลองเก็บภาพถ่ายลี้ลับให้ครบ 5 จุดและเลือกอภัยให้พี่พลอยเพื่อปลดล็อก True Ending 100%)'
-          : 'เหนือปลดปล่อยขบวนเสลี่ยงและรอดพ้นคำสาปคนแบกที่ 4 ได้อย่างหวุดหวิด ทว่ายังเก็บภาพถ่ายเบาะแสลี้ลับหรือคลี่ปมของรุ่นพี่พลอยไม่ครบถ้วน (ลองกด [C] ถ่ายศาลาธรรม ประตูโขง และคุ้มหลวงเพิ่มเติมเพื่อปลดล็อก True Ending 100%)',
+          ? 'กล้องคืนของแทนใจให้เจ้านางบัวคำและไอ้มิ่งสำเร็จจนเอาชีวิตรอดมาได้ แต่การทอดทิ้งพี่พลอยไว้กับความรู้สึกผิดทำให้ยังเหลือร่องรอยปริศนาบางจุด (ลองเก็บภาพถ่ายลี้ลับให้ครบ 5 จุดและเลือกอภัยให้พี่พลอยเพื่อปลดล็อก True Ending 100%)'
+          : 'กล้องปลดปล่อยขบวนเสลี่ยงและรอดพ้นคำสาปคนแบกที่ 4 ได้อย่างหวุดหวิด ทว่ายังเก็บภาพถ่ายเบาะแสลี้ลับหรือคลี่ปมของรุ่นพี่พลอยไม่ครบถ้วน (ลองกด [C] ถ่ายศาลาธรรม ประตูโขง และคุ้มหลวงเพิ่มเติมเพื่อปลดล็อก True Ending 100%)',
       },
       bad: {
         title: 'Chapter 5 Bad Ending — คนแบกเสลี่ยงคนที่ ๔',
         sub: 'สติแตกกลางม่านหมอกสะพานแดงก่อนรุ่งสาง',
-        body: 'เสียงกลองสะบัดชัยดังกลบเสียงหัวใจ ตราจองบนข้อมือเย็นเฉียบลงจนไร้ความรู้สึก... รุ่งเช้ามีเพียงกล้องถ่ายรูปตกอยู่ริมสะพานแดง ส่วนเหนือได้เดินตามขบวนโคมสีเลือดเข้าไปรับหน้าที่คนแบกคานเสลี่ยงแทนคนเก่าตลอดกาล...',
+        body: 'เสียงกลองสะบัดชัยดังกลบเสียงหัวใจ ตราจองบนข้อมือเย็นเฉียบลงจนไร้ความรู้สึก... รุ่งเช้ามีเพียงกล้องถ่ายรูปตกอยู่ริมสะพานแดง ส่วนกล้องได้เดินตามขบวนโคมสีเลือดเข้าไปรับหน้าที่คนแบกคานเสลี่ยงแทนคนเก่าตลอดกาล...',
       },
     };
     const info = map[type];
@@ -1241,7 +1249,7 @@ export class Chapter5Engine {
       this.saveGame();
       this.startDialogue([
         {
-          speaker: 'เหนือ (ตาเบิกกว้างเมื่อดูพรีวิวบนจอกล้อง!)',
+          speaker: 'กล้อง (ตาเบิกกว้างเมื่อดูพรีวิวบนจอกล้อง!)',
           role: 'ภายในคุ้มหลวงเจ้านาง',
           portrait: 'player',
           text: 'ในกล้องติดเงาผู้หญิงชุดแดงยืนก้มหน้าสะอื้นข้าง **หิ้งเก๊าผี** ชี้มือไปที่ **หีบผ้าซิ่นตีนจก** ปลายห้อง! แต่พอหันมองด้วยตาเปล่า... ตรงนั้นมีแค่ความว่างเปล่า!',
@@ -1271,7 +1279,7 @@ export class Chapter5Engine {
         this.saveGame();
         this.startDialogue([
           {
-            speaker: 'เหนือ (ขนลุกซู่เมื่อซูมภาพเสาศาลาธรรม!)',
+            speaker: 'กล้อง (ขนลุกซู่เมื่อซูมภาพเสาศาลาธรรม!)',
             role: 'ศาลาธรรม มช.',
             portrait: 'player',
             text: 'เฮ้ย!! ตาเปล่าเห็นแค่ปูนขาวเรียบๆ แต่ในรูปถ่ายกลับติดรอยเล็บขูดเปื้อนโคลนหลังเสา: **"ปี้พลอยอย่าทิ้งน้อง — ต้นน้ำ 67"**!! รีบเอาภาพนี้ไปถามความจริงจากปี้พลอยตรงหน้าศาลาเลย!!',
@@ -1541,10 +1549,13 @@ export class Chapter5Engine {
   private renderDialogueLine(): void {
     const line = this.activeDialogue[this.dialogueIndex];
     if (!line) return;
-    this.dialogueSpeaker.textContent = line.speaker;
-    this.dialogueRole.textContent = line.role;
-    this.dialogueText.textContent = line.text;
-    speakDialogueLine(line.speaker, line.role, line.text, line.portrait, this.sound.isMuted());
+    const speaker = formatDialectText(line.speaker, 'lanna');
+    const role = formatDialectText(line.role, 'lanna');
+    const text = formatDialectText(line.text, 'lanna');
+    this.dialogueSpeaker.textContent = speaker;
+    this.dialogueRole.textContent = role;
+    this.dialogueText.textContent = text;
+    speakDialogueLine(speaker, role, text, line.portrait, this.sound.isMuted());
 
     const ctx = this.dialoguePortrait.getContext('2d')!;
     ctx.clearRect(0, 0, 96, 96);
@@ -1567,7 +1578,7 @@ export class Chapter5Engine {
       line.choices.forEach((ch) => {
         const btn = document.createElement('button');
         btn.className = 'choice-btn';
-        btn.textContent = `> ${ch.label}`;
+        btn.textContent = `> ${formatDialectText(ch.label, 'lanna')}`;
         btn.addEventListener('click', () => {
           this.sound.playUIClick();
           this.activeDialogue = [];
@@ -1630,7 +1641,10 @@ export class Chapter5Engine {
     this.sound.playUIClick();
     this.openModal(
       'ตำนานและข้อปฏิบัติคืนเข้าพรรษา (ภาคเหนือ)',
-      CH5_RULES.map((r) => `<div class="rule-card"><div class="rule-title">${r.number} ${r.title}</div><div>${r.desc}</div></div>`).join('')
+      CH5_RULES.map(
+        (r) =>
+          `<div class="rule-card"><div class="rule-title">${r.number} ${formatDialectText(r.title, 'lanna')}</div><div>${formatDialectText(r.desc, 'lanna')}</div></div>`
+      ).join('')
     );
   }
 
@@ -1639,7 +1653,12 @@ export class Chapter5Engine {
     const list =
       this.state.clues.length === 0
         ? '<p style="color:#9fa6b8">ยังไม่มีเบาะแส</p>'
-        : this.state.clues.map((id) => `<div class="clue-item"><div class="clue-title">${CH5_CLUES[id].title}</div><div>${CH5_CLUES[id].detail}</div></div>`).join('');
+        : this.state.clues
+            .map(
+              (id) =>
+                `<div class="clue-item"><div class="clue-title">${formatDialectText(CH5_CLUES[id].title, 'lanna')}</div><div>${formatDialectText(CH5_CLUES[id].detail, 'lanna')}</div></div>`
+            )
+            .join('');
     this.openModal(`สมุดสืบคืนเข้าพรรษา (${this.state.clues.length}/${Object.keys(CH5_CLUES).length})`, list);
   }
 
@@ -1660,7 +1679,7 @@ export class Chapter5Engine {
   private showToast(msg: string, horror = false): void {
     const el = document.createElement('div');
     el.className = `toast ${horror ? 'horror' : ''}`;
-    el.textContent = msg;
+    el.textContent = formatDialectText(msg, 'lanna');
     this.toastContainer.appendChild(el);
     setTimeout(() => el.remove(), 4200);
   }
