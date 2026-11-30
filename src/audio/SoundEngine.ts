@@ -65,8 +65,8 @@ export class SoundEngine {
 
     const musicWarmth = this.ctx.createBiquadFilter();
     musicWarmth.type = 'lowpass';
-    musicWarmth.frequency.value = 5600;
-    musicWarmth.Q.value = 0.55;
+    musicWarmth.frequency.value = 2600;
+    musicWarmth.Q.value = 0.5;
     this.musicGain.connect(musicWarmth);
     musicWarmth.connect(this.masterGain);
 
@@ -1835,11 +1835,11 @@ export class SoundEngine {
       sueng.frequency.setValueAtTime(noteFreq, t);
       suengHarm.frequency.setValueAtTime(noteFreq * 2, t);
       suengFlt.type = 'lowpass';
-      suengFlt.frequency.setValueAtTime(isPalanquin ? 2600 : 2100, t);
-      suengFlt.frequency.exponentialRampToValueAtTime(620, t + 0.28);
+      suengFlt.frequency.setValueAtTime(isPalanquin ? 1900 : 1450, t);
+      suengFlt.frequency.exponentialRampToValueAtTime(420, t + 0.34);
       suengGain.gain.setValueAtTime(0.0005, t);
-      suengGain.gain.linearRampToValueAtTime(peak, t + 0.008);
-      suengGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
+      suengGain.gain.linearRampToValueAtTime(peak, t + 0.022);
+      suengGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
       sueng.connect(suengFlt);
       suengHarm.connect(suengFlt);
       suengFlt.connect(suengGain);
@@ -1862,16 +1862,16 @@ export class SoundEngine {
       const vibGain = this.ctx.createGain();
       const salorFlt = this.ctx.createBiquadFilter();
       const sg = this.ctx.createGain();
-      salor.type = 'sawtooth';
-      salor.frequency.setValueAtTime(freq * 0.955, now);
-      salor.frequency.linearRampToValueAtTime(freq, now + 0.14);
-      vibLfo.frequency.value = 5.6;
-      vibGain.gain.value = 4.2;
+      salor.type = 'triangle';
+      salor.frequency.setValueAtTime(freq * 0.96, now);
+      salor.frequency.linearRampToValueAtTime(freq, now + 0.16);
+      vibLfo.frequency.value = 5.2;
+      vibGain.gain.value = 3.5;
       vibLfo.connect(vibGain);
       vibGain.connect(salor.frequency);
-      salorFlt.type = 'bandpass';
-      salorFlt.frequency.value = freq * 1.45;
-      salorFlt.Q.value = 2.6;
+      salorFlt.type = 'lowpass';
+      salorFlt.frequency.value = freq * 2.1;
+      salorFlt.Q.value = 1.2;
       sg.gain.setValueAtTime(0.0005, now);
       sg.gain.linearRampToValueAtTime(isPalanquin ? 0.048 : 0.036, now + 0.14);
       sg.gain.exponentialRampToValueAtTime(0.0001, now + 0.88);
@@ -1929,17 +1929,18 @@ export class SoundEngine {
       drum.start(now);
       drum.stop(now + 0.19);
     } else if (!inDarkroom && step % 4 === 2) {
-      // Delicate Chhap / Sawa brass shimmer
+      // Soft bamboo/brass ching accent (kept gentle so it never sounds shrill)
       const sawa = this.ctx.createOscillator();
       const swg = this.ctx.createGain();
       sawa.type = 'sine';
-      sawa.frequency.setValueAtTime(2840, now);
-      swg.gain.setValueAtTime(0.014, now);
-      swg.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+      sawa.frequency.setValueAtTime(1480, now);
+      swg.gain.setValueAtTime(0.0005, now);
+      swg.gain.linearRampToValueAtTime(0.008, now + 0.014);
+      swg.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
       sawa.connect(swg);
       swg.connect(out);
       sawa.start(now);
-      sawa.stop(now + 0.24);
+      sawa.stop(now + 0.26);
     }
   }
 
