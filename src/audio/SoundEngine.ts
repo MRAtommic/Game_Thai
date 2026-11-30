@@ -529,6 +529,7 @@ export class SoundEngine {
 
   public playSwitchClick(): void {
     if (!this.ctx || !this.masterGain) return;
+    if (this.pack.playSfx('switch_click', 0.55, 0.04)) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
@@ -545,6 +546,7 @@ export class SoundEngine {
 
   public playPickup(): void {
     if (!this.ctx || !this.masterGain) return;
+    if (this.pack.playSfx('pickup', 0.65, 0.03)) return;
     const now = this.ctx.currentTime;
     [523.25, 659.25].forEach((freq, idx) => {
       if (!this.ctx || !this.masterGain) return;
@@ -585,6 +587,7 @@ export class SoundEngine {
 
   public playScare(): void {
     if (!this.ctx || !this.masterGain) return;
+    if (this.pack.playSfx('scare', 0.85, 0.04)) return;
     const now = this.ctx.currentTime;
     [110, 117, 233, 466].forEach((freq) => {
       if (!this.ctx || !this.masterGain) return;
@@ -604,6 +607,7 @@ export class SoundEngine {
 
   public playHeartbeat(volume = 0.2): void {
     if (!this.ctx || !this.masterGain) return;
+    if (this.pack.playSfx('heartbeat', Math.min(1, volume * 2.4), 0.03)) return;
     const now = this.ctx.currentTime;
     [0, 0.16].forEach((offset, idx) => {
       if (!this.ctx || !this.masterGain) return;
@@ -894,6 +898,7 @@ export class SoundEngine {
 
   public playBicycleBell(): void {
     if (!this.ctx || !this.masterGain) return;
+    if (this.pack.playSfx('bicycle_bell', 0.6, 0.03)) return;
     const now = this.ctx.currentTime;
     [0, 0.13].forEach((offset) => {
       if (!this.ctx || !this.masterGain) return;
@@ -974,6 +979,7 @@ export class SoundEngine {
 
   public playCameraShutter(): void {
     if (!this.ctx || !this.masterGain) return;
+    if (this.pack.playSfx('camera_shutter', 0.65, 0.03)) return;
     const now = this.ctx.currentTime;
     [0, 0.055].forEach((off, idx) => {
       if (!this.ctx || !this.masterGain) return;
@@ -1013,6 +1019,7 @@ export class SoundEngine {
 
   public playDogHowl(): void {
     if (!this.ctx || !this.masterGain) return;
+    if (this.pack.playSfx('dog_howl', 0.55, 0.05)) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
@@ -1707,6 +1714,7 @@ export class SoundEngine {
   /** Deep resonant Ayutthaya temple bell / alarm gong toll. */
   public playTempleBell(): void {
     if (!this.ctx || !this.masterGain || this.muted) return;
+    if (this.pack.playSfx('temple_bell', 0.72, 0.02)) return;
     const now = this.ctx.currentTime;
     [220, 440, 665].forEach((freq, idx) => {
       const osc = this.ctx!.createOscillator();

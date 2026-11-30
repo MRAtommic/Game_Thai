@@ -1,30 +1,32 @@
 {
   "sfx": {
-    "footstep_concrete": "",
-    "footstep_wood": "",
-    "footstep_wet": "",
-    "door_creak": "",
-    "thunder": "",
-    "scare": "",
-    "heartbeat": "",
-    "dog_howl": "",
-    "palanquin_drum": "",
-    "temple_bell": "",
-    "pickup": "",
-    "camera_shutter": "",
-    "bicycle_bell": ""
+    "footstep_concrete": "./audio/sfx/footstep_concrete.mp3",
+    "footstep_wood": "./audio/sfx/footstep_wood.mp3",
+    "footstep_wet": "./audio/sfx/footstep_wet.mp3",
+    "switch_click": "./audio/sfx/switch_click.mp3",
+    "ui_click": "./audio/sfx/ui_click.mp3",
+    "door_creak": "./audio/sfx/door_creak.mp3",
+    "thunder": "./audio/sfx/thunder.mp3",
+    "scare": "./audio/sfx/scare.mp3",
+    "heartbeat": "./audio/sfx/heartbeat.mp3",
+    "dog_howl": "./audio/sfx/dog_howl.mp3",
+    "palanquin_drum": "./audio/sfx/palanquin_drum.mp3",
+    "temple_bell": "./audio/sfx/temple_bell.mp3",
+    "pickup": "./audio/sfx/pickup.mp3",
+    "camera_shutter": "./audio/sfx/camera_shutter.mp3",
+    "bicycle_bell": "./audio/sfx/bicycle_bell.mp3"
   },
   "ambience": {
-    "rain_loop": "",
-    "wind_loop": "",
-    "forest_night": ""
+    "rain_loop": "./audio/ambience/rain_loop.mp3",
+    "wind_loop": "./audio/ambience/wind_loop.mp3",
+    "forest_night": "./audio/ambience/forest_night.mp3"
   },
   "bgm": {
-    "lanna_ambient": "",
-    "lanna_temple": "",
-    "lanna_chase": "",
-    "isaan_village": "",
-    "school_ambience": "",
-    "ayutthaya_river": ""
+    "lanna_ambient": "./audio/bgm/lanna_ambient.mp3",
+    "lanna_temple": "./audio/bgm/lanna_temple.mp3",
+    "lanna_chase": "./audio/bgm/lanna_chase.mp3",
+    "isaan_village": "./audio/bgm/isaan_village.mp3",
+    "school_ambience": "./audio/bgm/school_ambience.mp3",
+    "ayutthaya_river": "./audio/bgm/ayutthaya_river.mp3"
   }
 }
