@@ -78,7 +78,9 @@ export class GameEngine {
   private rafId = 0;
   private ac = new AbortController();
   private onStartChapter2?: () => void;
+  private onExitToMenu?: () => void;
   private paused = false;
+  private endingModalActive = false;
   private lastTime = 0;
 
   private playerZ = 0.45;
@@ -176,10 +178,16 @@ export class GameEngine {
   private touchFlashlight = document.getElementById('touch-flashlight')!;
   private touchBike = document.getElementById('touch-bike')!;
 
-  constructor(canvas: HTMLCanvasElement, sharedSound?: SoundEngine, onStartChapter2?: () => void) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    sharedSound?: SoundEngine,
+    onStartChapter2?: () => void,
+    onExitToMenu?: () => void
+  ) {
     this.world = new DormWorld(canvas);
     this.sound = sharedSound ?? new SoundEngine();
     this.onStartChapter2 = onStartChapter2;
+    this.onExitToMenu = onExitToMenu;
     this.state = this.createNewState();
 
     this.world.onThunder(() => {
@@ -280,6 +288,8 @@ export class GameEngine {
   }
 
   private beginPlay(): void {
+    this.paused = false;
+    this.endingModalActive = false;
     safeStorageSet(sessionStorage, SESSION_ACTIVE_KEY, '1');
     document.documentElement.classList.remove('resuming');
     document.getElementById('title-screen')?.classList.add('hidden');
@@ -3434,6 +3444,14 @@ export class GameEngine {
     this.miniGameCleanup = null;
     this.modalBackdrop.classList.add('hidden');
     this.modalOpen = false;
+    if (this.endingModalActive) {
+      this.endingModalActive = false;
+      this.paused = false;
+      this.state.flags.endingReached = null;
+      if (this.state.sanity <= 0) this.state.sanity = 60;
+      this.updateHUD();
+      this.showToast('กลับสู่การสำรวจต่อ (เปิด ⚙ ตั้งค่า เพื่อกลับหน้าหลักได้ตลอด)');
+    }
   }
 
   private runHorrorMiniGame(kind: HorrorMiniGameKind, title: string, subtitle: string, onSuccess: () => void, onFail?: () => void): void {
@@ -3547,6 +3565,7 @@ export class GameEngine {
   private triggerEnding(type: EndingType): void {
     this.state.flags.endingReached = type;
     this.paused = true;
+    this.endingModalActive = true;
     this.chaseActive = false;
     this.chaseBanner.classList.add('hidden');
     this.saveGame();
@@ -3586,17 +3605,25 @@ export class GameEngine {
       </div>
       <div style="margin-top:18px;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">
         <button id="btn-end-restart" class="secondary-btn">เล่น Chapter 1 ใหม่</button>
+        <button id="btn-end-menu" class="secondary-btn">🏠 กลับหน้าหลักเลือกบท</button>
         <button id="btn-end-ch2" class="primary-btn">เล่นต่อ Chapter 2: บ้านทุ่งผีกระสือ (อีสาน)</button>
       </div>
       `
     );
 
     document.getElementById('btn-end-restart')?.addEventListener('click', () => {
+      this.endingModalActive = false;
       this.closeModal();
       this.paused = false;
       this.startNewGame();
     });
+    document.getElementById('btn-end-menu')?.addEventListener('click', () => {
+      this.endingModalActive = false;
+      this.closeModal();
+      this.onExitToMenu?.();
+    });
     document.getElementById('btn-end-ch2')?.addEventListener('click', () => {
+      this.endingModalActive = false;
       this.closeModal();
       this.onStartChapter2?.();
     });

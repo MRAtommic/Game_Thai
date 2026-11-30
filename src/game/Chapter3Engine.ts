@@ -144,6 +144,7 @@ export class Chapter3Engine {
   private activeDialogue: DialogueLine[] = [];
   private dialogueIndex = 0;
   private modalOpen = false;
+  private endingModalActive = false;
   private miniGameCleanup: (() => void) | null = null;
   private musicDoorUnlocked = false;
   private cutscene = new CutscenePlayer();
@@ -1557,6 +1558,7 @@ export class Chapter3Engine {
   private triggerEnding(type: EndingType): void {
     this.state.flags.endingReached = type;
     this.paused = true;
+    this.endingModalActive = true;
     this.ghostChase = false;
     this.chaseBanner.classList.add('hidden');
     this.saveGame();
@@ -1595,11 +1597,13 @@ export class Chapter3Engine {
       `
     );
     document.getElementById('ch3-restart')?.addEventListener('click', () => {
+      this.endingModalActive = false;
       this.closeModal();
       this.paused = false;
       this.startNewGame();
     });
     document.getElementById('ch3-menu')?.addEventListener('click', () => {
+      this.endingModalActive = false;
       this.closeModal();
       this.onExitToMenu();
     });
@@ -2262,6 +2266,14 @@ export class Chapter3Engine {
     this.miniGameCleanup = null;
     this.modalBackdrop.classList.add('hidden');
     this.modalOpen = false;
+    if (this.endingModalActive) {
+      this.endingModalActive = false;
+      this.paused = false;
+      this.state.flags.endingReached = null;
+      if (this.state.sanity <= 0) this.state.sanity = 60;
+      this.updateHUD();
+      this.showToast('กลับสู่การสำรวจต่อ (เปิด ⚙ ตั้งค่า เพื่อกลับหน้าหลักได้ตลอด)');
+    }
   }
 
   private runHorrorMiniGame(kind: HorrorMiniGameKind, title: string, subtitle: string, onSuccess: () => void, onFail?: () => void): void {

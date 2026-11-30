@@ -1373,16 +1373,19 @@ export class Chapter4Engine {
           : `<p>${ending === 'true' ? 'เจ้ามั่นปราบขุนโจรเสือคำ ดับเพลิงเผาเมืองทั้ง ๔ จุด ช่วยชาวบ้านไว้ได้ ' + rescued + ' ชีวิต และนำไต้ไฟกับน้ำพระพุทธมนต์ชำระล้างหลุมศพใหญ่จนเชื้อห่ามอดดับ คืนความสงบสู่กรุงอโยธยา!' : 'เจ้ามั่นนำชาวบ้านผู้รอดชีวิต ' + rescued + ' คนฝ่าเพลิงจลาจลลงเรือสำเภาอพยพพ้นภัยโรคห่าได้สำเร็จ!'}</p><p style="color:#d6b984;margin-top:8px">• ชาวบ้านที่รอดปลอดภัย: ${rescued} คน • ไฟที่ดับ: ${fires}/4 จุด • เบาะแส: ${this.state.clues.length}/${CH4_CLUES.length}</p><div style="margin-top:14px;display:flex;gap:10px;justify-content:flex-end"><button id="ch4-replay" class="secondary-btn">เล่นบทที่ ๔ ใหม่</button><button id="ch4-menu" class="primary-btn">กลับหน้าแรก</button></div>`;
       this.modalBackdrop.classList.remove('hidden');
       document.getElementById('ch4-retry')?.addEventListener('click', () => {
+        this.state.flags.endingReached = null;
         this.closeModal();
         this.state.hp = 100;
         this.state.sanity = 85;
         this.rebuildPhaseActorsFromSave();
       });
       document.getElementById('ch4-replay')?.addEventListener('click', () => {
+        this.state.flags.endingReached = null;
         this.closeModal();
         this.startNewGame();
       });
       document.getElementById('ch4-menu')?.addEventListener('click', () => {
+        this.state.flags.endingReached = null;
         this.closeModal();
         this.onExitToMenu();
       });
@@ -1832,11 +1835,21 @@ export class Chapter4Engine {
   }
 
   private closeModal(): void {
-    if (this.state.flags.endingReached) return;
+    const wasEnding = Boolean(this.state.flags.endingReached);
     this.miniGameCleanup?.();
     this.miniGameCleanup = null;
     this.modalOpen = false;
     this.modalBackdrop.classList.add('hidden');
+    if (wasEnding) {
+      this.state.flags.endingReached = null;
+      if (this.state.hp <= 0) {
+        this.state.hp = 100;
+        this.state.sanity = 85;
+        this.rebuildPhaseActorsFromSave();
+      }
+      this.updateHUD();
+      this.showToast('กลับสู่การเล่นต่อ (เปิด ⚙ ตั้งค่า เพื่อกลับหน้าหลักได้ตลอด)');
+    }
   }
 
   private runHorrorMiniGame(kind: HorrorMiniGameKind, title: string, subtitle: string, onSuccess: () => void, onFail?: () => void): void {

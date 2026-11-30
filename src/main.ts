@@ -1,5 +1,5 @@
 import { SoundEngine } from './audio/SoundEngine';
-import { bindVoiceToggleButton } from './audio/VoiceActor';
+import { bindVoiceToggleButton, stopVoiceActing } from './audio/VoiceActor';
 import { Chapter2Engine } from './game/Chapter2Engine';
 import { Chapter3Engine } from './game/Chapter3Engine';
 import { Chapter4Engine } from './game/Chapter4Engine';
@@ -72,10 +72,29 @@ function teardownActiveEngines(): void {
   ch5 = null;
 }
 
+function exitToMainMenu(): void {
+  try {
+    sessionStorage.removeItem('reuan_chan_active_session');
+  } catch {}
+  stopVoiceActing();
+  teardownActiveEngines();
+  document.getElementById('hud-top')?.classList.add('hidden');
+  document.getElementById('hud-extra')?.classList.add('hidden');
+  document.getElementById('inventory-bar')?.classList.add('hidden');
+  document.getElementById('mobile-controls')?.classList.add('hidden');
+  document.getElementById('modal-backdrop')?.classList.add('hidden');
+  document.getElementById('dialogue-box')?.classList.add('hidden');
+  document.getElementById('chase-banner')?.classList.add('hidden');
+  document.getElementById('drunk-banner')?.classList.add('hidden');
+  document.getElementById('interact-prompt')?.classList.add('hidden');
+  document.getElementById('title-screen')?.classList.remove('hidden');
+  syncTitleButtons();
+}
+
 function launchChapter1(continueSave: boolean): void {
   teardownActiveEngines();
   const canvas = replaceFreshCanvas();
-  ch1 = new GameEngine(canvas, sharedSound, () => launchChapter2(false));
+  ch1 = new GameEngine(canvas, sharedSound, () => launchChapter2(false), exitToMainMenu);
   if (continueSave) ch1.continueGame();
   else ch1.startNewGame();
 }
@@ -86,14 +105,7 @@ function launchChapter2(continueSave: boolean): void {
   } catch {}
   teardownActiveEngines();
   const canvas = replaceFreshCanvas();
-  ch2 = new Chapter2Engine(canvas, sharedSound, () => {
-    teardownActiveEngines();
-    document.getElementById('hud-top')?.classList.add('hidden');
-    document.getElementById('inventory-bar')?.classList.add('hidden');
-    document.getElementById('mobile-controls')?.classList.add('hidden');
-    document.getElementById('title-screen')?.classList.remove('hidden');
-    syncTitleButtons();
-  });
+  ch2 = new Chapter2Engine(canvas, sharedSound, exitToMainMenu);
   if (continueSave) ch2.continueGame();
   else ch2.startNewGame();
 }
@@ -104,14 +116,7 @@ function launchChapter3(continueSave: boolean): void {
   } catch {}
   teardownActiveEngines();
   const canvas = replaceFreshCanvas();
-  ch3 = new Chapter3Engine(canvas, sharedSound, () => {
-    teardownActiveEngines();
-    document.getElementById('hud-top')?.classList.add('hidden');
-    document.getElementById('inventory-bar')?.classList.add('hidden');
-    document.getElementById('mobile-controls')?.classList.add('hidden');
-    document.getElementById('title-screen')?.classList.remove('hidden');
-    syncTitleButtons();
-  });
+  ch3 = new Chapter3Engine(canvas, sharedSound, exitToMainMenu);
   if (continueSave) ch3.continueGame();
   else ch3.startNewGame();
 }
@@ -122,14 +127,7 @@ function launchChapter4(continueSave: boolean): void {
   } catch {}
   teardownActiveEngines();
   const canvas = replaceFreshCanvas();
-  ch4 = new Chapter4Engine(canvas, sharedSound, () => {
-    teardownActiveEngines();
-    document.getElementById('hud-top')?.classList.add('hidden');
-    document.getElementById('inventory-bar')?.classList.add('hidden');
-    document.getElementById('mobile-controls')?.classList.add('hidden');
-    document.getElementById('title-screen')?.classList.remove('hidden');
-    syncTitleButtons();
-  });
+  ch4 = new Chapter4Engine(canvas, sharedSound, exitToMainMenu);
   if (continueSave) ch4.continueGame();
   else ch4.startNewGame();
 }
@@ -141,14 +139,7 @@ function launchChapter5(continueSave: boolean): void {
   try {
     teardownActiveEngines();
     const canvas = replaceFreshCanvas();
-    ch5 = new Chapter5Engine(canvas, sharedSound, () => {
-      teardownActiveEngines();
-      document.getElementById('hud-top')?.classList.add('hidden');
-      document.getElementById('inventory-bar')?.classList.add('hidden');
-      document.getElementById('mobile-controls')?.classList.add('hidden');
-      document.getElementById('title-screen')?.classList.remove('hidden');
-      syncTitleButtons();
-    });
+    ch5 = new Chapter5Engine(canvas, sharedSound, exitToMainMenu);
     if (continueSave) ch5.continueGame();
     else ch5.startNewGame();
   } catch (err) {
@@ -259,7 +250,7 @@ btnContinueCh5.addEventListener('click', () => {
 });
 
 bindVoiceToggleButton();
-bindSettingsMenu(sharedSound);
+bindSettingsMenu(sharedSound, exitToMainMenu);
 
 if (sessionStorage.getItem('reuan_chan_active_session') === '1' && localStorage.getItem('reuan_chan_dorm_save_v1')) {
   launchChapter1(true);

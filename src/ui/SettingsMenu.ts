@@ -72,7 +72,7 @@ function markSegmented(groupId: string, activeVal: string): void {
  * Binds the #btn-settings modal menu with tactile segmented controls
  * synchronized with existing HUD audio, voice, zoom, rules, and transparency state.
  */
-export function bindSettingsMenu(sound?: SoundEngine): void {
+export function bindSettingsMenu(sound?: SoundEngine, onExitToMenu?: () => void): void {
   setUiTransparent(isUiTransparent());
 
   const overlay = document.getElementById('settings-overlay');
@@ -85,6 +85,8 @@ export function bindSettingsMenu(sound?: SoundEngine): void {
   const btnZoom = document.getElementById('btn-zoom');
   const btnRules = document.getElementById('btn-rules');
   const setRulesBtn = document.getElementById('set-rules');
+  const setMainMenuRow = document.getElementById('set-main-menu-row');
+  const setMainMenuBtn = document.getElementById('set-main-menu');
 
   const getMusicOn = (): boolean =>
     sound ? sound.isMusicEnabled() : localStorage.getItem('reuan_chan_music_muted') !== '1';
@@ -117,6 +119,8 @@ export function bindSettingsMenu(sound?: SoundEngine): void {
     markSegmented('seg-sound', getSoundOn() ? 'on' : 'off');
     markSegmented('seg-voice', isVoiceMuted() ? 'off' : 'on');
     markSegmented('seg-zoom', getZoomName());
+    const onTitle = !document.getElementById('title-screen')?.classList.contains('hidden');
+    setMainMenuRow?.classList.toggle('hidden', onTitle);
   };
 
   const openModal = () => {
@@ -130,6 +134,10 @@ export function bindSettingsMenu(sound?: SoundEngine): void {
 
   openBtn?.addEventListener('click', openModal);
   closeBtn?.addEventListener('click', closeModal);
+  setMainMenuBtn?.addEventListener('click', () => {
+    closeModal();
+    onExitToMenu?.();
+  });
   overlay?.addEventListener('click', (e) => {
     if (e.target === overlay) closeModal();
   });
