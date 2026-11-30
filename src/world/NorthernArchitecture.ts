@@ -886,9 +886,12 @@ export function buildNorthernLandmarks(outdoorGroup: THREE.Group): NorthernLandm
   kadSign.position.set(0, 3.35, 1.15);
   kadGroup.add(kadSign);
 
-  addLannaLanternPost(kadGroup, -3.2, 2.5, 1.4, lanternOrangeTex, swayingLanterns);
-  addLannaLanternPost(kadGroup, 0, 2.5, 1.4, lanternGoldTex, swayingLanterns);
-  addLannaLanternPost(kadGroup, 3.2, 2.5, 1.4, lanternOrangeTex, swayingLanterns);
+  // Front eave fascia beam supporting hanging Kad Mua lanterns cleanly
+  addPartBox(kadGroup, 7.8, 0.1, 0.12, darkTeakMat, 0, 2.48, 1.38);
+  addLannaLanternPost(kadGroup, -3.3, 2.48, 1.38, lanternOrangeTex, swayingLanterns);
+  addLannaLanternPost(kadGroup, -1.75, 2.48, 1.38, lanternGoldTex, swayingLanterns);
+  addLannaLanternPost(kadGroup, 1.75, 2.48, 1.38, lanternGoldTex, swayingLanterns);
+  addLannaLanternPost(kadGroup, 3.3, 2.48, 1.38, lanternOrangeTex, swayingLanterns);
   const kadLight = new THREE.PointLight('#fb923c', 2.0, 12);
   kadLight.position.set(0, 2.2, 1.5);
   kadGroup.add(kadLight);
@@ -1236,7 +1239,7 @@ export function buildNorthernLandmarks(outdoorGroup: THREE.Group): NorthernLandm
   outdoorGroup.add(bodhiGroup);
 
   // ═══ 13. Campus Streetlamps, Yi Peng Lantern Arches & Highland Trees ═══
-  const lampXs = [-110, -92, -62, -32, -22, 36, 58, 82, 104, 126];
+  const lampXs = [-110, -95.5, -62, -32, -22, 36, 58, 82, 104, 126];
   lampXs.forEach((lx, idx) => {
     const post = new THREE.Group();
     post.position.set(lx, 0, -3.55);
@@ -1415,6 +1418,7 @@ export function buildNorthernLandmarks(outdoorGroup: THREE.Group): NorthernLandm
     );
     mSign.position.set(0, 3.08, 1.05);
     stall.add(mSign);
+    addPartBox(stall, 4.4, 0.08, 0.1, darkTeakMat, 0, 2.35, 1.15);
     addLannaLanternPost(stall, -1.5, 2.35, 1.15, ms.tex, swayingLanterns);
     addLannaLanternPost(stall, 1.5, 2.35, 1.15, lanternWhiteTex, swayingLanterns);
     const mLight = new THREE.PointLight(ms.light, 1.5, 9);
@@ -1423,12 +1427,32 @@ export function buildNorthernLandmarks(outdoorGroup: THREE.Group): NorthernLandm
     outdoorGroup.add(stall);
   });
 
-  // Hanging Yi Peng Festival lantern canopy above Kad Mua plaza (-92 .. -75)
+  // Hanging Yi Peng Festival lantern canopy above Kad Mua plaza (-93.4 .. -74.6)
+  // Supported by twin grounded bamboo/timber poles + festive catenary cable so nothing floats in midair!
+  [-93.4, -74.6].forEach((px) => {
+    addPartBox(outdoorGroup, 0.16, 4.7, 0.16, darkTeakMat, px, 2.35, -2.2);
+    addPartBox(outdoorGroup, 0.36, 0.2, 0.36, stoneMat, px, 0.1, -2.2);
+  });
+  const festLinePts: THREE.Vector3[] = [];
+  for (let i = 0; i <= 24; i++) {
+    const t = i / 24;
+    const x = THREE.MathUtils.lerp(-93.4, -74.6, t);
+    const sag = Math.sin(t * Math.PI) * 0.42;
+    festLinePts.push(new THREE.Vector3(x, 4.62 - sag, -2.2));
+  }
+  outdoorGroup.add(
+    new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(festLinePts),
+      new THREE.LineBasicMaterial({ color: '#78350f' })
+    )
+  );
   for (let lx = -91; lx <= -76; lx += 3.0) {
+    const t = (lx - -93.4) / (-74.6 - -93.4);
+    const yCord = 4.62 - Math.sin(t * Math.PI) * 0.42;
     addLannaLanternPost(
       outdoorGroup,
       lx,
-      4.55,
+      yCord,
       -2.2,
       Math.round(lx) % 2 === 0 ? lanternOrangeTex : lanternGoldTex,
       swayingLanterns
