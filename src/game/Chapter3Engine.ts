@@ -10,6 +10,7 @@ import {
 } from '../data/chapter3Data';
 import { DialogueLine, EndingType, FloorIndex, TimePeriod, WeatherType } from '../types';
 import { CutscenePlayer, IsaanCutsceneId } from '../ui/CutscenePlayer';
+import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
 import { renderSharedInventoryBar } from '../ui/InventoryBar';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
 import {
@@ -141,6 +142,8 @@ export class Chapter3Engine {
   private activeDialogue: DialogueLine[] = [];
   private dialogueIndex = 0;
   private modalOpen = false;
+  private miniGameCleanup: (() => void) | null = null;
+  private musicDoorUnlocked = false;
   private cutscene = new CutscenePlayer();
   private iconCache = new Map<string, string>();
   private interactables: Ch3Interactable[] = [];
@@ -924,29 +927,43 @@ export class Chapter3Engine {
   }
 
   private enterHideSpot(label: string): void {
+    if (this.ghostChase) {
+      this.runHorrorMiniGame(
+        'breath_hide',
+        `🤐 กลั้นหายใจซ่อนใน${label}!`,
+        'เสียงก้าวเท้าและเสียงระนาดแว่วเข้ามาใกล้หน้าจุดซ่อน! กดค้างกลั้นหายใจไว้ตอนเธอยืนหยุดฟัง!',
+        () => {
+          this.isHiding = true;
+          this.hideSpotLabel = label;
+          this.ghostChase = false;
+          this.ghostCooldown = 15;
+          this.chaseBanner.classList.add('hidden');
+          this.adjustSanity(10);
+          this.updateHUD();
+          if (!this.state.flags.hidFromGhostOnce) {
+            this.state.flags.hidFromGhostOnce = true;
+            this.saveGame();
+            this.playCutscene('locker_hide', () => {
+              this.showToast(`ซ่อนใน "${label}" สำเร็จ! ผีนางรำลอยผ่านหน้าไปอย่างหวุดหวิด — กด [E] เพื่อออกมา`);
+            });
+          } else {
+            this.showToast(`กลั้นหายใจหลบใน "${label}" สำเร็จ! ผีนางรำลอยผ่านไป (+10 สติ) — กด [E] เพื่อออกมา`);
+          }
+        },
+        () => {
+          this.isHiding = false;
+          this.adjustSanity(-15);
+          this.showToast(`เผลอหายใจเสียงดังจนผีนางรำกระชากเปิดประตู!! รีบวิ่งหนี! (-15 สติ)`, true);
+        }
+      );
+      return;
+    }
+
     this.isHiding = true;
     this.hideSpotLabel = label;
     this.sound.playDoorCreak();
     this.updateHUD();
-
-    const completeHide = () => {
-      if (this.ghostChase) {
-        this.ghostChase = false;
-        this.ghostCooldown = 14;
-        this.chaseBanner.classList.add('hidden');
-        this.showToast(`ซ่อนใน "${label}" สำเร็จ! ผีนางรำลอยผ่านหน้าไปอย่างหวุดหวิด — กด [E] เพื่อออกมา`);
-      } else {
-        this.showToast(`กำลังซ่อนตัวใน "${label}" — กด [E] หรือแตะ สำรวจ เพื่อกลับออกมา`);
-      }
-    };
-
-    if (!this.state.flags.hidFromGhostOnce && this.ghostChase) {
-      this.state.flags.hidFromGhostOnce = true;
-      this.saveGame();
-      this.playCutscene('locker_hide', completeHide);
-    } else {
-      completeHide();
-    }
+    this.showToast(`กำลังซ่อนตัวใน "${label}" — กด [E] หรือแตะ สำรวจ เพื่อกลับออกมา`);
   }
 
   private exitHideSpot(): void {
@@ -1001,9 +1018,9 @@ export class Chapter3Engine {
           },
           {
             speaker: 'ภีม',
-            role: 'รับคำท้า (แต่สังเกตสายตาไอ้ก้องแปลกๆ...)',
+            role: 'รับคำท้า',
             portrait: 'player',
-            text: 'ได้! เย็นนี้กูจะสืบข้อมูลในห้องเรียนกับห้องสมุดก่อน แล้วคืนนี้กูจะขึ้นไปถ่ายรูปมาให้ดู!',
+            text: 'เออ! ไม่ต้องมาปากดีหรอก ไว้คืนนี้มึงรอดูรูปหน้ากระจกจากกูได้เลย!',
           },
         ]);
       });
@@ -1103,7 +1120,7 @@ export class Chapter3Engine {
                   speaker: 'เพื่อนร่วมชั้น ม.5/2 (กระซิบ)',
                   role: 'หลังจบคาบเรียน',
                   portrait: 'prim',
-                  text: 'เก่งมากภีม! (+25 สติ & +50 ฿) ว่าแต่อย่ารับคำท้าไอ้ก้องเลยนะ... เมื่อ 15 ปีก่อน "พี่ดาวประกาย" ตั้งท้องแล้วรับความจริงไม่ได้จนจบชีวิตตัวเองบนชั้น 3! ลองก้มค้นใต้โต๊ะฝั่งขวาดูสิมีกระดาษคำใบ้ถูกซ่อนไว้!',
+                  text: 'เก่งมากภีม! (+25 สติ & +50 ฿) ว่าแต่อย่าไปบ้าจี้ตามคำท้าไอ้ก้องเลยนะ... เมื่อวานตอนอยู่เวรเย็น ฉันก้มเก็บของใต้โต๊ะริมขวาสุดแถวเรานั่น เห็นมีรอยขีดกับเศษกระดาษเก่าๆ ซุกอยู่ใต้แผ่นไม้ด้วย ไม่รู้รุ่นพี่สมัยก่อนเขียนอะไรไว้',
                 },
               ]);
             });
@@ -1124,10 +1141,10 @@ export class Chapter3Engine {
     this.sound.playPickup();
     this.startDialogue([
       {
-        speaker: 'ภีม (แกะกระดาษคำใบ้ใต้โต๊ะเรียน)',
+        speaker: 'ภีม (แกะกระดาษสมุดฉีกเก่าใต้โต๊ะเรียน)',
         role: 'ห้องเรียน ม.5/2',
         portrait: 'player',
-        text: 'กระดาษเขียนว่า: "รหัสเซฟห้องพักครูวิไล (3 หลัก) ถูกแยกซ่อนตามจุดที่ผู้ชายคนนั้นแวะปิดปากพยาน = [วันครบรอบบนเถ้าจดหมายหลังศาลตายาย] + [ชั้นล็อกเกอร์ชมรม] + [วันที่ตรวจครรภ์คลินิกหน้าปากซอย]!"... ไม่ได้บอกเลขตรงๆ ต้องออกตามหาครบทั้ง 3 ที่!',
+        text: 'กระดาษเหลืองกรอบเขียนด้วยลายมือสั่นๆ: "ความจริงทั้งหมดกับของสำคัญของดาวถูกเก็บไว้ในตู้เซฟห้องพักครู... รหัส 3 ตัวคือเลขที่เขาพยายามลบ — วันครบรอบตรงหลังศาลต้นโพธิ์, เลขตู้ชมรมชั้น 2, กับวันที่พาไปคลินิกหน้าปากซอย... ใครก็ได้ช่วยแฉมันที"',
       },
     ]);
     this.saveGame();
@@ -1145,7 +1162,7 @@ export class Chapter3Engine {
           speaker: 'ภีม (เปิดแฟ้มข่าวเก่าปี 2554)',
           role: 'หอสมุดโรงเรียนชั้น 1',
           portrait: 'player',
-          text: 'แปลกมาก!! หน้าข่าวการสอบสวน "พยานผู้ชายที่เกี่ยวข้อง" ถูกฉีกหายไปทั้งหน้า เหลือเพียงข่าวพี่ดาวประกายเสียชีวิตและชื่อคู่แข่ง "น.ส. วิไลวรรณ" — แถมซอกลิ้นชักมีม้วน "เทปโหมโรง 2554" ซ่อนอยู่! ลองกดเปิดฟังเทปในช่องไอเทมดูสิ!',
+          text: 'แปลกมาก... หน้าบันทึกการสอบสวนคดีปี 2554 ถูกฉีกขาดหายไปทั้งแผ่น เหลือแค่ข่าวการเสียชีวิตของรุ่นพี่ "ดาวประกาย" กับชื่อคู่แข่งชมรมนาฏศิลป์ "น.ส. วิไลวรรณ" — แถมในซอกลิ้นชักมีม้วน "เทปโหมโรง 2554" ซุกอยู่ด้วย ลองเปิดฟังดูในกระเป๋าดีกว่า',
         },
       ]);
       this.saveGame();
@@ -1157,47 +1174,52 @@ export class Chapter3Engine {
 
   private playCassetteModal(): void {
     this.sound.playSwitchClick();
-    this.openModal(
-      'เครื่องเล่นเทปคาสเซ็ต — ม้วน "เทปโหมโรง 2554"',
-      `
-      <p style="margin-top:0">ฟังเสียงซ้อมดนตรีปี 2554: ช่วงแรกเป็นเสียงระนาดเอกปกติ แต่ช่วงท้ายม้วนมี <strong>เสียงซ่าผิดปกติราวกับอัดทับการทะเลาะวิวาท</strong>!</p>
-      <div id="tape-status" style="padding:10px;background:#0f172a;border-radius:6px;margin:10px 0;color:#cbd5e1;font-size:0.9rem">⏳ กำลังรอเล่นเสียงช่วงท้ายม้วน...</div>
-      <div style="display:flex;gap:8px">
-        <button id="tape-rev" class="primary-btn" style="flex:1">⏪ กรอฟังช่วงท้ายม้วน</button>
-      </div>
-      `
+    this.runHorrorMiniGame(
+      'tape_tune',
+      '📼 กรอปรับความเร็ว "เทปโหมโรง 2554"',
+      'ช่วงท้ายม้วนถูกอัดทับจนเสียงซ่าแทรก! ปรับหัวอ่านให้ตรงแถบสีทองเพื่อกู้เสียงทะเลาะวิวาทเมื่อ 15 ปีก่อน',
+      () => {
+        this.sound.playRanatNote(3, true);
+        this.state.flags.playedCassette = true;
+        this.addClue('cassette_audio');
+        this.startDialogue([
+          {
+            speaker: 'เสียงผู้ชายในเทป (สั่นเครือเกรี้ยวกราด!)',
+            role: 'บันทึกเสียงลับท้ายเทปปี 2554',
+            portrait: 'worker',
+            text: '"ดาว!! ถ้าเรื่องลูกในท้องหลุดออกไป ฉันหมดอนาคตข้าราชการแน่! เอาเงินนี่ไปจัดการเงียบๆ ซะ!" — (เสียงพี่ดาวร้องไห้สะอื้น: "หนูไม่เอาเงิน... ทำไมครูใจร้ายขนาดนี้!!")',
+          },
+          {
+            speaker: 'เสียงผู้หญิงในเทป (หัวเราะเย็นยะเยือก)',
+            role: 'นาทีถัดมาในห้องซ้อม',
+            portrait: 'narrator',
+            text: '"ตายจริง... นางรำคนเก่งตั้งท้องกับครูสมชายงั้นเหรอ?! รอให้ฉันแฉหน้าเสาธงพรุ่งนี้ทั้งคู่เลยเป็นไง!" — (เสียงฝีเท้าวิ่งหนีเข้าห้องกระจกและเสียงกลอนล็อกดังแกร๊ก!!)',
+          },
+          {
+            speaker: 'ภีม (ขนลุกซู่ทั้งตัว)',
+            role: 'ถอดรหัสความจริงจากม้วนเทป',
+            portrait: 'player',
+            text: 'เสียงผู้ชายในเทป... ทำไมคุ้นเหมือนเสียง "ครูสมชาย" เลยล่ะ?! แล้วผู้หญิงอีกคนก็น่าจะรู้จักกับคนในหมวดศิลปะ... แบบนี้คงต้องลองไปถามลุงมั่นหน้าป้อมกับไล่หาหลักฐานเก่าปี 2554 ให้รู้เรื่องแล้วล่ะ!',
+          },
+        ]);
+        this.saveGame();
+      }
     );
-    document.getElementById('tape-rev')?.addEventListener('click', () => {
-      this.sound.playRanatNote(3, true);
-      this.state.flags.playedCassette = true;
-      this.addClue('cassette_audio');
-      this.closeModal();
-      this.startDialogue([
-        {
-          speaker: 'เสียงผู้ชายในเทป (สั่นเครือเกรี้ยวกราด!)',
-          role: 'บันทึกเสียงลับท้ายเทปปี 2554',
-          portrait: 'worker',
-          text: '"ดาว!! ถ้าเรื่องลูกในท้องหลุดออกไป ฉันหมดอนาคตข้าราชการแน่! เอาเงินนี่ไปจัดการเงียบๆ ซะ!" — (เสียงพี่ดาวร้องไห้สะอื้น: "หนูไม่เอาเงิน... ทำไมครูใจร้ายขนาดนี้!!")',
-        },
-        {
-          speaker: 'เสียงผู้หญิงในเทป (หัวเราะเย็นยะเยือก)',
-          role: 'นาทีถัดมาในห้องซ้อม',
-          portrait: 'narrator',
-          text: '"ตายจริง... นางรำคนเก่งตั้งท้องกับครูสมชายงั้นเหรอ?! รอให้ฉันแฉหน้าเสาธงพรุ่งนี้ทั้งคู่เลยเป็นไง!" — (เสียงฝีเท้าวิ่งหนีเข้าห้องกระจกและเสียงกลอนล็อกดังแกร๊ก!!)',
-        },
-        {
-          speaker: 'ภีม (ขนลุกซู่ทั้งตัว!!)',
-          role: 'ถอดรหัสความจริงจากม้วนเทป',
-          portrait: 'player',
-          text: 'เสียงผู้ชายในเทปมันเสียง "ครูสมชาย" นี่นา!! แสดงว่าปมนี้มีผู้เกี่ยวข้องทั้งครูสมชายและครูวิไล! รีบไปสอบปากคำลุงมั่น ลุงร้านกาแฟ คลินิกหน้าซอย และห้องธุรการเดี๋ยวนี้!',
-        },
-      ]);
-      this.saveGame();
-    });
   }
 
   private interactJanitor(): void {
     const f = this.state.flags;
+    if (!f.playedCassette && !f.checkedLibrary && !f.checkedDeskNote) {
+      this.startDialogue([
+        {
+          speaker: 'ลุงมั่น',
+          role: 'ภารโรงเก่าแก่ — ป้อมหน้าโรงเรียน',
+          portrait: 'uncle',
+          text: 'อ้าว ภีม ม.5/2 ทำไมยังไม่กลับบ้านอีกล่ะ? อย่าไปหลงกลคำท้าไอ้ก้องมันเชียว ข้างบนห้องดนตรีเก่ามันปิดตายมาหลายปีแล้ว ส่วนห้องพักครูเขาก็ห้ามนักเรียนเข้ามั่วซั่วถ้าไม่มีธุระจำเป็น ลุงให้กุญแจใครไม่ได้หรอก',
+        },
+      ]);
+      return;
+    }
     if (!f.talkedJanitor) {
       f.talkedJanitor = true;
       this.addClue('janitor_witness');
@@ -1205,31 +1227,31 @@ export class Chapter3Engine {
       this.sound.playPickup();
       this.startDialogue([
         {
-          speaker: 'ลุงมั่น (ภารโรงเก่าแก่)',
-          role: 'ป้อมหน้าโรงเรียน',
+          speaker: 'ลุงมั่น (ลดเสียงลงแล้วเหลือบซ้ายขวา)',
+          role: 'ภารโรงเก่าแก่ — ป้อมหน้าโรงเรียน',
           portrait: 'uncle',
-          text: 'หนุ่มภีมเอ๊ย... ลุงเห็นนะว่าไอ้ก้องมันท้าเอ็ง! เรื่องเมื่อ 15 ปีก่อนน่ะซับซ้อนกว่าที่เด็กม.5 เล่ากันนะ... คืนนั้นลุงเห็นทั้ง "ครูวิไล" หัวเราะเยาะหน้าห้องซ้อม และเห็นอาจารย์ผู้ชายลากแขนพี่ดาวที่กำลังร้องไห้กุมท้อง!',
+          text: 'เอ็งไปค้นเจอเทปกับเรื่องปี 2554 มาจากไหน... เฮ้อ คืนนั้นลุงได้ยินเสียงคนทะเลาะกันบนห้องซ้อมจริงๆ ทั้งครูผู้หญิงอย่าง "ครูวิไล" แล้วก็อาจารย์ผู้ชายอีกคน แต่ผู้ใหญ่เขาปิดปากกันเงียบ ลุงมันลูกจ้างไม่กล้ายุ่ง',
         },
         {
           speaker: 'ลุงมั่น',
-          role: 'ยื่นกุญแจห้องพักครูก่อน',
+          role: 'ยื่นกุญแจสำรองอย่างลังเล',
           portrait: 'uncle',
-          text: 'เอา "กุญแจห้องพักครู" ไปสืบดูก่อน! ส่วน "กุญแจห้องดนตรีไทยชั้น 3" มันอันตราย ลุงขอเห็นหลักฐานคลินิก (-69 ม.) หรือกองเถ้าหลังศาลตายาย (+116 ม.) ก่อนถึงจะยอมมอบให้เอ็ง!',
+          text: 'เอ้า ถ้าอยากรู้ความจริงก็เอา "กุญแจห้องพักครูหมวดศิลปะ" ไปเปิดดูเงียบๆ ก่อน แต่อย่าให้ครูวิไลรู้ว่าลุงให้เชียว ส่วนกุญแจชั้น 3 ลุงยังไม่กล้าให้หรอก จนกว่าเอ็งจะหาหลักฐานเรื่องอาจารย์ผู้ชายจากคลินิกหน้าซอยหรือแถวศาลตายายมายืนยันได้เสียก่อน',
         },
       ]);
       this.saveGame();
       return;
     }
-    if (!f.talkedJanitorProof && (f.checkedClinic || f.checkedShrineAshes || f.playedCassette)) {
+    if (!f.talkedJanitorProof && (f.checkedClinic || f.checkedShrineAshes || f.unlockedSafeProof)) {
       f.talkedJanitorProof = true;
       this.addItem('music_room_key');
       this.sound.playPickup();
       this.startDialogue([
         {
-          speaker: 'ลุงมั่น (เบิกตากว้างเมื่อเห็นหลักฐาน ส.ช.!!)',
+          speaker: 'ลุงมั่น (เบิกตากว้างเมื่อเห็นหลักฐาน ส.ช.)',
           role: 'ป้อมหน้าโรงเรียน',
           portrait: 'uncle',
-          text: 'ส.ช.... อาจารย์สมชายจริงๆ ด้วย!! ที่แท้ตลอด 15 ปีแกแสร้งเป็นครูใจดีกลบเกลื่อนความผิด! เอา "กุญแจห้องดนตรีไทยชั้น 3" นี่ไปเถอะภีม เปิดโปงความจริงแล้วนำชฎาทองไปคืนพี่ดาวซะ!',
+          text: 'ส.ช.... ที่แท้ตลอด 15 ปีแกทำตัวเป็นครูใจดีกลบเกลื่อนความผิดมาตลอดเลยรึ! เอา "กุญแจห้องดนตรีไทยชั้น 3" นี่ไปเถอะภีม ลุงเชื่อใจเอ็งแล้ว ถ้าได้ของสำคัญของหนูดาวมาก็เอาขึ้นไปคืนให้เธอเสียที',
         },
       ]);
       this.saveGame();
@@ -1238,8 +1260,8 @@ export class Chapter3Engine {
     this.adjustSanity(15);
     this.showToast(
       !f.talkedJanitorProof
-        ? 'ลุงมั่น: "ลองไปหาหลักฐานที่คลินิกหน้าปากซอย (-69 ม.) หรือกองขี้เถ้าหลังศาล (+116 ม.) แล้วกลับมาขอกุญแจชั้น 3 นะ!" (+15 สติ)'
-        : 'ลุงมั่น: "ระวังตัวบนชั้น 3 ด้วยนะลูก ถ้าได้ยินเสียงระนาดรีบเข้าตู้ล็อกเกอร์!" (+15 สติ)'
+        ? 'ลุงมั่น: "ลองไปหาหลักฐานยืนยันแถวคลินิกหน้าปากซอยหรือหลังศาลตายายให้ได้ก่อน แล้วค่อยกลับมาเอากุญแจชั้น 3" (+15 สติ)'
+        : 'ลุงมั่น: "ระวังตัวบนชั้น 3 ด้วยนะลูก ถ้าได้ยินเสียงระนาดผิดปกติให้รีบหลบในตู้ล็อกเกอร์!" (+15 สติ)'
     );
   }
 
@@ -1270,16 +1292,16 @@ export class Chapter3Engine {
           text: 'ครูวิไล!! ในเทปเสียงคืนนั้น ครูเป็นคนขู่จะประจานเรื่องพี่ดาวประกายท้องหน้าเสาธงใช่ไหม?! แล้วยังขโมยชฎาทองของพี่ดาวมาซ่อนไว้อีก!',
         },
         {
-          speaker: 'ครูวิไล (หน้าถอดสีทรุดลงกับเก้าอี้ทั้งน้ำตา!!)',
-          role: 'ยอมรับความจริงบางส่วน',
+          speaker: 'ครูวิไล (หน้าซีดเผือด ลุกพรวดขึ้นจับขอบโต๊ะ)',
+          role: 'ปฏิเสธเสียงสั่น',
           portrait: 'narrator',
-          text: 'ใช่... ครูผิดเองที่อิจฉาและเอาชฎามาขู่เธอให้สละสิทธิ์แข่ง แต่ครูไม่คิดจะฆ่าเธอนะภีม!! คนที่บีบคั้นจิตใจและทำให้ดาวตั้งท้องแล้วทอดทิ้งอย่างเลือดเย็นก็คือ "ครูสมชาย"!!',
+          text: 'หยุดพูดจาเพ้อเจ้อเดี๋ยวนี้นะภีม! ฉันแค่... ฉันแค่เก็บชฎากับข้าวของเก่าของชมรมไว้ไม่ให้เกะกะ! ส่วนเรื่องผู้ชายคนนั้น... คนที่ทำให้ดาวมันหมดหนทางก็ไม่ใช่ฉันสักหน่อย ไปถาม "ครูสมชาย" เองสิ!!',
         },
         {
-          speaker: 'ครูวิไล (เสียงสั่นเครือ)',
+          speaker: 'ครูวิไล (รีบขวางหน้าตู้เซฟมุมห้อง)',
           role: 'ห้องพักครูหมวดศิลปะ',
           portrait: 'narrator',
-          text: 'จดหมายลาตายตัวจริงของดาวกับชฎาอยู่ในตู้เซฟมุมห้อง... รหัส 3 หลักคือ [วันครบรอบหลังศาลตายาย] + [ชั้นล็อกเกอร์ชมรม] + [วันที่คลินิก] (7... 2... 9...) รีบเปิดมันซะ!',
+          text: 'อย่าคิดจะมายุ่งกับตู้เซฟส่วนตัวของครูเด็ดขาด! ไม่มีอะไรข้างในทั้งนั้น ออกไปจากห้องพักครูเดี๋ยวนี้ ก่อนครูจะเรียกผู้ปกครอง!',
         },
       ]);
       this.saveGame();
@@ -1287,10 +1309,10 @@ export class Chapter3Engine {
     }
     this.startDialogue([
       {
-        speaker: 'ครูวิไล (ยิ้มเย็นผิดปกติ)',
+        speaker: 'ครูวิไล (มองลอดแว่นอย่างไม่พอใจ)',
         role: 'หัวหน้าชมรมนาฏศิลป์',
         portrait: 'narrator',
-        text: 'อ้าว ภีม ม.5/2 มีธุระอะไรที่ห้องพักครูจ๊ะ? อย่าไปสนใจข่าวลือไร้สาระเรื่องห้องดนตรีไทยชั้น 3 เลยนะ... ลองไปสืบให้ดีก่อนว่าใครกันแน่ที่เป็น "ส.ช."!',
+        text: 'อ้าว ภีม ม.5/2 เข้ามาทำอะไรในห้องพักครู? ถ้าไม่มีงานส่งก็รีบกลับห้องเรียนไป อย่ามัวสนใจข่าวลือไร้สาระเรื่องตึกชั้น 3 เลย',
       },
     ]);
   }
@@ -1308,8 +1330,8 @@ export class Chapter3Engine {
     this.openModal(
       'ตู้เซฟนิรภัยมุมโต๊ะครูวิไล',
       `
-      <p style="text-align:center;color:#9fa6b8;margin-top:0">รหัส 3 หลักจากการสืบคดีจริง: [<strong style="color:#fde047">${d1}</strong>] - [<strong style="color:#fde047">${d2}</strong>] - [<strong style="color:#fde047">${d3}</strong>]</p>
-      <div style="font-size:0.78rem;text-align:center;color:#94a3b8;margin-bottom:8px">ศาลตายาย (+116 ม.) • ตู้ล็อกเกอร์ชั้น 2 (+14 ม.) • คลินิกหน้าปากซอย (-69 ม.)</div>
+      <p style="text-align:center;color:#9fa6b8;margin-top:0">กรอกรหัส 3 หลักจากการสืบสวน: [<strong style="color:#fde047">${d1}</strong>] - [<strong style="color:#fde047">${d2}</strong>] - [<strong style="color:#fde047">${d3}</strong>]</p>
+      <div style="font-size:0.78rem;text-align:center;color:#94a3b8;margin-bottom:8px">วันหลังศาลตายาย • เลขตู้ล็อกเกอร์ชมรม • วันที่ตรวจคลินิกหน้าปากซอย</div>
       <div class="keypad-display" id="safe-disp">---</div>
       <div class="keypad-grid">
         ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 'C', 0, 'ตกลง'].map((k) => `<button class="keypad-btn" data-skp="${k}">${k}</button>`).join('')}
@@ -1332,16 +1354,16 @@ export class Chapter3Engine {
             this.sound.playClueChime();
             this.startDialogue([
               {
-                speaker: 'ภีม (เบิกตากว้าง!!)',
+                speaker: 'ภีม (เบิกตากว้าง)',
                 role: 'หน้าตู้เซฟห้องพักครู',
                 portrait: 'player',
-                text: 'ข้างในตู้เซฟมี "ชฎาทองโบราณ" กับ "จดหมายลาตายตัวจริงของพี่ดาวประกาย"!! เธอระบุชัดเจนว่า "ครูสมชาย" คือพ่อของลูกในท้องที่ทอดทิ้งและขู่ทำลายชื่อเสียง ส่วนครูวิไลก็ขู่ประจานจนเธอต้องจบชีวิตตัวเอง! เอาจดหมายนี้ไปคาดคั้นกับครูสมชายในห้อง ม.5/2 และไอ้ก้องเดี๋ยวนี้!',
+                text: 'ข้างในตู้เซฟมี "ชฎาทองโบราณ" กับ "จดหมายลาตายตัวจริงของพี่ดาวประกาย"!! เธอเขียนชัดเจนว่า "ครูสมชาย" คือพ่อของลูกในท้องที่ขู่ให้ทำแท้งแล้วทอดทิ้ง ส่วนครูวิไลก็ขู่ประจานจนเธออับอาย... ต้องเอาหลักฐานนี้ไปเค้นครูสมชายในห้อง ม.5/2 แล้ว!',
               },
             ]);
             this.saveGame();
             return;
           } else {
-            this.showToast('รหัสตู้เซฟไม่ถูกต้อง! ลองหาเบาะแสให้ครบทั้ง 3 จุด (729)', true);
+            this.showToast('รหัสตู้เซฟไม่ถูกต้อง! ลองทบทวนตัวเลขจากหลักฐานทั้ง 3 จุดใหม่อีกครั้ง', true);
             code = '';
           }
         } else if (code.length < 3) code += v;
@@ -1353,6 +1375,18 @@ export class Chapter3Engine {
   private interactMusicDoor(): void {
     if (!this.state.inventory.includes('music_room_key')) {
       this.showToast('ประตูห้องดนตรีไทยล็อกโซ่! ขอ "กุญแจห้องดนตรีไทย" จากลุงมั่นภารโรงป้อมหน้าโรงเรียน');
+      return;
+    }
+    if (!this.musicDoorUnlocked) {
+      this.runHorrorMiniGame(
+        'lockpick',
+        '🔓 ไขแม่กุญแจโซ่ตรวนห้องดนตรีไทยชั้น 3',
+        'แม่กุญแจคล้องโซ่ขึ้นสนิมแน่น และมีเสียงระนาดก้องแผ่วๆ ลอดมาจากด้านใน... ไขสลักทั้ง 3 ชั้นให้เปิดออก!',
+        () => {
+          this.musicDoorUnlocked = true;
+          this.enterRoom('music_room', 3, 22.0);
+        }
+      );
       return;
     }
     this.enterRoom('music_room', 3, 22.0);
@@ -1371,14 +1405,14 @@ export class Chapter3Engine {
       return;
     }
 
-    // Interactive 4-Key Thai Ranat Rhythm Mini-Game!
+    // Interactive 6-Note Thai Ranat Melody Mini-Game!
     let seqIdx = 0;
-    const targetSeq = [0, 1, 2, 3];
+    const targetSeq = [0, 1, 2, 3, 2, 0];
     this.openModal(
-      'มินิเกมตีระนาดเอก 3 จังหวะ (ทำตามคำท้ากลางดึก!)',
+      'มินิเกมบรรเลงระนาดเอก 6 จังหวะ (ทำตามคำท้ากลางดึก!)',
       `
-      <p style="margin-top:0">กดตีลูกระนาดเรียงตามลำดับโน้ตโบราณ <strong style="color:#fde047">โด → เร → มี → ซอล</strong>:</p>
-      <div id="ranat-prog" style="margin-bottom:10px;color:#38bdf8">ขั้นที่ 1/4: กดลูก "โด"</div>
+      <p style="margin-top:0">กดตีลูกระนาดเรียงตามทำนองโบราณ <strong style="color:#fde047">โด → เร → มี → ซอล → มี → โด</strong>:</p>
+      <div id="ranat-prog" style="margin-bottom:10px;color:#38bdf8">ขั้นที่ 1/6: กดลูก "โด"</div>
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
         <button class="secondary-btn" data-rn="2">มี</button>
         <button class="secondary-btn" data-rn="0">โด</button>
@@ -1387,14 +1421,14 @@ export class Chapter3Engine {
       </div>
       `
     );
-    const names = ['โด', 'เร', 'มี', 'ซอล'];
+    const names = ['โด', 'เร', 'มี', 'ซอล', 'มี', 'โด'];
     this.modalBody.querySelectorAll<HTMLButtonElement>('[data-rn]').forEach((b) => {
       b.addEventListener('click', () => {
         const n = Number(b.dataset.rn);
         this.sound.playRanatNote(n, true);
         if (n === targetSeq[seqIdx]) {
           seqIdx++;
-          if (seqIdx >= 4) {
+          if (seqIdx >= targetSeq.length) {
             f.playedRanatNight = true;
             this.closeModal();
             this.playCutscene('music_room_ranat', () => {
@@ -1408,7 +1442,7 @@ export class Chapter3Engine {
             });
             this.saveGame();
           } else {
-            document.getElementById('ranat-prog')!.textContent = `ขั้นที่ ${seqIdx + 1}/4: กดลูก "${names[seqIdx]}"`;
+            document.getElementById('ranat-prog')!.textContent = `ขั้นที่ ${seqIdx + 1}/6: กดลูก "${names[seqIdx]}"`;
           }
         } else {
           seqIdx = 0;
@@ -1572,12 +1606,14 @@ export class Chapter3Engine {
       this.showToast('ร้านสหกรณ์โรงเรียนปิดประตูเหล็กแล้วในยามค่ำคืน!');
       return;
     }
+    const f = this.state.flags;
+    const canAskGossip = f.checkedDeskNote || f.checkedLibrary || f.playedCassette || f.talkedJanitor;
     this.openModal(
       `สหกรณ์โรงเรียน (เงินติดตัว: ${this.state.baht} ฿)`,
       `
-      <p style="margin-top:0">ป้าแม่ค้าสหกรณ์: "เอาหยังดีลูกภีม เตรียมเสบียงไว้เผื่ออยู่ดึก หรืออยากซุบซิบเรื่องตึกเรียน?"</p>
+      <p style="margin-top:0">ป้าแม่ค้าสหกรณ์: "เอาอะไรดีลูกภีม เตรียมเสบียงไว้หน่อยไหม เย็นๆ เดี๋ยวป้าก็เก็บร้านแล้วนะ"</p>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
-        <button class="primary-btn" data-gossip="1">💬 ถามป้าเรื่องเงาลึกลับหน้าล็อกเกอร์ชั้น 2 & ศาลตายาย</button>
+        ${canAskGossip ? '<button class="primary-btn" data-gossip="1">💬 กระซิบถามป้าเรื่องเหตุผิดปกติในโรงเรียน</button>' : ''}
         <button class="secondary-btn" data-buy="battery_pack" data-p="30">🔋 ถ่านไฟฉายพลังสูง (30 ฿) — ฟื้นแบต +85%</button>
         <button class="secondary-btn" data-buy="inhaler" data-p="25">🌿 ยาดมสมุนไพร (25 ฿) — ฟื้นสติ +35%</button>
         <button class="secondary-btn" data-buy="chilled_soda" data-p="20">🥤 น้ำแดงโซดา (20 ฿) — ฟื้นสติ +30% & กำลังวิ่ง 100%</button>
@@ -1590,10 +1626,10 @@ export class Chapter3Engine {
       this.addClue('coop_gossip');
       this.startDialogue([
         {
-          speaker: 'ป้าแม่ค้าสหกรณ์ (ชะโงกหน้ากระซิบ)',
+          speaker: 'ป้าแม่ค้าสหกรณ์ (ชะโงกหน้าลดเสียง)',
           role: 'โรงอาหารโรงเรียน',
           portrait: 'vendor',
-          text: 'อุ๊ย! เมื่อสัปดาห์ก่อนป้าเห็นครูคนหนึ่งแอบขึ้นไปรื้อ "ตู้ล็อกเกอร์ชั้น 2 (+14 ม.)" ยามเย็นอย่างลุกลี้ลุกลน แถมลุงมั่นบอกว่าเคยเห็นคนแอบหอบกล่องจดหมายไปเผาตรง "ใต้ต้นโพธิ์หลังศาลตายาย (+116 ม.)" ด้วยนะลูก!!',
+          text: 'อุ๊ย อย่าเอ็ดไปนะลูก... เมื่ออาทิตย์ก่อนตอนป้าเดินไปปิดไฟโรงอาหาร เห็นครูฝ่ายศิลปะรีบเดินลงมาจากแถวตู้ล็อกเกอร์ชั้น 2 หน้าตาเลิ่กลั่กชอบกล แถมคนกวาดลานวัดข้างรั้วยังเล่าว่าเห็นคนเอาลังเอกสารเก่าไปเผาตรงต้นโพธิ์หลังศาลตายายด้วย ป้าก็ไม่กล้าถามหรอก',
         },
       ]);
       this.saveGame();
@@ -1797,20 +1833,20 @@ export class Chapter3Engine {
     }
     const f = this.state.flags;
     if (f.checkedClinic) {
-      this.showToast('ตรวจแฟ้มผู้ป่วยปี 2554 แล้ว — ใบฝากครรภ์ 9 ธ.ค. ออกค่าใช้จ่ายโดย "นาย ส.ช." (หลักที่ 3 = 9)');
+      this.showToast('ตรวจแฟ้มผู้ป่วยปี 2554 แล้ว — ใบฝากครรภ์วันที่ 9 ธ.ค. ลงชื่อผู้จ่ายเงิน "นาย ส.ช."');
       return;
     }
     this.openModal(
-      'คลินิก & ร้านยาหน้าโรงเรียน — ขอค้นเวชระเบียนปี 2554',
+      'คลินิก & ร้านยาหน้าโรงเรียน',
       `
-      <p style="margin-top:0">เภสัชกร & พยาบาล: "บันทึกผู้ป่วยเก่าเมื่อ 15 ปีก่อน (2554) ต้องชำระค่าธรรมเนียมค้นเอกสาร หรือจะลองคุยขอความช่วยเหลือเรื่องสืบคดีผีโรงเรียน?"</p>
+      <p style="margin-top:0">พนักงานคลินิก: "หนูมาซื้อยาหรือขอค้นประวัติเวชระเบียนเก่าคะ? ถ้าเป็นแฟ้มเอกสารเมื่อสิบกว่าปีก่อนทางร้านคิดค่าค้นเอกสาร 15 บาทนะจ๊ะ"</p>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
-        <button class="primary-btn" data-clinic="1">📂 ค้นแฟ้มเวชระเบียนปี 2554 (ค่าถ่ายสำเนา 15 ฿)</button>
+        <button class="primary-btn" data-clinic="1">📂 ขอค้นแฟ้มเวชระเบียนปี 2554 (ค่าธรรมเนียม 15 ฿)</button>
       </div>
       `
     );
     this.modalBody.querySelector('[data-clinic]')?.addEventListener('click', () => {
-      if (this.state.baht < 15) return this.showToast('เงินไม่พอ (ต้องใช้ 15 ฿ — หาจากเข้าเรียน ม.5/2 ได้ +50 ฿)', true);
+      if (this.state.baht < 15) return this.showToast('เงินไม่พอ (ต้องใช้ 15 ฿ — ลองเข้าเรียนช่วงกลางวันดูก่อน)', true);
       this.state.baht -= 15;
       f.checkedClinic = true;
       this.closeModal();
@@ -1820,9 +1856,9 @@ export class Chapter3Engine {
       this.startDialogue([
         {
           speaker: 'พยาบาลคลินิก (พลิกแฟ้มเก่าปี 2554)',
-          role: 'คลินิกหน้าปากซอย (-69 ม.)',
+          role: 'คลินิกหน้าปากซอย',
           portrait: 'vendor',
-          text: 'เจอแล้วจ้ะ! บัตรฝากครรภ์ "ด.ญ. ดาวประกาย อายุครรภ์ 10 สัปดาห์" วันที่ 9 ธ.ค. 2554... แถมช่องผู้ปกครอง/ผู้จ่ายเงินเขียนด้วยลายมือหวัดๆ ว่า "นาย ส.ช." (หลักที่ 3 ของรหัสเซฟ = 9)!!',
+          text: 'เจอแล้วจ้ะ... บัตรตรวจคนไข้ชื่อ "ด.ญ. ดาวประกาย อายุครรภ์ 10 สัปดาห์" วันที่ 9 ธันวาคม 2554 ในช่องผู้รับรองค่าใช้จ่ายเซ็นย่อไว้ว่า "นาย ส.ช." ... ทำไมคนไข้เด็กมัธยมถึงมากับผู้ใหญ่ชื่อย่อนี้นะ',
         },
       ]);
       this.saveGame();
@@ -1832,21 +1868,28 @@ export class Chapter3Engine {
   private interactShrineAshes(): void {
     const f = this.state.flags;
     if (f.checkedShrineAshes) {
-      this.showToast('ตรวจสอบกองเถ้าแล้ว — เศษสัญญาหมั้น "7 ก.พ. 2554" ลงชื่อ "ส.ช." (หลักที่ 1 = 7)');
+      this.showToast('ตรวจสอบกองเถ้าแล้ว — เศษกระดาษลงวันที่ "7 กุมภาพันธ์ 2554" ลงชื่อ "ส.ช."');
       return;
     }
-    f.checkedShrineAshes = true;
-    this.addClue('shrine_ashes');
-    this.sound.playPickup();
-    this.startDialogue([
-      {
-        speaker: 'ภีม (เขี่ยกองขี้เถ้าหลังต้นโพธิ์)',
-        role: 'สวนหลังโรงเรียน (+116 ม.)',
-        portrait: 'player',
-        text: 'เจอเศษกระดาษไหม้ไฟครึ่งใบ!! เป็นจดหมายสัญญาหมั้นเก่าลงวันที่ "7 กุมภาพันธ์" ลงชื่อย่อ "รักเสมอ — ส.ช." ... นี่ต้องเป็นของ "ส.ช." ในโรงเรียนแน่ๆ! (ได้หลักที่ 1 ของตู้เซฟ = 7!)',
-      },
-    ]);
-    this.saveGame();
+    this.runHorrorMiniGame(
+      'stealth_search',
+      '🔎 เขี่ยคุ้ยกองเถ้าหลังศาลตายายอย่างระมัดระวัง',
+      'เศษกระดาษเปราะมากและอาจมีคนเดินผ่านแถวหลังโรงเรียน! กดค้างเพื่อเขี่ยเถ้าอย่างเบามือ และหยุดมือเมื่อได้ยินเสียงคนเดิน',
+      () => {
+        f.checkedShrineAshes = true;
+        this.addClue('shrine_ashes');
+        this.sound.playPickup();
+        this.startDialogue([
+          {
+            speaker: 'ภีม (เขี่ยกองขี้เถ้าหลังต้นโพธิ์)',
+            role: 'สวนหลังโรงเรียน',
+            portrait: 'player',
+            text: 'เศษกระดาษที่ยังไหม้ไม่หมดนี่มัน... จดหมายนัดเก่าลงวันที่ "7 กุมภาพันธ์" ลงท้ายด้วยลายเซ็นย่อ "รักเสมอ — ส.ช." วันที่ 7 เดือนสอง... น่าจะเป็นหลักฐานที่คนคนนั้นพยายามเอามาเผาทิ้งแน่ๆ!',
+          },
+        ]);
+        this.saveGame();
+      }
+    );
   }
 
   private interactLockerF2(): void {
@@ -1856,9 +1899,9 @@ export class Chapter3Engine {
     }
     const f = this.state.flags;
     this.openModal(
-      'ตู้ล็อกเกอร์ชมรมนาฏศิลป์ ชั้น 2 (+14 ม.)',
+      'ตู้ล็อกเกอร์ชมรมนาฏศิลป์ ชั้น 2',
       `
-      <p style="margin-top:0">ตู้เหล็กหมายเลข 2 ล็อกคล้องหลวมๆ สามารถเปิดตรวจด้านในหรือใช้หลบซ่อนผีได้:</p>
+      <p style="margin-top:0">ตู้เหล็กหมายเลข 2 ประตูแง้มอยู่เล็กน้อย ด้านในมืดสลัว:</p>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
         <button class="primary-btn" data-lk="search">🔎 แง้มค้นซับในตู้ล็อกเกอร์หมายเลข 2</button>
         <button class="secondary-btn" data-lk="hide">🚪 เข้าไปแอบซ่อนตัวในตู้ล็อกเกอร์</button>
@@ -1872,16 +1915,16 @@ export class Chapter3Engine {
           this.enterHideSpot('ตู้ล็อกเกอร์ชั้น 2');
         } else {
           if (f.checkedLockerF2) {
-            this.showToast('ค้นตู้ล็อกเกอร์ชั้น 2 แล้ว — สมุดบันทึกยืนยันหลักที่ 2 ของตู้เซฟ = 2');
+            this.showToast('ค้นตู้ล็อกเกอร์หมายเลข 2 แล้ว — สมุดบันทึกซ้อมรำของพี่ดาวประกายซ่อนอยู่ที่นี่');
           } else {
             f.checkedLockerF2 = true;
             this.addClue('locker_f2_diary');
             this.startDialogue([
               {
                 speaker: 'ภีม (ล้วงเจอสมุดโน้ตหลังแผ่นเหล็ก)',
-                role: 'ตู้ล็อกเกอร์ชั้น 2',
+                role: 'ตู้ล็อกเกอร์หมายเลข 2',
                 portrait: 'player',
-                text: 'สมุดไดอารี่ซ้อมรำของพี่ดาวประกาย! หน้าสุดท้ายเขียนไว้ทั้งคราบน้ำตา: "หนูอับอายเกินกว่าจะมีชีวิตอยู่ต่อ... ให้ตู้หมายเลข 2 นี้เก็บความลับไว้ตลอดกาล" (ได้หลักที่ 2 ของรหัสเซฟ = 2!)',
+                text: 'สมุดไดอารี่ซ้อมรำของพี่ดาวประกาย... หน้าสุดท้ายเปื้อนคราบน้ำตา: "หนูไม่มีหน้าไปเจอใครแล้ว ให้ตู้หมายเลข 2 นี้เก็บความลับของหนูไว้ตลอดกาล..."',
               },
             ]);
             this.saveGame();
@@ -1896,12 +1939,14 @@ export class Chapter3Engine {
       this.showToast('ร้านกาแฟโบราณปิดประตูเหล็กม้วนแล้วตอนกลางคืน! แวะมาใหม่ตอนกลางวันนะ');
       return;
     }
+    const f = this.state.flags;
+    const knowsTeachers = f.checkedLibrary || f.playedCassette;
     this.openModal(
       `ร้านกาแฟโบราณ & นมสด (เงินติดตัว: ${this.state.baht} ฿)`,
       `
-      <p style="margin-top:0">แปะเจ้าของร้าน: "รับโอเลี้ยงเย็นๆ สักแก้วไหมไอ้หนู หรืออยากรู้เรื่องครูคนเก่าๆ ของโรงเรียนนี้ล่ะ?"</p>
+      <p style="margin-top:0">แปะเจ้าของร้าน: "รับโอเลี้ยงเย็นๆ สักแก้วไหมไอ้หนุ่ม? เด็กโรงเรียนนี้แวะมาพักเหนื่อยร้านแปะประจำ"</p>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
-        <button class="primary-btn" data-cf="talk">🗣️ ถามแปะเรื่อง "ครูวิไล" กับ "ครูสมชาย" สมัยปี 2554</button>
+        <button class="primary-btn" data-cf="talk">${knowsTeachers ? '🗣️ ถามแปะเรื่อง "ครูวิไล" กับ "ครูสมชาย" สมัยปี 2554' : '🗣️ ชวนแปะคุยเรื่องเก่าๆ แถวโรงเรียน'}</button>
         <button class="secondary-btn" data-cf="buy">🧋 ซื้อโอเลี้ยงสูตรโบราณ (20 ฿ — ฟื้นสติ +30% & กำลังวิ่ง 100%)</button>
       </div>
       `
@@ -1913,9 +1958,11 @@ export class Chapter3Engine {
           this.startDialogue([
             {
               speaker: 'แปะร้านกาแฟโบราณ',
-              role: 'ตึกแถวหน้าโรงเรียน (-96 ม.)',
+              role: 'ตึกแถวหน้าโรงเรียน',
               portrait: 'uncle',
-              text: 'เมื่อ 15 ปีก่อน อาจารย์สมชายสมัยบรรจุใหม่มานั่งกินกาแฟร้านแปะบ่อยมากับสาวสวยชมรมรำ! พอกลางธันวาปีนั้นอาจารย์ก็หน้าตาตื่นวิ่งหายไปคลินิกปากซอย (-69 ม.) แล้วแม่หนูคนนั้นก็ตายคาห้องดนตรีไทยเลยล่ะลูกเอ๊ย...',
+              text: knowsTeachers
+                ? 'อ๋อ... อาจารย์สมชายสมัยเพิ่งบรรจุใหม่แกมานั่งกินกาแฟร้านแปะบ่อยกับครูวิไลและเด็กสาวชมรมรำนั่นแหละ พอกลางธันวาปี 54 เห็นหน้าตาตื่นเดินเข้าไปทางคลินิกปากซอย จากนั้นก็มีข่าวเศร้าที่ห้องดนตรีเลยลูกเอ๊ย...'
+                : 'แปะเปิดร้านนี้มายี่สิบกว่าปีแล้ว เห็นนักเรียนจันทรารัตน์มาหลายรุ่น สมัยก่อนก็มีข่าวเด็กชมรมรำเสียชีวิตคาตึกเก่า แต่ผู้ใหญ่เขาปิดเรื่องเงียบกันไปนานแล้วล่ะ',
             },
           ]);
         } else {
@@ -1931,13 +1978,18 @@ export class Chapter3Engine {
   }
 
   private interactLobbyAdmin(): void {
+    const f = this.state.flags;
     this.sound.playPickup();
+    if (!f.playedCassette && !f.checkedLibrary) {
+      this.showToast('แฟ้มลงเวลาครูเก่าๆ หน้าห้องธุรการมีฝุ่นจับหนา เต็มไปด้วยชื่อครูหลายสิบคน (ยังไม่มีจุดสังเกตที่เจาะจง)');
+      return;
+    }
     this.startDialogue([
       {
         speaker: 'แฟ้มลงเวลาครูปี 2554 (หน้าห้องธุรการ)',
-        role: 'ใต้ถุนอาคารเรียน (-7.5 ม.)',
+        role: 'ใต้ถุนอาคารเรียน',
         portrait: 'player',
-        text: 'เปิดดูหน้าวันที่ 9 ธันวาคม 2554... ชื่อ "ครูสมชาย (ส.ช.)" และ "ครูวิไลวรรณ (ว.ว.)" เซ็นเข้าตึกตอนทุ่มตรงทั้งคู่!! ทั้งที่ครูสมชายอ้างในห้องเรียนว่าวันนั้นไปอบรมต่างจังหวัด!',
+        text: 'เปิดดูหน้าวันที่ 9 ธันวาคม 2554... ชื่อ "ครูสมชาย (ส.ช.)" และ "ครูวิไลวรรณ (ว.ว.)" เซ็นอยู่เวรเย็นตอนทุ่มตรงทั้งคู่! ไหนเมื่อเช้าครูสมชายพูดเหมือนไม่รู้เรื่องปี 2554 ไงล่ะ...',
       },
     ]);
   }
@@ -1947,12 +1999,16 @@ export class Chapter3Engine {
     this.sound.playPickup();
     this.adjustSanity(20);
     if (!f.checkedDeskNote) this.addItem('inhaler');
+    if (!f.checkedLibrary && !f.playedCassette) {
+      this.showToast('ห้องพยาบาลปิดเงียบ หยิบยาดมสำรองมาพักใจ (+20 สติ) ในสมุดบันทึกมีแต่รายชื่อนักเรียนเข้าออกเก่าๆ');
+      return;
+    }
     this.startDialogue([
       {
         speaker: 'สมุดเวชระเบียนเก่า (ห้องพยาบาลชั้นล่าง)',
-        role: 'ใต้ถุนอาคารเรียน (-0.5 ม.)',
+        role: 'ใต้ถุนอาคารเรียน',
         portrait: 'player',
-        text: 'บันทึก 15 ปีก่อน: "น.ส. ดาวประกาย เป็นลมอาเจียนกลางคาบซ้อมนาฏศิลป์ — ครูสมชายมารับตัวออกไปตรวจข้างนอกเอง" (+20 สติ!)',
+        text: 'บันทึกปี 2554: "น.ส. ดาวประกาย เป็นลมอาเจียนกลางคาบซ้อมนาฏศิลป์ — ครูสมชายเซ็นรับตัวออกไปพาไปคลินิกข้างนอก" (+20 สติ)',
       },
     ]);
   }
@@ -1962,9 +2018,9 @@ export class Chapter3Engine {
     this.startDialogue([
       {
         speaker: 'บอร์ดร้องเรียนสภานักเรียนเก่า',
-        role: 'ใต้ถุนอาคารเรียน (+21.5 ม.)',
+        role: 'ใต้ถุนอาคารเรียน',
         portrait: 'player',
-        text: 'มีบันทึกคำร้องนักเรียน ม.4 สามรายที่เคยถูก "พี่ก้อง ม.6" ท้าให้ขึ้นห้องดนตรีไทยชั้น 3 แล้วขวัญผวาจนต้องย้ายโรงเรียน... แต่เรื่องทั้งหมดถูกหัวหน้าระดับชั้นสั่งเก็บเข้าแฟ้มเงียบอย่างน่าสงสัย!',
+        text: 'มีกระดาษคำร้องเรื่องรุ่นพี่ ม.6 ชอบท้าพนันรุ่นน้องให้ขึ้นตึกเก่าตอนกลางคืน... แต่ถูกสั่งพับเก็บเข้าแฟ้มไปตั้งแต่เทอมก่อนแล้ว',
       },
     ]);
   }
@@ -2130,8 +2186,25 @@ export class Chapter3Engine {
   }
 
   private closeModal(): void {
+    this.miniGameCleanup?.();
+    this.miniGameCleanup = null;
     this.modalBackdrop.classList.add('hidden');
     this.modalOpen = false;
+  }
+
+  private runHorrorMiniGame(kind: HorrorMiniGameKind, title: string, subtitle: string, onSuccess: () => void, onFail?: () => void): void {
+    runHorrorMiniGameSession(
+      {
+        sound: this.sound,
+        modalBackdrop: this.modalBackdrop,
+        modalTitle: this.modalTitle,
+        modalBody: this.modalBody,
+        prepareOpen: () => { this.miniGameCleanup?.(); this.modalOpen = true; this.codes.clear(); this.touchMoveDir = 0; },
+        closeModal: () => this.closeModal(),
+        setCleanup: (fn) => { this.miniGameCleanup = fn; },
+      },
+      kind, title, subtitle, onSuccess, onFail
+    );
   }
 
   private openRulesModal(): void {

@@ -1,0 +1,1432 @@
+import { Ch5CharacterKind, drawCh5CharacterCanvas, drawCh5ItemIconDataUrl } from '../art/Chapter5Sprites';
+import { SoundEngine } from '../audio/SoundEngine';
+import { speakDialogueLine, stopVoiceActing } from '../audio/VoiceActor';
+import { CH5_CLUES, CH5_ITEMS, CH5_RULES, CH5_ZONE_NAMES, Ch5RoomId } from '../data/chapter5Data';
+import { DialogueLine, EndingType, TimePeriod, WeatherType } from '../types';
+import { CutscenePlayer } from '../ui/CutscenePlayer';
+import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
+import { renderSharedInventoryBar } from '../ui/InventoryBar';
+import { bindCameraZoomControls } from '../ui/mobileZoom';
+import { CH5_MAX_X, CH5_MIN_X, NorthernWorld } from '../world/NorthernWorld';
+
+const CH5_SAVE_KEY = 'reuan_chan_ch5_save_v1';
+
+interface Ch5Flags {
+  talkedPloyIntro: boolean;
+  talkedKadIntro: boolean;
+  talkedNanIntro: boolean;
+  tookDayPhotos: boolean;
+  witnessedParade: boolean;
+  snappedParadePhoto: boolean;
+  unlockedMuseumCabinet: boolean;
+  tunedCaretakerTape: boolean;
+  gotNanKoomKey: boolean;
+  unlockedKoomGate: boolean;
+  foundSlaveRing: boolean;
+  foundJadeHairpin: boolean;
+  monkBlessedLanna: boolean;
+  pacifiedPalanquin: boolean;
+  endingReached: EndingType | null;
+}
+
+interface Ch5SaveState {
+  gameMinutes: number;
+  day: number;
+  weather: WeatherType;
+  x: number;
+  sanity: number;
+  flashlightOn: boolean;
+  baht: number;
+  battery: number;
+  inventory: string[];
+  clues: string[];
+  photos: string[];
+  flags: Ch5Flags;
+}
+
+interface Ch5Interactable {
+  id: string;
+  label?: string;
+  room?: Ch5RoomId;
+  x: number;
+  range?: number;
+  getLabel?: () => string;
+  onInteract: () => void;
+}
+
+const DEFAULT_CH5_FLAGS = (): Ch5Flags => ({
+  talkedPloyIntro: false,
+  talkedKadIntro: false,
+  talkedNanIntro: false,
+  tookDayPhotos: false,
+  witnessedParade: false,
+  snappedParadePhoto: false,
+  unlockedMuseumCabinet: false,
+  tunedCaretakerTape: false,
+  gotNanKoomKey: false,
+  unlockedKoomGate: false,
+  foundSlaveRing: false,
+  foundJadeHairpin: false,
+  monkBlessedLanna: false,
+  pacifiedPalanquin: false,
+  endingReached: null,
+});
+
+const INITIAL_CH5_STATE = (): Ch5SaveState => ({
+  gameMinutes: 16 * 60 + 40, // 16:40 — warm late afternoon on Khao Phansa day
+  day: 1,
+  weather: 'clear',
+  x: -102.0,
+  sanity: 100,
+  flashlightOn: false,
+  baht: 140,
+  battery: 100,
+  inventory: ['camera_phone', 'inhaler'],
+  clues: ['campus_assignment'],
+  photos: [],
+  flags: DEFAULT_CH5_FLAGS(),
+});
+
+export class Chapter5Engine {
+  private world: NorthernWorld;
+  private canvasEl: HTMLCanvasElement;
+  private sound: SoundEngine;
+  private onExitToMenu: () => void;
+  private state: Ch5SaveState;
+
+  private ac = new AbortController();
+  private running = false;
+  private rafId = 0;
+  private paused = false;
+  private lastTime = 0;
+
+  private currentRoom: Ch5RoomId = 'outside';
+  private outsideReturnX = -104;
+  private facing: 1 | -1 = 1;
+  private ridingBike = false;
+  private stamina = 100;
+  private isSprintingTouch = false;
+  private codes = new Set<string>();
+  private touchMoveDir: -1 | 0 | 1 = 0;
+  private stepTimer = 0;
+  private autoSaveTimer = 5;
+  private hudExtraTimer = 0;
+
+  // Red Palanquin Procession patrol state
+  private palanquinActive = false;
+  private palanquinX = 48;
+  private palanquinDir: 1 | -1 = -1;
+  private palanquinCooldown = 0;
+  private drumTimer = 3.5;
+
+  private activeDialogue: DialogueLine[] = [];
+  private dialogueIndex = 0;
+  private modalOpen = false;
+  private miniGameCleanup: (() => void) | null = null;
+  private cutscene = new CutscenePlayer();
+  private iconCache = new Map<string, string>();
+  private interactables: Ch5Interactable[] = [];
+
+  // Shared DOM HUD references
+  private hudTop = document.getElementById('hud-top')!;
+  private hudExtra = document.getElementById('hud-extra');
+  private invBar = document.getElementById('inventory-bar')!;
+  private mobileControls = document.getElementById('mobile-controls')!;
+  private interactPrompt = document.getElementById('interact-prompt')!;
+  private interactLabel = document.getElementById('interact-label')!;
+  private chaseBanner = document.getElementById('chase-banner')!;
+  private hudClock = document.getElementById('hud-clock')!;
+  private hudPeriod = document.getElementById('hud-period')!;
+  private hudWeather = document.getElementById('hud-weather')!;
+  private hudLocation = document.getElementById('hud-location')!;
+  private hudSanityVal = document.getElementById('hud-sanity-val')!;
+  private hudSanityFill = document.getElementById('hud-sanity-fill')!;
+  private hudQuest = document.getElementById('hud-quest')!;
+  private hudNav = document.getElementById('hud-nav')!;
+  private sanityOverlay = document.getElementById('sanity-overlay')!;
+  private toastContainer = document.getElementById('toast-container')!;
+  private dialogueBox = document.getElementById('dialogue-box')!;
+  private dialoguePortrait = document.getElementById('dialogue-portrait') as HTMLCanvasElement;
+  private dialogueSpeaker = document.getElementById('dialogue-speaker')!;
+  private dialogueRole = document.getElementById('dialogue-role')!;
+  private dialogueText = document.getElementById('dialogue-text')!;
+  private dialogueChoices = document.getElementById('dialogue-choices')!;
+  private dialogueContinue = document.getElementById('dialogue-continue')!;
+  private modalBackdrop = document.getElementById('modal-backdrop')!;
+  private modalTitle = document.getElementById('modal-title')!;
+  private modalBody = document.getElementById('modal-body')!;
+  private modalClose = document.getElementById('modal-close')!;
+  private touchLeft = document.getElementById('touch-left')!;
+  private touchRight = document.getElementById('touch-right')!;
+  private touchInteract = document.getElementById('touch-interact')!;
+  private touchFlashlight = document.getElementById('touch-flashlight')!;
+  private touchBike = document.getElementById('touch-bike')!;
+  private touchPhoto = document.getElementById('touch-photo')!;
+  private touchSprint = document.getElementById('touch-sprint')!;
+  private touchUp = document.getElementById('touch-up')!;
+  private touchDown = document.getElementById('touch-down')!;
+  private touchBow = document.getElementById('touch-bow')!;
+  private touchShoot = document.getElementById('touch-shoot')!;
+  private btnFlashlight = document.getElementById('btn-flashlight')!;
+  private btnRules = document.getElementById('btn-rules')!;
+  private btnNotebook = document.getElementById('btn-notebook')!;
+  private btnMap = document.getElementById('btn-map')!;
+  private btnSound = document.getElementById('btn-sound')!;
+  private btnMusic = document.getElementById('btn-music')!;
+
+  constructor(canvas: HTMLCanvasElement, sound: SoundEngine, onExitToMenu: () => void) {
+    this.canvasEl = canvas;
+    this.sound = sound;
+    this.onExitToMenu = onExitToMenu;
+    this.world = new NorthernWorld(canvas);
+    this.state = INITIAL_CH5_STATE();
+    this.buildInteractables();
+    this.bindUI();
+  }
+
+  public startNewGame(): void {
+    this.state = INITIAL_CH5_STATE();
+    this.currentRoom = 'outside';
+    this.palanquinActive = false;
+    this.saveGame();
+    this.enterGameView();
+    this.playCutscene('lanna_arrival', () => {
+      this.startDialogue([
+        {
+          speaker: 'เหนือ',
+          role: 'นักศึกษาปี 1 คณะวิจิตรศิลป์ มช.',
+          portrait: 'player',
+          text: 'ลมเย็นๆ ยามเย็นเชิงดอยสุเทพนี่สดชื่นจริงๆ... วันนี้วันเข้าพรรษา อาจารย์ให้ถ่ายรูปบรรยากาศกาดหมั้ว ศาลาธรรม กับอ่างแก้วส่งท้ายสัปดาห์ เดี๋ยวเดินไปทักแม่ค้ากาดหมั้วกับพี่พลอยก่อนดีกว่า',
+        },
+      ]);
+    });
+  }
+
+  public continueGame(): void {
+    const raw = localStorage.getItem(CH5_SAVE_KEY);
+    if (!raw) return this.startNewGame();
+    try {
+      const parsed = JSON.parse(raw) as Ch5SaveState;
+      this.state = {
+        ...INITIAL_CH5_STATE(),
+        ...parsed,
+        flags: { ...DEFAULT_CH5_FLAGS(), ...(parsed.flags ?? {}) },
+      };
+    } catch {
+      this.state = INITIAL_CH5_STATE();
+    }
+    this.currentRoom = 'outside';
+    this.enterGameView();
+    this.showToast('โหลดบันทึกบทที่ ๕ — คืนเข้าพรรษา มช. & คุ้มเจ้านาง');
+  }
+
+  private enterGameView(): void {
+    document.getElementById('title-screen')?.classList.add('hidden');
+    this.hudTop.classList.remove('hidden');
+    this.hudExtra?.classList.remove('hidden');
+    this.invBar.classList.remove('hidden');
+    this.mobileControls.classList.remove('hidden');
+    this.touchUp.classList.add('hidden');
+    this.touchDown.classList.add('hidden');
+    this.touchBow.classList.add('hidden');
+    this.touchShoot.classList.add('hidden');
+    this.touchFlashlight.classList.remove('hidden');
+    this.touchPhoto.classList.remove('hidden');
+    this.touchSprint.classList.remove('hidden');
+    this.touchBike.classList.toggle('hidden', !this.state.inventory.includes('bicycle'));
+    this.chaseBanner.classList.add('hidden');
+    this.btnFlashlight.classList.toggle('active', this.state.flashlightOn);
+    this.touchFlashlight.classList.toggle('active', this.state.flashlightOn);
+
+    this.sound.init();
+    this.renderInventory();
+    this.updateHUD();
+    this.running = true;
+    this.lastTime = performance.now();
+    const tick = (now: number) => {
+      if (!this.running) return;
+      this.loop(now);
+      this.rafId = requestAnimationFrame(tick);
+    };
+    this.rafId = requestAnimationFrame(tick);
+  }
+
+  private saveGame(silent = true): void {
+    try {
+      localStorage.setItem(CH5_SAVE_KEY, JSON.stringify(this.state));
+      if (!silent) this.showToast('บันทึกความคืบหน้าบทที่ ๕ เรียบร้อย');
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  private buildInteractables(): void {
+    this.interactables = [
+      { id: 'dorm_door', x: -104, range: 2.3, label: 'เข้าหอพักนักศึกษา (ห้อง 108)', onInteract: () => this.enterRoom('dorm_room', -104) },
+      { id: 'ch5_bike', x: -98, range: 2.0, label: 'เอาจักรยานนักศึกษาไว้เดินทาง [B]', onInteract: () => this.addItem('bicycle') },
+      { id: 'kad_mua', x: -84, range: 2.6, label: 'แวะกาดหมั้วคัวแลง (แม่คำปัน)', onInteract: () => this.interactKadMua() },
+      { id: 'red_truck', x: -70, range: 2.6, label: 'ขึ้นรถแดงเชียงใหม่ (เดินทางข้ามโซน)', onInteract: () => this.openRedTruckModal() },
+      { id: 'ploy_npc', x: -60, range: 2.4, label: 'คุยกับพี่พลอย (ชมรมประวัติศาสตร์)', onInteract: () => this.interactPloy() },
+      {
+        id: 'sala_tham',
+        x: -44,
+        range: 2.8,
+        getLabel: () => (this.palanquinActive ? '🤐 หลบหลังเสาศาลาธรรม! (กลั้นหายใจ)' : 'ศาลาธรรม มช. (เก็บภาพ / จุดปลอดภัย)'),
+        onInteract: () => this.interactHideOrLandmark('เสาศาลาธรรม'),
+      },
+      {
+        id: 'red_bridge',
+        x: 6,
+        range: 3.4,
+        getLabel: () => {
+          const f = this.state.flags;
+          if (this.palanquinActive) return '🤐 ซ่อนหลังตอม่อสะพานแดง! (กลั้นหายใจ)';
+          if (this.isNightTime() && !f.witnessedParade) return 'เดินตรวจสะพานแดงอ่างแก้วยามดึก';
+          if (f.tunedCaretakerTape && !f.foundSlaveRing) return '🔎 คุ้ยโคลนใต้สะพานแดงหาของแทนใจ';
+          return 'ชมวิวสะพานแดง & อ่างแก้ว';
+        },
+        onInteract: () => this.interactRedBridge(),
+      },
+      { id: 'nan_guard', x: 38, range: 2.5, label: 'คุยกับลุงหนาน (ยามรักษาการณ์คุ้มเก่า)', onInteract: () => this.interactLungNan() },
+      { id: 'museum_door', x: 46, range: 2.5, label: 'เข้าหอจดหมายเหตุล้านนา', onInteract: () => this.enterRoom('lanna_museum', 46) },
+      {
+        id: 'arch_hide',
+        x: 70,
+        range: 2.6,
+        getLabel: () => (this.palanquinActive ? '🤐 แอบหลังซุ้มประตูโขงล้านนา! (กลั้นหายใจ)' : 'สำรวจซุ้มประตูโขงคุ้มเก่า'),
+        onInteract: () => this.interactHideOrLandmark('ซุ้มประตูโขง'),
+      },
+      { id: 'koom_door', x: 94, range: 2.6, label: 'เข้าคุ้มหลวงเจ้านางบัวคำ', onInteract: () => this.interactKoomDoor() },
+      { id: 'wat_door', x: 113.2, range: 2.6, label: 'เข้าวิหารวัดพระธาตุเชิงดอย', onInteract: () => this.enterRoom('wat_chedi', 113.2) },
+      { id: 'monk_lanna', x: 117, range: 2.5, label: 'กราบนมัสการพระครูบา', onInteract: () => this.interactMonk() },
+      { id: 'bodhi_mound', x: 128, range: 3.0, label: 'ตรวจเนินดินใต้ต้นโพธิ์โบราณ', onInteract: () => this.interactBodhiMound() },
+
+      // Interiors
+      { id: 'dorm_exit', room: 'dorm_room', x: -5.4, range: 1.8, label: 'ออกจากหอพักไปถนน มช.', onInteract: () => this.exitRoom() },
+      { id: 'dorm_bed', room: 'dorm_room', x: 2.2, range: 2.2, label: 'พักผ่อน / รอเวลาเข้าพรรษากลางคืน / เซฟเกม', onInteract: () => this.openSleepModal() },
+
+      { id: 'mus_exit', room: 'lanna_museum', x: -5.4, range: 1.8, label: 'ออกจากหอจดหมายเหตุ', onInteract: () => this.exitRoom() },
+      { id: 'mus_cabinet', room: 'lanna_museum', x: 2.2, range: 2.3, label: 'ตรวจตู้เอกสารประวัติคุ้มหลวง (พ.ศ. 2415)', onInteract: () => this.interactMuseumCabinet() },
+
+      { id: 'koom_exit', room: 'koom_palace', x: -5.4, range: 1.8, label: 'ลงจากคุ้มหลวงเจ้านาง', onInteract: () => this.exitRoom() },
+      {
+        id: 'koom_pillar',
+        room: 'koom_palace',
+        x: -1.2,
+        range: 1.8,
+        getLabel: () => (this.palanquinActive ? '🤐 หลบหลังเสาไม้สักคุ้มหลวง!' : 'ชมเสาไม้สักและหิ้งเก๊าผี'),
+        onInteract: () => this.interactHideOrLandmark('เสาไม้สักคุ้มหลวง'),
+      },
+      { id: 'koom_chest', room: 'koom_palace', x: 2.8, range: 2.2, label: 'ตรวจหีบผ้าซิ่นตีนจกโบราณ', onInteract: () => this.interactKoomChest() },
+
+      { id: 'wat_exit', room: 'wat_chedi', x: -5.4, range: 1.8, label: 'ออกจากพระวิหารวัดเชิงดอย', onInteract: () => this.exitRoom() },
+      { id: 'wat_altar', room: 'wat_chedi', x: 2.2, range: 2.4, label: 'กราบพระประธาน & ทำพิธีสืบชะตา (+30 สติ)', onInteract: () => this.interactWatAltar() },
+    ];
+  }
+
+  private bindUI(): void {
+    const sig = { signal: this.ac.signal };
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (!this.running) return;
+        this.codes.add(e.code);
+        if (this.cutscene.isPlaying()) return;
+        if (e.code === 'KeyE' || e.code === 'Space') {
+          if (this.activeDialogue.length > 0) {
+            e.preventDefault();
+            this.advanceDialogue();
+          } else if (!this.modalOpen && e.code === 'KeyE') {
+            e.preventDefault();
+            this.tryInteract();
+          }
+        } else if (e.code === 'Escape' && this.modalOpen) {
+          this.closeModal();
+        } else if (!this.modalOpen && this.activeDialogue.length === 0) {
+          if (e.code === 'KeyF') this.toggleFlashlight();
+          if (e.code === 'KeyB') this.toggleBicycle();
+          if (e.code === 'KeyC') this.takePhoto();
+        }
+      },
+      sig
+    );
+    window.addEventListener('keyup', (e) => this.codes.delete(e.code), sig);
+
+    const bindHold = (el: HTMLElement, dir: -1 | 1) => {
+      el.addEventListener('pointerdown', (e) => { e.preventDefault(); this.touchMoveDir = dir; }, sig);
+      const stop = () => { if (this.touchMoveDir === dir) this.touchMoveDir = 0; };
+      el.addEventListener('pointerup', stop, sig);
+      el.addEventListener('pointercancel', stop, sig);
+      el.addEventListener('pointerleave', stop, sig);
+    };
+    bindHold(this.touchLeft, -1);
+    bindHold(this.touchRight, 1);
+
+    this.touchInteract.addEventListener('click', () => {
+      if (this.activeDialogue.length > 0) this.advanceDialogue();
+      else if (!this.modalOpen) this.tryInteract();
+    }, sig);
+    this.touchFlashlight.addEventListener('click', () => this.toggleFlashlight(), sig);
+    this.touchBike.addEventListener('click', () => this.toggleBicycle(), sig);
+    this.touchPhoto.addEventListener('click', () => this.takePhoto(), sig);
+    this.touchSprint.addEventListener('pointerdown', (e) => { e.preventDefault(); this.isSprintingTouch = true; }, sig);
+    window.addEventListener('pointerup', () => { this.isSprintingTouch = false; }, sig);
+
+    this.dialogueContinue.addEventListener('click', () => this.advanceDialogue(), sig);
+    this.modalClose.addEventListener('click', () => this.closeModal(), sig);
+    this.btnFlashlight.addEventListener('click', () => this.toggleFlashlight(), sig);
+    this.btnRules.addEventListener('click', () => this.openRulesModal(), sig);
+    this.btnNotebook.addEventListener('click', () => this.openNotebookModal(), sig);
+    this.btnMap.addEventListener('click', () => this.openMapModal(), sig);
+
+    this.btnSound.addEventListener('click', () => {
+      const m = !this.sound.isMuted();
+      this.sound.setMuted(m);
+      const s = this.btnSound.querySelector('span');
+      if (s) s.textContent = m ? 'เสียง: ปิด' : 'เสียง: เปิด';
+      this.btnSound.classList.toggle('muted', m);
+    }, sig);
+
+    this.btnMusic.addEventListener('click', () => {
+      const next = !this.sound.isMusicEnabled();
+      this.sound.setMusicEnabled(next);
+      const s = this.btnMusic.querySelector('span');
+      if (s) s.textContent = next ? 'ดนตรี: เปิด' : 'ดนตรี: ปิด';
+      this.btnMusic.classList.toggle('muted', !next);
+    }, sig);
+
+    bindCameraZoomControls(
+      this.canvasEl,
+      (factor) => this.world.setZoomFactor(factor),
+      this.ac.signal,
+      (txt: string) => this.showToast(txt)
+    );
+  }
+
+  private enterRoom(room: Exclude<Ch5RoomId, 'outside'>, returnX: number): void {
+    if (this.ridingBike) {
+      this.ridingBike = false;
+      this.touchBike.classList.remove('active');
+    }
+    this.sound.playDoorCreak();
+    this.outsideReturnX = returnX;
+    this.currentRoom = room;
+    this.state.x = -4.6;
+    this.updateHUD();
+  }
+
+  private exitRoom(): void {
+    this.sound.playDoorCreak();
+    this.currentRoom = 'outside';
+    this.state.x = this.outsideReturnX;
+    this.updateHUD();
+  }
+
+  private interactKadMua(): void {
+    const f = this.state.flags;
+    if (!f.talkedKadIntro) {
+      f.talkedKadIntro = true;
+      this.addClue('kad_rumor');
+      this.saveGame();
+      this.startDialogue([
+        {
+          speaker: 'แม่คำปัน',
+          role: 'แม่ค้าข้าวซอยกาดหมั้ว',
+          portrait: 'vendor',
+          text: 'อ้าว ไอ้หนูนักศึกษาใหม่เข้าหอวันแรกก่าเจ้า? มาๆ แม่ตักข้าวซอยไก่ฮ้อนๆ หื้อกิ๋น... วันนี้วันเข้าพรรษา ถ่ายฮูปเสร็จค่ำแล้วก็ฮีบปิ๊กหอเด้อลูก หลังสองทุ่มเปิ้นบ่าหื้อเดินข้ามสะพานแดงอ่างแก้วคนเดียวเน้อ เสียงกลองโบราณมันชอบดังตอนดึก',
+        },
+      ]);
+      return;
+    }
+
+    this.openModal(
+      `กาดหมั้วคัวแลง — แม่คำปัน (เงินติดตัว: ${this.state.baht} ฿)`,
+      `
+      <p style="margin-top:0">แม่คำปัน: "รับอะไรดีลูก? เติมพลังไว้เดินถ่ายฮูปหรือเข้าคุ้มเก่าจะได้บ่หน้ามืด"</p>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
+        <button class="primary-btn" data-buy="khao_soi" data-p="45">🍜 ข้าวซอยไก่เข้มข้น (45 ฿ — ฟื้นสติ +40% & กำลังวิ่ง 100%)</button>
+        <button class="secondary-btn" data-buy="sai_oua" data-p="30">🌭 ไส้อั่วสมุนไพร (30 ฿ — ฟื้นสติ +30% & กำลังวิ่ง 100%)</button>
+        <button class="secondary-btn" data-buy="inhaler" data-p="25">🌿 ยาดมพิมเสนล้านนา (25 ฿ — ฟื้นสติ +35%)</button>
+        <button class="secondary-btn" data-buy="battery_cell" data-p="30">🔋 แบตสำรองไฟฉาย (30 ฿ — ฟื้นแบต +85%)</button>
+      </div>
+      `
+    );
+    this.modalBody.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const id = b.dataset.buy!;
+        const p = Number(b.dataset.p);
+        if (this.state.baht < p) return this.showToast(`เงินไม่พอ (ต้องใช้ ${p} ฿)`, true);
+        this.state.baht -= p;
+        this.sound.playCoinJingle();
+        this.addItem(id);
+        this.closeModal();
+        this.updateExtraHud();
+        this.saveGame();
+      });
+    });
+  }
+
+  private openRedTruckModal(): void {
+    this.sound.playVehicleHorn();
+    this.openModal(
+      'รถแดงเชียงใหม่ — บริการรับส่งรอบ มช.',
+      `
+      <p style="margin-top:0">ลุงคนขับรถแดง: "ไปตางใดดีไอ้หนุ่ม? วันเข้าพรรษาลุงส่งหื้อฟรีรอบมหาลัยเลย!"</p>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
+        <button class="secondary-btn" data-rt="-104">🏠 หน้าหอพัก & กาดหมั้ว</button>
+        <button class="secondary-btn" data-rt="-44">🏛️ ศาลาธรรม มช.</button>
+        <button class="secondary-btn" data-rt="6">🌉 อ่างแก้ว & สะพานแดง</button>
+        <button class="secondary-btn" data-rt="46">📜 หอจดหมายเหตุล้านนา</button>
+        <button class="secondary-btn" data-rt="113">🛕 วัดพระธาตุเชิงดอย</button>
+      </div>
+      `
+    );
+    this.modalBody.querySelectorAll<HTMLButtonElement>('[data-rt]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const dest = Number(b.dataset.rt);
+        this.closeModal();
+        this.ridingBike = false;
+        this.playCutscene('songthaew_ride', () => {
+          this.state.x = dest;
+          this.updateHUD();
+          this.saveGame();
+        });
+      });
+    });
+  }
+
+  private interactPloy(): void {
+    const f = this.state.flags;
+    if (!f.talkedPloyIntro) {
+      f.talkedPloyIntro = true;
+      this.saveGame();
+      this.startDialogue([
+        {
+          speaker: 'พี่พลอย',
+          role: 'รุ่นพี่ชมรมประวัติศาสตร์ล้านนา',
+          portrait: 'prim',
+          text: 'อ้าว น้องเหนือปี 1 ช่ายไหม? พี่รออยู่เลย วันนี้ถ่ายรูป "ศาลาธรรม" กับ "อ่างแก้วและสะพานแดง" ช่วงเย็นให้ครบก่อนนะ แล้วพอตกกลางคืนหลัง 19:30 น. อย่าเพิ่งข้ามสะพานแดงคนเดียวล่ะ... ถ้าจำเป็นต้องอยู่ดึก พกกล้องไว้ให้ดี',
+        },
+      ]);
+      return;
+    }
+    if ((f.witnessedParade || f.snappedParadePhoto) && !f.unlockedMuseumCabinet) {
+      this.startDialogue([
+        {
+          speaker: 'พี่พลอย (เบิกตากว้างเมื่อเห็นรูปจากสะพานแดง)',
+          role: 'รุ่นพี่ชมรมประวัติศาสตร์ล้านนา',
+          portrait: 'prim',
+          text: 'นี่มัน... ขบวนโคมสีแดงกับคนแบกเสลี่ยงไร้หัวจริงๆ ด้วย!! เหนือ อย่าบอกใครสุ่มสี่สุ่มห้านะ เรื่องนี้เกี่ยวพันกับคุ้มเก่าฝั่งตะวันออก ลองแวะไปคุยกับลุงหนานหน้าหอจดหมายเหตุ แล้วเข้าไปค้นตู้เอกสารสมัยเจ้าเมืองดู!',
+        },
+      ]);
+      return;
+    }
+    this.adjustSanity(15);
+    this.showToast('พี่พลอย: "เดินระวังตัวด้วยนะเหนือ ถ้าได้ยินเสียงกลองสะบัดชัยตอนกลางคืนให้รีบหลบ!" (+15 สติ)');
+  }
+
+  private interactHideOrLandmark(spotName: string): void {
+    if (!this.palanquinActive) {
+      this.adjustSanity(15);
+      this.showToast(`พักหายใจใต้เงา${spotName} (+15 สติ) — ถ้าเห็นขบวนแสงแดงลอยมา ให้รีบมาหลบตรงนี้!`);
+      return;
+    }
+    this.runHorrorMiniGame(
+      'breath_hide',
+      `🤐 กลั้นหายใจหลบหลัง${spotName}!`,
+      'เสียงกลองและฝีเท้าสี่บ่าวแบกเสลี่ยงกำลังเดินผ่านด้านหน้า! กดค้างกลั้นหายใจห้ามขยับจนกว่าขบวนจะเลยไป!',
+      () => {
+        this.palanquinActive = false;
+        this.palanquinCooldown = 20;
+        this.chaseBanner.classList.add('hidden');
+        this.adjustSanity(18);
+        this.sound.playClueChime();
+        this.showToast(`กลั้นหายใจหลบหลัง${spotName}พ้นอย่างหวุดหวิด! ขบวนแดงเคลื่อนหายเข้าหมอกแล้ว (+18 สติ)`);
+      },
+      () => {
+        this.adjustSanity(-20);
+        this.sound.playPalanquinDrum();
+        this.showToast(`เสียงลมหายใจดังจนเสลี่ยงหยุดหันมา!! รีบวิ่งหนีไปที่อื่น (-20 สติ)`, true);
+      }
+    );
+  }
+
+  private interactRedBridge(): void {
+    const f = this.state.flags;
+    if (this.palanquinActive) {
+      this.interactHideOrLandmark('ตอม่อสะพานแดง');
+      return;
+    }
+
+    if (!this.isNightTime()) {
+      f.tookDayPhotos = true;
+      this.adjustSanity(10);
+      this.sound.playCameraShutter();
+      if (!this.state.photos.includes('ภาพสะพานแดงและดอยสุเทพยามเย็น')) {
+        this.state.photos.push('ภาพสะพานแดงและดอยสุเทพยามเย็น');
+      }
+      this.saveGame();
+      this.showToast('📷 แชะ! เก็บภาพอ่างแก้วและสะพานแดงช่วงเย็นสวยๆ (+10 สติ — ลองพักที่หอพักเพื่อรอคืนวันเข้าพรรษา)');
+      return;
+    }
+
+    if (!f.witnessedParade) {
+      f.witnessedParade = true;
+      this.palanquinActive = true;
+      this.palanquinX = 32;
+      this.palanquinDir = -1;
+      this.chaseBanner.classList.remove('hidden');
+      this.sound.playPalanquinDrum();
+      this.saveGame();
+      this.playCutscene('palanquin_parade', () => {
+        this.startDialogue([
+          {
+            speaker: 'เหนือ (ขนลุกซู่ทั้งร่าง!)',
+            role: 'กลางสะพานแดงอ่างแก้ว — คืนวันเข้าพรรษา',
+            portrait: 'player',
+            text: 'เชี่ย...! เสียงกลองกับขบวนโคมสีเลือดนั่นมันคนแบกเสลี่ยงที่ไม่มีหัว!! รีบถ่ายรูป [C] แล้วไปหลบหลังตอม่อสะพานหรือศาลาธรรมเดี๋ยวนี้!!',
+          },
+        ]);
+      });
+      return;
+    }
+
+    if (f.tunedCaretakerTape && !f.foundSlaveRing) {
+      this.runHorrorMiniGame(
+        'stealth_search',
+        '🔎 ค้นหาในโคลนริมตอม่อสะพานแดง',
+        'ขบวนเสลี่ยงเคยหยุดตรงตอม่อนี้! กดค้างเพื่อแหวกโคลนและกอหญ้าอย่างเงียบกริบ — หยุดมือเมื่อได้ยินเสียงน้ำกระเพื่อม!',
+        () => {
+          f.foundSlaveRing = true;
+          this.addItem('slave_ring');
+          this.addClue('bridge_ring');
+          this.saveGame();
+          this.startDialogue([
+            {
+              speaker: 'เหนือ',
+              role: 'ริมเสาสะพานแดง',
+              portrait: 'player',
+              text: 'เจอแล้ว! "แหวนเงินโบราณ" จมอยู่ในโคลน ด้านในสลักคำว่า "ไอ้มิ่ง - ขวัญใจบัวคำ" ... บ่าวยังวนเวียนตามหาของแทนใจของเจ้านางอยู่ตรงนี้จริงๆ ด้วย!',
+            },
+          ]);
+        }
+      );
+      return;
+    }
+
+    this.showToast('สะพานแดงยามค่ำคืนปกคลุมด้วยไอหมอกเย็นเยือกจากอ่างแก้ว');
+  }
+
+  private interactLungNan(): void {
+    const f = this.state.flags;
+    if (!f.talkedNanIntro) {
+      f.talkedNanIntro = true;
+      this.saveGame();
+      this.startDialogue([
+        {
+          speaker: 'ลุงหนาน',
+          role: 'ยามเฝ้าเขตหอจดหมายเหตุ & คุ้มเก่า',
+          portrait: 'uncle',
+          text: 'มาถ่ายรูปส่งอาจารย์ก่าหล่า? แถวหอจดหมายเหตุเดินเบิ่งข้างนอกได้ แต่หลังสองทุ่มอย่าลักข้ามซุ้มประตูโขงเข้าไปเขตคุ้มหลวงเก่าเด็ดขาด กุญแจคุ้มอยู่กับลุง บ่ามีธุระอันใดห้ามเข้าเน้อ',
+        },
+      ]);
+      return;
+    }
+
+    if (f.tunedCaretakerTape && !f.gotNanKoomKey) {
+      f.gotNanKoomKey = true;
+      this.addItem('koom_key');
+      this.sound.playPickup();
+      this.saveGame();
+      this.startDialogue([
+        {
+          speaker: 'ลุงหนาน (ถอนหายใจยาวเมื่อฟังเรื่องจากเทปและรูปถ่าย)',
+          role: 'ยามเฝ้าคุ้มเก่า',
+          portrait: 'uncle',
+          text: 'เอ็งฮู้เรื่องปิ่นหยกกับแหวนเงินจากเทปของพ่อลุงแล้วก่า... เฮ้อ คงถึงเวลาต้องปลดบ่วงให้เจ้านางบัวคำกับไอ้มิ่งเสียที เอ้า เอา "กุญแจทองเหลืองคุ้มเก่า" นี่ไปเปิดประตูคุ้มหลวงทางขวาแล้วระวังขบวนเสลี่ยงในคุ้มให้ดีเด้อ!',
+        },
+      ]);
+      return;
+    }
+
+    this.adjustSanity(15);
+    this.showToast(
+      f.witnessedParade
+        ? 'ลุงหนาน: "ลองเข้าไปเปิดตู้ประวัติศาสตร์ในหอจดหมายเหตุข้างหลังนี่ดูสิ เผื่อเจอเอกสารและเทปเก่า"'
+        : 'ลุงหนาน: "คืนเข้าพรรษาระวังสะพานแดงไว้ให้ดี อย่าอยู่เกินสองทุ่มล่ะไอ้หนู" (+15 สติ)'
+    );
+  }
+
+  private interactMuseumCabinet(): void {
+    const f = this.state.flags;
+    if (f.unlockedMuseumCabinet) {
+      if (!f.tunedCaretakerTape) this.playReelTape();
+      else this.showToast('ตรวจแฟ้มเจ้าเมือง พ.ศ. 2415 และกู้เสียงเทปคนเฝ้าคุ้มเก่าเรียบร้อยแล้ว');
+      return;
+    }
+    this.runHorrorMiniGame(
+      'lockpick',
+      '🔓 ไขตู้กระจกจดหมายเหตุคุ้มหลวง (พ.ศ. 2415)',
+      'กุญแจตู้โบราณฝืดสนิท สะเดาะสลัก 3 ชั้นให้ตรงจุดทองเพื่อเปิดดูบันทึกและม้วนเทปเก่า',
+      () => {
+        f.unlockedMuseumCabinet = true;
+        this.addItem('reel_tape');
+        this.addClue('museum_chronicle');
+        this.saveGame();
+        this.startDialogue([
+          {
+            speaker: 'เหนือ (อ่านสมุดข่อยแปลไทย)',
+            role: 'ภายในหอจดหมายเหตุล้านนา',
+            portrait: 'player',
+            text: 'พ.ศ. 2415 — "เจ้านางบัวคำถูกลงทัณฑ์ฐานลอบรักบ่าวแบกเสลี่ยงนามไอ้มิ่ง เจ้าเมืองสั่งประหารกุดหัวขบวนเสด็จทั้งหมดกลางป่าห้วยแก้ว แล้วสั่งเก็บปิ่นหยกแยกไว้คนละทาง" ...แถมมีม้วนเทปสัมภาษณ์ปู่หนานปี 2528 ซุกอยู่ด้วย ลองกดใช้งานในช่องไอเทมฟังดู!',
+          },
+        ]);
+      }
+    );
+  }
+
+  private playReelTape(): void {
+    const f = this.state.flags;
+    this.runHorrorMiniGame(
+      'tape_tune',
+      '📼 กู้เสียงเทปสัมภาษณ์คนเฝ้าคุ้มเก่า (ปี 2528)',
+      'แถบแม่เหล็กเสื่อมจนมีเสียงซ่าดังกลบ! ปรับความเร็วหัวอ่านให้ตรงจุดสีทองเพื่อฟังตำแหน่งซ่อนของแทนใจ',
+      () => {
+        f.tunedCaretakerTape = true;
+        this.addClue('caretaker_tape');
+        this.saveGame();
+        this.startDialogue([
+          {
+            speaker: 'เสียงคนเฝ้าคุ้มรุ่นก่อน (ในเทป)',
+            role: 'บันทึกปี 2528',
+            portrait: 'uncle',
+            text: '"...แหวนเงินของไอ้มิ่งตกจมอยู่ตรงโคลนใต้สะพานแดง ส่วนปิ่นหยกของเจ้านางถูกขังไว้ในหีบผ้าซิ่นบนคุ้มหลวง... ตราบใดที่ของสองสิ่งนี้บ่ได้กลับไปอยู่คู่กันใต้ต้นโพธิ์หลังวัดเชิงดอย ขบวนเสลี่ยงไร้หัวก็จะเดินวนเวียนทุกคืนเข้าพรรษาตลอดไป..."',
+          },
+        ]);
+      }
+    );
+  }
+
+  private interactKoomDoor(): void {
+    const f = this.state.flags;
+    if (!this.state.inventory.includes('koom_key')) {
+      this.showToast('บานประตูไม้สักคุ้มหลวงล็อกกุญแจทองเหลืองไว้ ลองสืบเทปเก่าแล้วไปขอกุญแจจากลุงหนาน');
+      return;
+    }
+    if (!f.unlockedKoomGate) {
+      this.runHorrorMiniGame(
+        'lockpick',
+        '🔓 ไขแม่กุญแจทองเหลืองคุ้มหลวงเจ้านาง',
+        'สัมผัสได้ถึงไอเย็นและกลิ่นกำยานเก่าลอดผ่านซอกประตู... ไขสลักทั้ง 3 ชั้นให้เปิดออก',
+        () => {
+          f.unlockedKoomGate = true;
+          this.saveGame();
+          this.enterRoom('koom_palace', 94);
+        }
+      );
+      return;
+    }
+    this.enterRoom('koom_palace', 94);
+  }
+
+  private interactKoomChest(): void {
+    const f = this.state.flags;
+    if (f.foundJadeHairpin) {
+      this.showToast('คุณเก็บปิ่นปักผมหยกของเจ้านางบัวคำออกมาจากหีบแล้ว');
+      return;
+    }
+    this.runHorrorMiniGame(
+      'stealth_search',
+      '🔎 ค้นหีบผ้าซิ่นตีนจกต้องสาปอย่างเบามือ',
+      'เสียงลมหายใจเย็นเยือกอยู่หลังม่านแดง! กดค้างเพื่อค้นหาปิ่นหยก — หยุดมือทันทีเมื่อได้ยินเสียงกระดิ่งสะล้อดังเตือน!',
+      () => {
+        f.foundJadeHairpin = true;
+        this.addItem('jade_hairpin');
+        this.addClue('palace_hairpin');
+        this.palanquinActive = true;
+        this.palanquinX = 86;
+        this.palanquinDir = 1;
+        this.chaseBanner.classList.remove('hidden');
+        this.sound.playPalanquinDrum();
+        this.saveGame();
+        this.startDialogue([
+          {
+            speaker: 'เหนือ',
+            role: 'ภายในคุ้มหลวงเจ้านางบัวคำ',
+            portrait: 'player',
+            text: 'เจอ "ปิ่นหยกเจ้านางบัวคำ" ห่ออยู่ในผ้าแถบสีเลือดแล้ว!! เฮ้ย... เสียงกลองขบวนเสลี่ยงดังขึ้นหน้าคุ้มแล้ว รีบหลบหลังเสาไม้สักหรือมุ่งหน้าไปวัดเชิงดอย!',
+          },
+        ]);
+      }
+    );
+  }
+
+  private interactMonk(): void {
+    const f = this.state.flags;
+    if (f.foundSlaveRing && f.foundJadeHairpin && !f.monkBlessedLanna) {
+      this.runHorrorMiniGame(
+        'incense_ritual',
+        '🕯️ จุดธูปเทียนสืบชะตารับขันดอกข้าวตอกขอสูมา',
+        'ตั้งจิตให้นิ่ง จุดธูปศักดิ์สิทธิ์ทั้ง 3 ดอกให้ติดมั่นคงเพื่อรับน้ำขมิ้นส้มปล่อยและขันดอกข้าวตอก',
+        () => {
+          f.monkBlessedLanna = true;
+          this.addItem('lanna_holy_water');
+          this.addItem('khao_tok_flowers');
+          this.addClue('bodhi_burial_site');
+          this.adjustSanity(100);
+          this.sound.playTempleBell();
+          this.saveGame();
+          this.startDialogue([
+            {
+              speaker: 'พระครูบา',
+              role: 'เจ้าอาวาสวัดพระธาตุเชิงดอย',
+              portrait: 'uncle',
+              text: 'สาธุ... โยมเหนือรวบรวมทั้ง "แหวนเงินไอ้มิ่ง" และ "ปิ่นหยกเจ้านางบัวคำ" มาได้ครบแล้ว อาตมาปลุกเสกน้ำขมิ้นส้มปล่อยกับขันดอกข้าวตอกให้จงนำของทั้งสองไปวางเคียงคู่กันที่ "เนินดินต้นโพธิ์โบราณ" ด้านขวาของวัดหลังสองทุ่ม เพื่อปลดปล่อยขบวนเสลี่ยงสู่สุคติเถิด',
+            },
+          ]);
+        }
+      );
+      return;
+    }
+
+    this.adjustSanity(30);
+    this.sound.playTempleBell();
+    this.showToast(
+      f.foundSlaveRing && f.foundJadeHairpin
+        ? 'พระครูบา: "จงนำแหวนและปิ่นหยกพร้อมขันดอกไปทำพิธีขอสูมาใต้ต้นโพธิ์ด้านขวาหลัง 20:00 น." (+30 สติ)'
+        : 'พระครูบา: "เขตวัดพระธาตุเชิงดอยร่มเย็น ปลอดภัยจากขบวนอาถรรพ์ทั้งปวง" (+30 สติ)'
+    );
+  }
+
+  private interactWatAltar(): void {
+    this.adjustSanity(30);
+    this.sound.playTempleBell();
+    this.showToast('ก้มกราบพระประธานวัดเชิงดอย ใจสงบร่มเย็น (+30 สติ)');
+  }
+
+  private interactBodhiMound(): void {
+    const f = this.state.flags;
+    if (!this.isNightTime()) {
+      this.showToast('เนินดินใต้ต้นโพธิ์โบราณ — ต้องมาประกอบพิธีขอสูมาคืนของแทนใจในช่วงกลางคืนหลัง 20:00 น.');
+      return;
+    }
+    if (!f.monkBlessedLanna) {
+      this.sound.playPalanquinDrum();
+      this.adjustSanity(-15);
+      this.showToast('ลมหนาวกรรโชกแรง! ต้องรวบรวมแหวนเงิน ปิ่นหยก และรับขันดอกข้าวตอกจากพระครูบาวัดเชิงดอยก่อน (-15 สติ)', true);
+      return;
+    }
+
+    this.runHorrorMiniGame(
+      'incense_ritual',
+      '💐 พิธีขอสูมาวางแหวนเงิน & ปิ่นหยกใต้ต้นโพธิ์',
+      'ขบวนเสลี่ยงแดงมาหยุดยืนรายล้อมต้นโพธิ์แล้ว! ประคองจิตจุดธูปทั้ง 3 ดอกฝ่าลมภูเขาให้ติดครบเพื่อคืนของแทนใจทั้งคู่!',
+      () => {
+        f.pacifiedPalanquin = true;
+        this.palanquinActive = false;
+        this.chaseBanner.classList.add('hidden');
+        this.sound.playClueChime();
+        const isTrueEnd =
+          f.snappedParadePhoto &&
+          f.tunedCaretakerTape &&
+          f.foundSlaveRing &&
+          f.foundJadeHairpin &&
+          f.monkBlessedLanna;
+        const endType: EndingType = isTrueEnd ? 'true' : 'normal';
+        this.saveGame();
+
+        this.playCutscene('lanna_reunion', () => {
+          this.startDialogue([
+            {
+              speaker: 'วิญญาณเจ้านางบัวคำ (เสียงนุ่มนวลเปี่ยมเมตตา)',
+              role: 'ใต้ร่มโพธิ์วัดเชิงดอย',
+              portrait: 'prim',
+              text: '"ขอบใจเจ้ามากพ่อหนุ่มวิจิตรศิลป์... ในที่สุดข้าและพี่มิ่งก็ได้พบกันเสียที ขบวนเสลี่ยงแดงจะไม่รบกวนชาวเชียงใหม่อีกต่อไปแล้ว..."',
+              choices: [
+                {
+                  label: 'น้อมส่งดวงวิญญาณสู่สุคติ — จบ Chapter 5 อย่างสมบูรณ์',
+                  action: () => this.triggerEnding(endType),
+                },
+              ],
+            },
+          ]);
+        });
+      }
+    );
+  }
+
+  private triggerEnding(type: EndingType): void {
+    this.state.flags.endingReached = type;
+    this.paused = true;
+    this.saveGame();
+    const map: Record<EndingType, { title: string; sub: string; body: string }> = {
+      true: {
+        title: 'Chapter 5 True Ending — ตำนานขบวนแดงสงบลงใต้ร่มโพธิ์',
+        sub: 'คืนความยุติธรรมและของแทนใจให้ "เจ้านางบัวคำ & ไอ้มิ่ง" ครบสมบูรณ์ 100%',
+        body: 'ภาพถ่ายขบวนเสลี่ยง บันทึก พ.ศ. 2415 เทปเสียงคนเฝ้าคุ้ม แหวนเงินไอ้มิ่ง และปิ่นหยกเจ้านางถูกนำมาประกอบพิธีขอสูมาใต้ต้นโพธิ์อย่างครบถ้วน! เช้าวันออกพรรษา เชียงใหม่และสะพานแดงอ่างแก้วกลับคืนสู่ความงดงามสงบสุข เสียงกลองวิญญาณในคืนเข้าพรรษาจางหายไปตลอดกาล...',
+      },
+      normal: {
+        title: 'Chapter 5 Normal Ending — รุ่งสางริมอ่างแก้ว',
+        sub: 'ขบวนเสลี่ยงถอยห่างไป แต่หลักฐานทางประวัติศาสตร์ยังไม่ครบถ้วน',
+        body: 'เหนือทำพิธีขอสูมาสำเร็จและรอดพ้นคืนเข้าพรรษาได้อย่างปลอดภัย ทว่ายังมีภาพถ่ายหรือหลักฐานบางส่วนที่เก็บไม่ครบ ทำให้ตำนานขบวนแดงยังคงถูกเล่าขานต่อไปในมหาวิทยาลัย...',
+      },
+      bad: {
+        title: 'Chapter 5 Bad Ending — หลงทางในขบวนแดง',
+        sub: 'สติแตกกลางม่านหมอกสะพานแดงคืนเข้าพรรษา',
+        body: 'เสียงกลองสะบัดชัยดังกลบทุกสรรพสิ่ง ก่อนแสงโคมสีเลือดจะกลืนกินสติของเหนือจนเลือนหายไปในหมอกอ่างแก้ว...',
+      },
+    };
+    const info = map[type];
+    this.openModal(
+      info.title,
+      `
+      <h3 style="color:#f6d594;margin-top:0">${info.sub}</h3>
+      <p>${info.body}</p>
+      <div style="margin-top:14px;padding:10px;background:rgba(255,255,255,0.05);border-radius:4px;font-size:0.86rem;color:#9fa6b8">
+        เบาะแสที่รวบรวมได้: <strong>${this.state.clues.length}/${Object.keys(CH5_CLUES).length}</strong> • วันที่: วันที่ ${this.state.day}
+      </div>
+      <div style="margin-top:16px;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">
+        <button id="ch5-restart" class="secondary-btn">เล่น Chapter 5 ใหม่</button>
+        <button id="ch5-menu" class="primary-btn">กลับหน้าแรกเลือกบท</button>
+      </div>
+      `
+    );
+    document.getElementById('ch5-restart')?.addEventListener('click', () => {
+      this.closeModal();
+      this.paused = false;
+      this.startNewGame();
+    });
+    document.getElementById('ch5-menu')?.addEventListener('click', () => {
+      this.closeModal();
+      this.onExitToMenu();
+    });
+  }
+
+  private openSleepModal(): void {
+    this.openModal(
+      'หอพักนักศึกษา มช. ห้อง 108',
+      `
+      <p style="margin-top:0">เลือกเวลาตื่น ชาร์จแบตไฟฉาย 100% หรือเซฟเกม:</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
+        <button class="secondary-btn" data-slp="480">🌅 เช้าเชิงดอย (08:00)</button>
+        <button class="secondary-btn" data-slp="1000">🌇 บ่ายแก่ๆ (16:40)</button>
+        <button class="primary-btn" data-slp="1230">🌙 คืนเข้าพรรษา (20:30)</button>
+        <button class="secondary-btn" id="ch5-save-now">💾 บันทึกเกมตอนนี้</button>
+      </div>
+      `
+    );
+    this.modalBody.querySelectorAll<HTMLElement>('[data-slp]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const m = Number(el.dataset.slp);
+        if (m <= this.state.gameMinutes) this.state.day++;
+        this.state.gameMinutes = m;
+        this.state.sanity = 100;
+        this.state.battery = 100;
+        this.stamina = 100;
+        this.closeModal();
+        this.updateHUD();
+        this.saveGame();
+        this.showToast('พักผ่อน & ชาร์จไฟฉายเต็ม 100% เรียบร้อย!');
+      });
+    });
+    document.getElementById('ch5-save-now')?.addEventListener('click', () => this.saveGame(false));
+  }
+
+  private takePhoto(): void {
+    if (this.modalOpen || this.activeDialogue.length > 0 || this.cutscene.isPlaying()) return;
+    this.sound.playCameraShutter();
+    if (this.palanquinActive || (this.isNightTime() && Math.abs(this.state.x - 6) < 8)) {
+      this.state.flags.snappedParadePhoto = true;
+      this.addClue('red_procession_photo');
+      if (!this.state.photos.includes('ภาพถ่ายขบวนผีเสลี่ยงไร้หัวกลางสะพานแดง')) {
+        this.state.photos.push('ภาพถ่ายขบวนผีเสลี่ยงไร้หัวกลางสะพานแดง');
+      }
+      this.saveGame();
+      this.showToast('📷 แชะ!! ถ่ายติดภาพ "ขบวนเสลี่ยงไร้หัวสีแดง" กลางหมอกอ่างแก้วชัดเจน!!');
+    } else {
+      this.showToast('📷 แชะ! บันทึกภาพบรรยากาศเชียงใหม่ มช. (+จุดสำคัญ: สะพานแดงช่วงค่ำคืน)');
+    }
+  }
+
+  private toggleBicycle(): void {
+    if (this.currentRoom !== 'outside') return this.showToast('ปั่นจักรยานได้เฉพาะถนนข้างนอก');
+    if (!this.state.inventory.includes('bicycle')) return;
+    this.ridingBike = !this.ridingBike;
+    this.sound.playBicycleBell();
+    this.touchBike.textContent = this.ridingBike ? '🚲✓' : '🚲';
+    this.touchBike.classList.toggle('active', this.ridingBike);
+    this.renderInventory();
+    this.showToast(this.ridingBike ? 'ปั่นจักรยานเลียบถนน มช.!' : 'จอดจักรยานแล้ว');
+  }
+
+  private toggleFlashlight(): void {
+    this.sound.init();
+    this.sound.playSwitchClick();
+    if (!this.state.flashlightOn && this.state.battery <= 0) {
+      return this.showToast('แบตไฟฉายหมด! ซื้อแบตที่กาดหมั้วหรือชาร์จที่ห้องพัก', true);
+    }
+    this.state.flashlightOn = !this.state.flashlightOn;
+    this.btnFlashlight.classList.toggle('active', this.state.flashlightOn);
+    this.touchFlashlight.classList.toggle('active', this.state.flashlightOn);
+  }
+
+  private useItem(id: string): void {
+    const it = CH5_ITEMS[id];
+    if (!it) return;
+    this.sound.playUIClick();
+    if (id === 'inhaler') {
+      this.adjustSanity(35);
+      this.removeItem('inhaler');
+      return this.showToast('สูดยาดมพิมเสนล้านนา (+35 สติ)');
+    }
+    if (id === 'khao_soi') {
+      this.adjustSanity(40);
+      this.stamina = 100;
+      this.removeItem('khao_soi');
+      return this.showToast('กินข้าวซอยไก่ร้อนๆ อร่อยอิ่มใจ (+40 สติ & กำลังวิ่ง 100%)');
+    }
+    if (id === 'sai_oua') {
+      this.adjustSanity(30);
+      this.stamina = 100;
+      this.removeItem('sai_oua');
+      return this.showToast('กินไส้อั่วสมุนไพร (+30 สติ & กำลังวิ่ง 100%)');
+    }
+    if (id === 'lanna_holy_water') {
+      this.adjustSanity(50);
+      return this.showToast('พรมน้ำขมิ้นส้มปล่อยเสกพระครูบา (+50 สติ)');
+    }
+    if (id === 'battery_cell') {
+      this.state.battery = Math.min(100, this.state.battery + 85);
+      this.removeItem('battery_cell');
+      this.updateExtraHud();
+      return this.showToast('ชาร์จไฟฉาย +85% แล้ว!');
+    }
+    if (id === 'bicycle') return this.toggleBicycle();
+    if (id === 'camera_phone') return this.takePhoto();
+    if (id === 'reel_tape') return this.playReelTape();
+    this.showToast(`${it.name} — ${it.description}`);
+  }
+
+  private isNightTime(): boolean {
+    const h = (this.state.gameMinutes % 1440) / 60;
+    return h >= 19.2 || h < 5.5;
+  }
+
+  private addItem(id: string): void {
+    if (!this.state.inventory.includes(id)) {
+      this.state.inventory.push(id);
+      this.sound.playPickup();
+      this.renderInventory();
+      if (id === 'bicycle') this.touchBike.classList.remove('hidden');
+      this.showToast(`เก็บไอเทม: ${CH5_ITEMS[id]?.name}`);
+      this.saveGame();
+    }
+  }
+
+  private removeItem(id: string): void {
+    this.state.inventory = this.state.inventory.filter((x) => x !== id);
+    this.renderInventory();
+    this.saveGame();
+  }
+
+  private addClue(id: string): void {
+    if (!this.state.clues.includes(id)) {
+      this.state.clues.push(id);
+      this.sound.playClueChime();
+      this.showToast(`เบาะแสใหม่: ${CH5_CLUES[id].title}`);
+      this.saveGame();
+    }
+  }
+
+  private adjustSanity(delta: number): void {
+    this.state.sanity = Math.max(0, Math.min(100, Math.round(this.state.sanity + delta)));
+    this.updateHUD();
+    if (this.state.sanity === 0 && !this.state.flags.endingReached) {
+      this.triggerEnding('bad');
+    }
+  }
+
+  private renderInventory(): void {
+    renderSharedInventoryBar({
+      invBar: this.invBar,
+      modalBody: this.modalBody,
+      items: this.state.inventory,
+      getMeta: (id) => {
+        const it = CH5_ITEMS[id];
+        if (!it) return undefined;
+        return {
+          name: it.name,
+          description: it.description,
+          badgeText: id === 'bicycle' && this.ridingBike ? 'กำลังปั่น [B]' : it.name,
+          active: id === 'bicycle' && this.ridingBike,
+        };
+      },
+      getIconUrl: (id) => {
+        let u = this.iconCache.get(id);
+        if (!u) {
+          u = drawCh5ItemIconDataUrl(id);
+          this.iconCache.set(id, u);
+        }
+        return u;
+      },
+      onUse: (id) => this.useItem(id),
+      onReorder: (order) => {
+        this.state.inventory = order;
+        this.saveGame();
+      },
+      onOpenModal: (t, h) => this.openModal(t, h),
+      onCloseModal: () => this.closeModal(),
+      onPlayClick: () => this.sound.playUIClick(),
+    });
+  }
+
+  private getNearestInteractable(): Ch5Interactable | null {
+    let best: Ch5Interactable | null = null;
+    let bestD = Infinity;
+    for (const it of this.interactables) {
+      if ((it.room ?? 'outside') !== this.currentRoom) continue;
+      if (it.id === 'ch5_bike' && this.state.inventory.includes('bicycle')) continue;
+      const d = Math.abs(this.state.x - it.x);
+      if (d <= (it.range ?? 2.2) && d < bestD) {
+        best = it;
+        bestD = d;
+      }
+    }
+    return best;
+  }
+
+  private tryInteract(): void {
+    const f = this.getNearestInteractable();
+    if (f) f.onInteract();
+  }
+
+  private getNavigationGuide(): { text: string; direction: string } {
+    const f = this.state.flags;
+    let tx = -84;
+    let tRoom: Ch5RoomId = 'outside';
+    let text = 'เดินชมกาดหมั้ว & คุยกับพี่พลอย';
+    if (!f.talkedKadIntro) { tx = -84; text = 'แวะกาดหมั้วคัวแลง (-84 ม.)'; }
+    else if (!f.talkedPloyIntro) { tx = -60; text = 'คุยกับพี่พลอยหน้าศาลาธรรม (-60 ม.)'; }
+    else if (!f.tookDayPhotos) { tx = 6; text = 'ถ่ายรูปอ่างแก้ว & สะพานแดงช่วงเย็น (+6 ม.)'; }
+    else if (!this.isNightTime() && !f.witnessedParade) { tRoom = 'dorm_room'; tx = 2.2; text = 'กลับห้องพัก 108 นอนรอถึงคืนวันเข้าพรรษา (20:30)'; }
+    else if (!f.witnessedParade) { tx = 6; text = 'ข้ามสะพานแดงยามดึก (+6 ม.)'; }
+    else if (!f.unlockedMuseumCabinet) { tRoom = 'lanna_museum'; tx = 2.2; text = 'ค้นตู้เอกสารในหอจดหมายเหตุล้านนา (+46 ม.)'; }
+    else if (!f.tunedCaretakerTape) { tx = this.state.x; tRoom = this.currentRoom; text = 'กดเปิดฟัง "เทปสัมภาษณ์ปู่หนาน" ในกระเป๋าไอเทม'; }
+    else if (!f.foundSlaveRing) { tx = 6; text = 'ขุดค้นโคลนใต้สะพานแดงหาแหวนเงิน (+6 ม.)'; }
+    else if (!f.gotNanKoomKey) { tx = 38; text = 'ขอกุญแจคุ้มเก่าจากลุงหนาน (+38 ม.)'; }
+    else if (!f.foundJadeHairpin) { tRoom = 'koom_palace'; tx = 2.8; text = 'ไขเข้าคุ้มหลวงเจ้านาง (+94 ม.) ค้นหีบหาปิ่นหยก'; }
+    else if (!f.monkBlessedLanna) { tx = 117; text = 'นำแหวน & ปิ่นหยกไปกราบพระครูบาวัดเชิงดอย (+117 ม.)'; }
+    else { tx = 128; text = 'นำของแทนใจ & ขันดอกไปคืนที่ต้นโพธิ์ (+128 ม.) หลัง 20:00 น.'; }
+
+    const doorX: Record<Ch5RoomId, number> = {
+      outside: tx,
+      dorm_room: -104,
+      lanna_museum: 46,
+      koom_palace: 94,
+      wat_chedi: 113.2,
+    };
+    const targetOutsideX = doorX[tRoom];
+    const dir =
+      this.currentRoom !== tRoom
+        ? this.currentRoom !== 'outside'
+          ? '◀ เดินซ้ายออกจากห้อง'
+          : Math.abs(targetOutsideX - this.state.x) <= 2.2
+            ? 'ถึงทางเข้าแล้ว — กด [E]'
+            : targetOutsideX < this.state.x
+              ? `◀ ไปทางซ้าย (${Math.round(this.state.x - targetOutsideX)} ม.)`
+              : `▶ ไปทางขวา (${Math.round(targetOutsideX - this.state.x)} ม.)`
+        : Math.abs(tx - this.state.x) <= 2.0
+          ? 'อยู่ใกล้เป้าหมายแล้ว — กด [E]'
+          : tx < this.state.x
+            ? `◀ ซ้าย (${Math.round(this.state.x - tx)} ม.)`
+            : `▶ ขวา (${Math.round(tx - this.state.x)} ม.)`;
+    return { text, direction: dir };
+  }
+
+  private updateHUD(): void {
+    const tm = Math.floor(this.state.gameMinutes) % 1440;
+    this.hudClock.textContent = `${String(Math.floor(tm / 60)).padStart(2, '0')}:${String(tm % 60).padStart(2, '0')}`;
+    const period = this.world.getTimePeriod(this.state.gameMinutes);
+    const pMap: Record<TimePeriod, string> = { dawn: 'รุ่งสาง', morning: 'เช้า', noon: 'กลางวัน', evening: 'เย็น', night: 'เข้าพรรษากลางคืน' };
+    this.hudPeriod.textContent = pMap[period];
+    this.hudWeather.textContent = this.state.weather === 'rain' ? 'หมอกฝนเชิงดอย' : 'ลมหนาวเมืองเหนือ';
+    this.hudLocation.textContent = CH5_ZONE_NAMES(this.state.x, this.currentRoom);
+    this.hudSanityVal.textContent = `${this.state.sanity}%`;
+    this.hudSanityFill.style.width = `${this.state.sanity}%`;
+    this.hudSanityFill.style.background = this.state.sanity > 60 ? '#679c77' : this.state.sanity > 30 ? '#c99746' : '#b83b3b';
+    this.sanityOverlay.classList.toggle('low-sanity', this.state.sanity <= 55 && this.state.sanity > 25);
+    this.sanityOverlay.classList.toggle('critical-sanity', this.state.sanity <= 25);
+
+    const g = this.getNavigationGuide();
+    this.hudQuest.textContent = `ภารกิจ: ${g.text}`;
+    this.hudNav.textContent = g.direction;
+    this.updateExtraHud();
+  }
+
+  private updateExtraHud(): void {
+    if (this.hudExtra) {
+      this.hudExtra.textContent = `💰 ${this.state.baht} ฿ • 🏃 ${Math.round(this.stamina)}% • 🔋 ${Math.round(this.state.battery)}%`;
+    }
+  }
+
+  private startDialogue(lines: DialogueLine[]): void {
+    this.activeDialogue = lines;
+    this.dialogueIndex = 0;
+    this.dialogueBox.classList.remove('hidden');
+    this.renderDialogueLine();
+  }
+
+  private renderDialogueLine(): void {
+    const line = this.activeDialogue[this.dialogueIndex];
+    if (!line) return;
+    this.dialogueSpeaker.textContent = line.speaker;
+    this.dialogueRole.textContent = line.role;
+    this.dialogueText.textContent = line.text;
+    speakDialogueLine(line.speaker, line.role, line.text, line.portrait, this.sound.isMuted());
+
+    const ctx = this.dialoguePortrait.getContext('2d')!;
+    ctx.clearRect(0, 0, 96, 96);
+    const kindMap: Record<DialogueLine['portrait'], Ch5CharacterKind> = {
+      player: 'nuea',
+      vendor: 'mae_ka_kad',
+      uncle: 'nan_guard',
+      tom: 'nan_guard',
+      worker: 'nan_guard',
+      prim: line.speaker.includes('เจ้านาง') ? 'jao_nang' : 'senior_ploy',
+      narrator: 'palanquin_ghost',
+    };
+    const sp = drawCh5CharacterCanvas(kindMap[line.portrait], 0);
+    ctx.drawImage(sp, 0, 0, sp.width, sp.height, 0, 0, 96, 96);
+
+    this.dialogueChoices.innerHTML = '';
+    if (line.choices && line.choices.length > 0) {
+      this.dialogueContinue.classList.add('hidden');
+      line.choices.forEach((ch) => {
+        const btn = document.createElement('button');
+        btn.className = 'choice-btn';
+        btn.textContent = `> ${ch.label}`;
+        btn.addEventListener('click', () => {
+          this.sound.playUIClick();
+          this.activeDialogue = [];
+          this.dialogueBox.classList.add('hidden');
+          stopVoiceActing();
+          ch.action?.();
+        });
+        this.dialogueChoices.appendChild(btn);
+      });
+    } else {
+      this.dialogueContinue.classList.remove('hidden');
+    }
+  }
+
+  private advanceDialogue(): void {
+    const cur = this.activeDialogue[this.dialogueIndex];
+    if (cur?.choices?.length) return;
+    this.sound.playUIClick();
+    this.dialogueIndex++;
+    if (this.dialogueIndex >= this.activeDialogue.length) {
+      stopVoiceActing();
+      this.dialogueBox.classList.add('hidden');
+      this.activeDialogue = [];
+      cur?.onFinish?.();
+    } else {
+      this.renderDialogueLine();
+    }
+  }
+
+  private openModal(t: string, html: string): void {
+    this.modalTitle.textContent = t;
+    this.modalBody.innerHTML = html;
+    this.modalBackdrop.classList.remove('hidden');
+    this.modalOpen = true;
+  }
+
+  private closeModal(): void {
+    this.miniGameCleanup?.();
+    this.miniGameCleanup = null;
+    this.modalBackdrop.classList.add('hidden');
+    this.modalOpen = false;
+  }
+
+  private runHorrorMiniGame(kind: HorrorMiniGameKind, title: string, subtitle: string, onSuccess: () => void, onFail?: () => void): void {
+    runHorrorMiniGameSession(
+      {
+        sound: this.sound,
+        modalBackdrop: this.modalBackdrop,
+        modalTitle: this.modalTitle,
+        modalBody: this.modalBody,
+        prepareOpen: () => { this.miniGameCleanup?.(); this.modalOpen = true; this.codes.clear(); this.touchMoveDir = 0; },
+        closeModal: () => this.closeModal(),
+        setCleanup: (fn) => { this.miniGameCleanup = fn; },
+      },
+      kind, title, subtitle, onSuccess, onFail
+    );
+  }
+
+  private openRulesModal(): void {
+    this.sound.playUIClick();
+    this.openModal(
+      'ตำนานและข้อปฏิบัติคืนเข้าพรรษา (ภาคเหนือ)',
+      CH5_RULES.map((r) => `<div class="rule-card"><div class="rule-title">${r.number} ${r.title}</div><div>${r.desc}</div></div>`).join('')
+    );
+  }
+
+  private openNotebookModal(): void {
+    this.sound.playUIClick();
+    const list =
+      this.state.clues.length === 0
+        ? '<p style="color:#9fa6b8">ยังไม่มีเบาะแส</p>'
+        : this.state.clues.map((id) => `<div class="clue-item"><div class="clue-title">${CH5_CLUES[id].title}</div><div>${CH5_CLUES[id].detail}</div></div>`).join('');
+    this.openModal(`สมุดสืบคืนเข้าพรรษา (${this.state.clues.length}/${Object.keys(CH5_CLUES).length})`, list);
+  }
+
+  private openMapModal(): void {
+    this.sound.playUIClick();
+    this.openModal(
+      'แผนผังเมืองเชียงใหม่ & เส้นทางขบวนเสลี่ยง (๒๕๐ ม.)',
+      `
+      <div class="map-floor"><strong>หอพัก มช. (-104) & กาดหมั้วคัวแลง (-84) & ท่ารถแดง (-70)</strong></div>
+      <div class="map-floor"><strong>ศาลาธรรม (-44) — จุดหลบภัยศักดิ์สิทธิ์ & พี่พลอย (-60)</strong></div>
+      <div class="map-floor"><strong>อ่างแก้ว & สะพานแดง (+6) — เส้นทางขบวนผีเสลี่ยงไร้หัวหลัง 19:30 น.</strong></div>
+      <div class="map-floor"><strong>ลุงหนาน (+38) • หอจดหมายเหตุล้านนา (+46) • ประตูโขง (+70)</strong></div>
+      <div class="map-floor"><strong>คุ้มหลวงเจ้านาง (+94) • วัดเชิงดอย (+117) • ต้นโพธิ์ (+128)</strong></div>
+      `
+    );
+  }
+
+  private showToast(msg: string, horror = false): void {
+    const el = document.createElement('div');
+    el.className = `toast ${horror ? 'horror' : ''}`;
+    el.textContent = msg;
+    this.toastContainer.appendChild(el);
+    setTimeout(() => el.remove(), 4200);
+  }
+
+  private playCutscene(id: Parameters<CutscenePlayer['play']>[0], cb: () => void): void {
+    this.cutscene.play(id, cb);
+  }
+
+  private loop(now: number): void {
+    const dt = Math.min(0.05, (now - this.lastTime) / 1000);
+    this.lastTime = now;
+    if (this.paused) return;
+
+    const canMove = !this.modalOpen && this.activeDialogue.length === 0 && !this.cutscene.isPlaying();
+    let mx = 0;
+    if (canMove) {
+      if (this.codes.has('KeyA') || this.codes.has('ArrowLeft') || this.touchMoveDir === -1) mx -= 1;
+      if (this.codes.has('KeyD') || this.codes.has('ArrowRight') || this.touchMoveDir === 1) mx += 1;
+    }
+
+    const moving = mx !== 0;
+    const wantSprint = moving && !this.ridingBike && (this.codes.has('ShiftLeft') || this.codes.has('ShiftRight') || this.isSprintingTouch) && this.stamina > 2;
+    if (wantSprint) this.stamina = Math.max(0, this.stamina - 22 * dt);
+    else this.stamina = Math.min(100, this.stamina + 16 * dt);
+
+    if (moving) {
+      this.facing = mx > 0 ? 1 : -1;
+      const spd = this.ridingBike ? 10.6 : wantSprint ? 7.4 : 4.9;
+      const minX = this.currentRoom === 'outside' ? CH5_MIN_X + 1.5 : -6.2;
+      const maxX = this.currentRoom === 'outside' ? CH5_MAX_X - 1.5 : 5.8;
+      this.state.x = Math.max(minX, Math.min(maxX, this.state.x + mx * spd * dt));
+      this.stepTimer -= dt;
+      if (this.stepTimer <= 0) {
+        this.stepTimer = this.ridingBike ? 0.35 : 0.36;
+        if (!this.ridingBike) this.sound.playFootstep('concrete');
+      }
+    }
+
+    if (canMove) {
+      this.state.gameMinutes = (this.state.gameMinutes + dt * 2.2) % 1440;
+      if (this.state.flashlightOn) {
+        this.state.battery = Math.max(0, this.state.battery - dt * 1.4);
+        if (this.state.battery <= 0) this.state.flashlightOn = false;
+      }
+
+      // Red Palanquin patrol at night after witnessing parade
+      if (this.palanquinCooldown > 0) this.palanquinCooldown -= dt;
+      if (
+        this.state.flags.witnessedParade &&
+        !this.state.flags.pacifiedPalanquin &&
+        this.isNightTime() &&
+        !this.palanquinActive &&
+        this.palanquinCooldown <= 0 &&
+        this.currentRoom === 'outside' &&
+        this.state.x > -24 &&
+        this.state.x < 105 &&
+        Math.random() < 0.08 * dt
+      ) {
+        this.palanquinActive = true;
+        this.palanquinX = this.state.x > 40 ? -10 : 72;
+        this.palanquinDir = this.state.x > this.palanquinX ? 1 : -1;
+        this.chaseBanner.classList.remove('hidden');
+        this.sound.playPalanquinDrum();
+        this.showToast('🥁 เสียงกลองสะบัดชัยดังขึ้น! ขบวนเสลี่ยงแดงกำลังเดินผ่านมา รีบหาจุดกำบังและกลั้นหายใจ!', true);
+      }
+
+      if (this.palanquinActive && this.currentRoom === 'outside') {
+        this.palanquinX += this.palanquinDir * 3.4 * dt;
+        if (this.palanquinX < -35) this.palanquinDir = 1;
+        else if (this.palanquinX > 105) this.palanquinDir = -1;
+        this.drumTimer -= dt;
+        if (this.drumTimer <= 0) {
+          this.drumTimer = 2.6;
+          this.sound.playPalanquinDrum();
+        }
+        if (Math.abs(this.palanquinX - this.state.x) < 2.2) {
+          this.adjustSanity(-16 * dt);
+          this.showToast('ไอเย็นจากขบวนเสลี่ยงแดงแผ่ซ่าน! รีบหลบหลังเสา/สะพานแล้วกด [E]!', true);
+        }
+      }
+    }
+
+    const period = this.world.getTimePeriod(this.state.gameMinutes);
+    this.sound.updateAmbience(dt, this.state.weather, period, this.state.sanity, 0, this.palanquinActive, false);
+    this.sound.updateAyutthayaMusic(dt, 'prosperous', period === 'night', this.currentRoom === 'wat_chedi');
+
+    this.world.update(
+      dt,
+      this.state.x,
+      this.facing,
+      moving,
+      this.state.flashlightOn,
+      this.state.gameMinutes,
+      this.state.weather,
+      this.currentRoom,
+      this.palanquinActive,
+      this.palanquinX,
+      Boolean(this.state.flags.monkBlessedLanna && !this.state.flags.pacifiedPalanquin && this.isNightTime()),
+      this.state.inventory.includes('bicycle')
+    );
+
+    const near = canMove ? this.getNearestInteractable() : null;
+    if (near) {
+      this.interactPrompt.classList.remove('hidden');
+      this.interactLabel.textContent = near.getLabel ? near.getLabel() : (near.label ?? 'สำรวจ');
+    } else {
+      this.interactPrompt.classList.add('hidden');
+    }
+
+    this.hudExtraTimer += dt;
+    if (this.hudExtraTimer >= 0.4) {
+      this.hudExtraTimer = 0;
+      this.updateHUD();
+    }
+
+    this.autoSaveTimer -= dt;
+    if (this.autoSaveTimer <= 0) {
+      this.autoSaveTimer = 6;
+      this.saveGame();
+    }
+  }
+
+  public destroy(): void {
+    this.running = false;
+    cancelAnimationFrame(this.rafId);
+    this.miniGameCleanup?.();
+    this.cutscene.stop();
+    stopVoiceActing();
+    this.ac.abort();
+    this.world.destroy();
+  }
+}

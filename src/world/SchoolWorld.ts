@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getQualityPreset } from '../ui/SettingsMenu';
 import {
   Ch3CharKind,
   createCh3CharacterTexture,
@@ -100,15 +101,16 @@ export class SchoolWorld {
     this.camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 180);
     this.camera.position.set(-106, 2.2, 13.0);
 
-    const isMobileOrTablet = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobileOrTablet, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobileOrTablet ? 1.0 : 2));
+    const qp = getQualityPreset();
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qp.maxDpr));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.shadowMap.enabled = !isMobileOrTablet;
+    this.renderer.shadowMap.enabled = qp.shadows;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.12;
     this.resize();
+    window.addEventListener('reuan-quality-changed', this.applyGraphicsQuality);
 
     this.hemiLight = new THREE.HemisphereLight('#bfd9ff', '#312b22', 0.92);
     this.scene.add(this.hemiLight);
@@ -118,7 +120,7 @@ export class SchoolWorld {
     this.sunMoonLight.position.set(-90, 26, 18);
     this.sunMoonLight.target.position.set(-106, 0, 0);
     this.sunMoonLight.castShadow = true;
-    this.sunMoonLight.shadow.mapSize.set(2048, 2048);
+    this.sunMoonLight.shadow.mapSize.set(qp.shadowSize, qp.shadowSize);
     this.sunMoonLight.shadow.camera.left = -28;
     this.sunMoonLight.shadow.camera.right = 28;
     this.sunMoonLight.shadow.camera.top = 22;
@@ -1239,14 +1241,25 @@ export class SchoolWorld {
     this.camera.updateProjectionMatrix();
   }
 
+  private applyGraphicsQuality = (): void => {
+    const qp = getQualityPreset();
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qp.maxDpr));
+    this.renderer.shadowMap.enabled = qp.shadows;
+    this.sunMoonLight.shadow.mapSize.set(qp.shadowSize, qp.shadowSize);
+    this.sunMoonLight.shadow.map?.dispose();
+    this.sunMoonLight.shadow.map = null;
+    this.renderer.setSize(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight));
+  };
+
   public resize(): void {
     this.updateCameraFraming(true);
-    const isMobileOrTablet = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobileOrTablet ? 1.0 : 2));
+    const qp = getQualityPreset();
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qp.maxDpr));
     this.renderer.setSize(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight));
   }
 
   public dispose(): void {
+    window.removeEventListener('reuan-quality-changed', this.applyGraphicsQuality);
     this.renderer.dispose();
   }
 }

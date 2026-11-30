@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Ch4CharacterKind, drawCh4CharacterCanvas } from '../art/Chapter4Sprites';
 import { WeatherType } from '../types';
+import { getQualityPreset } from '../ui/SettingsMenu';
 import { AyutthayaHorseHandle, buildAyutthayaFoliage, makeAyutthayaBoat, makeAyutthayaFigure, makeAyutthayaHorse, makeAyutthayaSignTex } from './AyutthayaArchitecture';
 import { buildAyutthayaInteriors, CH4_ROOM_META, Ch4RoomId } from './AyutthayaInteriorRooms';
 import { AyutthayaLandmarkHandles, buildAyutthayaLandmarks } from './AyutthayaLandmarks';
@@ -139,25 +140,26 @@ export class AyutthayaWorld {
     this.camera.position.set(-84, 2.4, 14.2);
 
     const isMobileOrTablet = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+    const qp = getQualityPreset();
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: !isMobileOrTablet,
+      antialias: true,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobileOrTablet ? 1.0 : 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qp.maxDpr));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = qp.shadows;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
+    window.addEventListener('reuan-quality-changed', this.applyGraphicsQuality);
 
     this.hemiLight = new THREE.HemisphereLight('#bae6fd', '#443222', 0.68);
     this.sunLight = new THREE.DirectionalLight('#fff1d6', 2.05);
     this.sunLight.position.set(-66, 26, 20);
     this.sunLight.target.position.set(-84, 0, -2);
     this.sunLight.castShadow = true;
-    const smRes = isMobileOrTablet ? 1024 : 2048;
-    this.sunLight.shadow.mapSize.set(smRes, smRes);
+    this.sunLight.shadow.mapSize.set(qp.shadowSize, qp.shadowSize);
     this.sunLight.shadow.camera.near = 2;
     this.sunLight.shadow.camera.far = 85;
     this.sunLight.shadow.camera.left = -30;
@@ -1171,14 +1173,25 @@ export class AyutthayaWorld {
     if (snap) this.camera.position.z = this.targetCamZ;
   }
 
+  private applyGraphicsQuality = (): void => {
+    const qp = getQualityPreset();
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qp.maxDpr));
+    this.renderer.shadowMap.enabled = qp.shadows;
+    this.sunLight.shadow.mapSize.set(qp.shadowSize, qp.shadowSize);
+    this.sunLight.shadow.map?.dispose();
+    this.sunLight.shadow.map = null;
+    this.renderer.setSize(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight));
+  };
+
   public resize(): void {
     this.updateCameraFraming(true);
-    const isMobileOrTablet = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobileOrTablet ? 1.0 : 2));
+    const qp = getQualityPreset();
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qp.maxDpr));
     this.renderer.setSize(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight));
   }
 
   public dispose(): void {
+    window.removeEventListener('reuan-quality-changed', this.applyGraphicsQuality);
     this.renderer.dispose();
   }
 }

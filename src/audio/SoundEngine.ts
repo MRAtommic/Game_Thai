@@ -1673,4 +1673,32 @@ export class SoundEngine {
     g.connect(this.masterGain);
     src.start(now);
   }
+
+  /** Deep Lanna processional drum & distant gong for Khabuan Daeng (Chapter 5). */
+  public playPalanquinDrum(): void {
+    if (!this.ctx || !this.masterGain || this.muted) return;
+    const now = this.ctx.currentTime;
+    const drum = this.ctx.createOscillator();
+    const dg = this.ctx.createGain();
+    drum.type = 'sine';
+    drum.frequency.setValueAtTime(112, now);
+    drum.frequency.exponentialRampToValueAtTime(42, now + 0.34);
+    dg.gain.setValueAtTime(0.22, now);
+    dg.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+    drum.connect(dg);
+    dg.connect(this.masterGain);
+    drum.start(now);
+    drum.stop(now + 0.45);
+
+    const gong = this.ctx.createOscillator();
+    const gg = this.ctx.createGain();
+    gong.type = 'triangle';
+    gong.frequency.setValueAtTime(294, now + 0.12);
+    gg.gain.setValueAtTime(0.06, now + 0.12);
+    gg.gain.exponentialRampToValueAtTime(0.0001, now + 1.45);
+    gong.connect(gg);
+    gg.connect(this.masterGain);
+    gong.start(now + 0.12);
+    gong.stop(now + 1.5);
+  }
 }

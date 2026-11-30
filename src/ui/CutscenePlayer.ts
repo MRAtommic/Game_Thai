@@ -2,6 +2,7 @@ import { CharacterKind, drawCharacterCanvas } from '../art/SpriteFactory';
 import { Ch2CharacterKind, drawCh2CharacterCanvas } from '../art/Chapter2Sprites';
 import { Ch3CharKind, drawCh3CharacterCanvas } from '../art/Chapter3Sprites';
 import { Ch4CharacterKind, drawCh4CharacterCanvas } from '../art/Chapter4Sprites';
+import { Ch5CharacterKind, drawCh5CharacterCanvas } from '../art/Chapter5Sprites';
 
 export type IsaanCutsceneId =
   | 'dorm_arrival'
@@ -32,7 +33,10 @@ export type IsaanCutsceneId =
   | 'songthaew_ride'
   | 'ayutthaya_life'
   | 'ayutthaya_plague'
-  | 'ayutthaya_purify';
+  | 'ayutthaya_purify'
+  | 'lanna_arrival'
+  | 'palanquin_parade'
+  | 'lanna_reunion';
 
 interface CutsceneMeta {
   title: string;
@@ -302,6 +306,33 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
       'ยามรุ่งสางมาเยือน พระปรางค์วัดมหาธาตุและชาวอโยธยาที่รอดชีวิตต่างสรรเสริญผู้กล้าแห่งพระนคร!',
     ],
   },
+  lanna_arrival: {
+    title: '🎬 บทนำ บทที่ ๕ — คืนเข้าพรรษา ณ เชิงดอยสุเทพ',
+    durationMs: 4800,
+    captions: [
+      'ลมหนาวอ่อนๆ ยามเย็นพัดผ่านอ่างแก้วและสะพานแดง ท่ามกลางทิวเขาดอยสุเทพสลัว...',
+      'เหนือ นศ.ปี 1 คณะวิจิตรศิลป์ สะพายกล้องฟิล์มเดินเลียบกาดหมั้วคัวแลงเตรียมเก็บภาพวันเข้าพรรษา',
+      'แต่ชาวบ้านต่างซุบซิบเตือนว่า... หลังสองทุ่มคืนเข้าพรรษา ห้ามเดินข้ามสะพานแดงลำพังเด็ดขาด!',
+    ],
+  },
+  palanquin_parade: {
+    title: '🎬 คัทซีนสยอง — ขบวนผีเสลี่ยงไร้หัว (ขบวนแดง) ข้ามสะพานแดง!!',
+    durationMs: 5200,
+    captions: [
+      'เสียงกลองสะบัดชัยทุ้มต่ำดังแว่วมาจากซุ้มประตูโขงคุ้มเก่าในคืนวันเข้าพรรษา...',
+      'กลางม่านหมอกอ่างแก้ว ปรากฏขบวนโคมสีเลือดและเสลี่ยงไม้แดงที่สี่บ่าวแบกหามล้วนไร้ศีรษะ!!',
+      'อย่าส่งเสียงทัก... รีบกลั้นหายใจและหลบให้พ้นเส้นทางเดินของ "ขบวนแดง" เดี๋ยวนี้!',
+    ],
+  },
+  lanna_reunion: {
+    title: '🎬 คัทซีนล้านนา — คืนขวัญใจใต้ต้นโพธิ์และรุ่งสางเชิงดอย',
+    durationMs: 5300,
+    captions: [
+      'แหวนเงินสลักชื่อ "ไอ้มิ่ง" ถูกวางเคียงคู่ "ปิ่นหยกเจ้านางบัวคำ" บนขันดอกข้าวตอกดอกไม้...',
+      'แสงโคมแดงอันโศกเศร้าค่อยๆ แปรเปลี่ยนเป็นสีทองนวลตาใต้ร่มโพธิ์วัดเชิงดอย',
+      'เจ้านางและบ่าวคนรักโค้งคำนับอำลา ก่อนเสียงกลองวิญญาณจะสงบลงตลอดกาลในแสงรุ่งอรุณ!',
+    ],
+  },
 };
 
 export class CutscenePlayer {
@@ -314,6 +345,7 @@ export class CutscenePlayer {
   private ch2Cache = new Map<string, HTMLCanvasElement>();
   private ch3Cache = new Map<string, HTMLCanvasElement>();
   private ch4Cache = new Map<string, HTMLCanvasElement>();
+  private ch5Cache = new Map<string, HTMLCanvasElement>();
 
   private getCh1Sprite(kind: CharacterKind, frame = 0): HTMLCanvasElement {
     const key = `${kind}_${frame}`;
@@ -692,6 +724,15 @@ export class CutscenePlayer {
         break;
       case 'ayutthaya_purify':
         this.drawAyutthayaScene(ctx, w, h, p, t, 'purify');
+        break;
+      case 'lanna_arrival':
+        this.drawLannaScene(ctx, w, h, p, t, 'arrival');
+        break;
+      case 'palanquin_parade':
+        this.drawLannaScene(ctx, w, h, p, t, 'parade');
+        break;
+      case 'lanna_reunion':
+        this.drawLannaScene(ctx, w, h, p, t, 'reunion');
         break;
     }
     ctx.restore();
@@ -1909,6 +1950,63 @@ export class CutscenePlayer {
       this.drawSprite(ctx, this.getCh4Sprite('monk_khong', 0), 310, 392, 0.9, 1, 0, 0);
       this.drawSprite(ctx, this.getCh4Sprite('man', 0), 480, 395, 0.94, 1, 0, 0);
       this.drawSprite(ctx, this.getCh4Sprite('phudsorn', 0), 640, 392, 0.88, -1, 0, 0);
+    }
+  }
+
+  private getCh5Sprite(kind: Ch5CharacterKind, frame = 0): HTMLCanvasElement {
+    const k = `${kind}_${frame}`;
+    let c = this.ch5Cache.get(k);
+    if (!c) {
+      c = drawCh5CharacterCanvas(kind, frame);
+      this.ch5Cache.set(k, c);
+    }
+    return c;
+  }
+
+  private drawLannaScene(ctx: CanvasRenderingContext2D, w: number, h: number, p: number, t: number, mode: 'arrival' | 'parade' | 'reunion'): void {
+    this.applyCameraTransform(ctx, w, h, 1.03 + p * 0.06, -p * 18, 0, mode === 'parade' ? 2.5 : 0);
+
+    const sky = ctx.createLinearGradient(0, 0, 0, h * 0.72);
+    if (mode === 'arrival') {
+      sky.addColorStop(0, '#1e293b');
+      sky.addColorStop(1, '#c2410c');
+    } else if (mode === 'parade') {
+      sky.addColorStop(0, '#090910');
+      sky.addColorStop(1, '#7f1d1d');
+    } else {
+      sky.addColorStop(0, '#1e3a5f');
+      sky.addColorStop(1, '#f59e0b');
+    }
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, h);
+
+    this.drawParallaxHills(ctx, w, 305, '#1e293b', '#0f172a');
+    this.drawPerspectiveFloor(ctx, w, h, 382, mode === 'parade' ? '#1c1014' : '#2e3848', '#111827');
+
+    // Ang Kaew lake reflection
+    ctx.fillStyle = mode === 'parade' ? 'rgba(127, 29, 29, 0.35)' : 'rgba(14, 116, 144, 0.4)';
+    ctx.fillRect(0, 305, w, 77);
+
+    // Red Bridge silhouette rail across scene
+    ctx.fillStyle = '#991b1b';
+    ctx.fillRect(140, 355, 680, 12);
+    for (let rx = 160; rx <= 800; rx += 95) {
+      ctx.fillRect(rx, 325, 10, 42);
+    }
+
+    if (mode === 'arrival') {
+      this.drawGlowOrb(ctx, 740, 125, 180, '253, 224, 71', 0.45);
+      this.drawSprite(ctx, this.getCh5Sprite('nuea', Math.floor(t * 4) % 4), 240 + p * 170, 415, 0.9, 1, 0, 0.4);
+      this.drawSprite(ctx, this.getCh5Sprite('senior_ploy', 0), 690, 405, 0.88, -1, 0, 0.35);
+    } else if (mode === 'parade') {
+      this.drawGlowOrb(ctx, 560 - p * 220, 295, 220, '239, 68, 68', 0.58 + Math.sin(t * 7) * 0.16);
+      this.drawSprite(ctx, this.getCh5Sprite('palanquin_ghost', Math.floor(t * 4) % 4), 760 - p * 340, 405, 0.96, -1, 0, 0.3);
+      this.drawSprite(ctx, this.getCh5Sprite('nuea', 0), 210, 418, 0.88, 1, 0, 0.4);
+    } else {
+      this.drawGlowOrb(ctx, 480, 240, 250, '253, 224, 71', 0.62);
+      this.drawSprite(ctx, this.getCh5Sprite('monk_lanna', 0), 290, 406, 0.9, 1, 0, 0.35);
+      this.drawSprite(ctx, this.getCh5Sprite('nuea', 0), 460, 412, 0.9, 1, 0, 0.4);
+      this.drawSprite(ctx, this.getCh5Sprite('jao_nang', 0), 660, 392 - p * 24, 0.92, -1, 0, 0);
     }
   }
 }

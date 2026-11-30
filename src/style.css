@@ -1903,3 +1903,106 @@ body.ui-transparent .touch-btn:active {
   flex-direction: column;
   gap: 10px;
 }
+
+/* Shared Horror & Investigation Mini-Games UI */
+.hmg-pin-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.hmg-pin {
+  padding: 8px 6px;
+  text-align: center;
+  border-radius: 4px;
+  font-weight: 700;
+  font-size: 0.88rem;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #cbd5e1;
+}
+
+.hmg-pin.unlocked {
+  background: rgba(21, 128, 61, 0.45);
+  border-color: #4ade80;
+  color: #bbf7d0;
+}
+
+.hmg-danger-banner {
+  padding: 10px 12px;
+  border-radius: 4px;
+  font-weight: 700;
+  font-size: 0.92rem;
+  text-align: center;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.hmg-danger-banner.safe {
+  background: rgba(20, 83, 45, 0.45);
+  border: 1px solid #4ade80;
+  color: #bbf7d0;
+}
+
+.hmg-danger-banner.warn {
+  background: rgba(133, 77, 14, 0.55);
+  border: 1px solid #facc15;
+  color: #fef08a;
+}
+
+.hmg-danger-banner.danger {
+  background: rgba(153, 27, 27, 0.72);
+  border: 1px solid #f87171;
+  color: #fee2e2;
+  animation: pulseHorror 0.55s infinite ease-in-out;
+}
+
+.hmg-oxy-track {
+  height: 16px;
+  background: #0f172a;
+  border-radius: 99px;
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+}
+
+.hmg-oxy-fill {
+  height: 100%;
+  width: 100%;
+  background: #38bdf8;
+  transition: width 0.06s linear;
+}
+
+.mg-action-btn.holding {
+  background: #991b1b;
+  border-color: #f87171;
+  color: #fff;
+}
+
+.hmg-slider {
+  width: 100%;
+  accent-color: #eab308;
+  cursor: pointer;
+}
+
+.hmg-wire-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.hmg-wire-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hmg-wire-l.selected {
+  outline: 2px solid #facc15;
+  background: rgba(234, 179, 8, 0.22);
+}
+
+.hmg-wire-l.connected,
+.hmg-wire-r.connected {
+  opacity: 0.52;
+  pointer-events: none;
+  border-color: #4ade80 !important;
+}

@@ -4,6 +4,7 @@ import { speakDialogueLine, stopVoiceActing } from '../audio/VoiceActor';
 import { CH2_CLUES, CH2_ITEMS, CH2_RULES, CH2_ZONE_NAMES } from '../data/chapter2Data';
 import { DialogueLine, EndingType, FloorIndex, TimePeriod, WeatherType } from '../types';
 import { CutscenePlayer, IsaanCutsceneId } from '../ui/CutscenePlayer';
+import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
 import { renderSharedInventoryBar } from '../ui/InventoryBar';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
 import { CH2_MAX_X, CH2_MIN_X, Ch2RoomId, IsaanWorld, VillageMood } from '../world/IsaanWorld';
@@ -139,6 +140,7 @@ export class Chapter2Engine {
   private activeDialogue: DialogueLine[] = [];
   private dialogueIndex = 0;
   private modalOpen = false;
+  private miniGameCleanup: (() => void) | null = null;
   private cutscene = new CutscenePlayer();
   private iconCache = new Map<string, string>();
   private interactables: Ch2Interactable[] = [];
@@ -195,7 +197,7 @@ export class Chapter2Engine {
 
   private createNewState(): Ch2SaveState {
     return {
-      gameMinutes: 16 * 60 + 15, // Sunny afternoon homecoming!
+      gameMinutes: 10 * 60 + 30, // Bright sunny morning homecoming!
       day: 1,
       weather: 'clear',
       x: 1.5,
@@ -922,7 +924,7 @@ export class Chapter2Engine {
           speaker: 'แม่คำ',
           role: 'แม่ของหนุ่ม',
           portrait: 'vendor',
-          text: 'ตอนนี้คึกคักม่วนซื่นหลายลูก ทั้งงานวัดทั้งบุญบั้งไฟ... แต่ยามดึกๆ ช่วงนี้หมามันหอนแปลกๆ อยู่จักหน่อย ฟ้าวออกไปเลาะตลาดทักทายเฮียตี๋ ป้าบัว ตาชม ตึกปลาหนองน้ำ แวะงานวัด แล้วกราบหลวงพี่ก่อนค่ำเด้อลูก ค่อยมากินข้าวแลงพร้อมหน้ากัน!',
+          text: 'มื้อนี้บ้านเฮาคึกคักหลายลูก ทั้งงานวัดทั้งรถแห่ ฟ้าวออกไปเลาะตลาดทักทายเฮียตี๋ ป้าบัว ตาชม ไปตึกปลาหนองน้ำ เที่ยวงานวัด แล้วแวะกราบหลวงพี่ก่อนค่ำเด้อลูก ค่อยกลับมากินข้าวแลงพร้อมหน้ากัน!',
         },
       ]);
       this.saveGame();
@@ -981,9 +983,9 @@ export class Chapter2Engine {
           },
           {
             speaker: 'หนุ่ม',
-            role: 'นึกถึงตำนานที่ตาชมเล่า!',
+            role: 'สงสัยจับใจ',
             portrait: 'player',
-            text: 'เดี๋ยวเด้อ... ข้าวต้มมัดกลิ่นคาวจากแม่เฒ่าหลังค่อม?! คือจั่งที่ตาชมเว้าเรื่องตำนานผีกระสือคายน้ำลายใส่ของกินเลยตั๊ว! เดี๋ยวอ้ายสิลงไปก้มเบิ่งใต้แคร่ไม้ไผ่ใต้ถุนเฮือนเดี๋ยวนี้แหละ!',
+            text: 'เดี๋ยวเด้อ... ข้าวต้มมัดกลิ่นคาวจากแม่เฒ่าหลังค่อม?! ใผเอาของแบบนี้มาให้เด็กน้อยกินวะ... เดี๋ยวอ้ายสิลงไปก้มเบิ่งใต้แคร่ไม้ไผ่ใต้ถุนเฮือนเดี๋ยวนี้แหละ!',
           },
         ]);
       });
@@ -1134,7 +1136,7 @@ export class Chapter2Engine {
             speaker: 'หนุ่ม',
             role: 'หน้าต่างเรือนไม้ยกสูง',
             portrait: 'player',
-            text: 'เอากิ่งหนามพุทราสดมาขัดวางเรียงใต้ขอบป่องเอี้ยมจนแน่นหนา! ต่อแต่นี้ผีกระสือสิลอยเฉียดเข้ามาคายน้ำลายสืบทายาทบ่ได้อีกแล้ว — ฮอดเวลาออกไปสืบความจริงนำป้าบัว เฮียตี๋ กับยายสายอยู่ตลาดให้แจ้งแล้วว่าไผคือกระสือตัวจริง!',
+            text: 'เอากิ่งหนามพุทราสดมาขัดวางเรียงใต้ขอบป่องเอี้ยมจนแน่นหนา! อย่างน้อยคืนนี้น้องสาวก็น่าจะปลอดภัยขึ้นหน่อย — คงต้องออกไปสืบแถวตลาดให้แน่ชัดแล้วว่าใครกันแน่ที่มีพิรุธเมื่อคืน',
           },
         ]);
       });
@@ -1162,25 +1164,38 @@ export class Chapter2Engine {
 
     if (!f.heardHerbFolkloreDay1) {
       f.heardHerbFolkloreDay1 = true;
-      this.addClue('krasue_folklore');
       this.startDialogue([
         {
           speaker: 'ตาชม',
           role: 'หมอยาสมุนไพรตลาดสดบ้านทุ่ง',
           portrait: 'uncle',
-          text: 'อ้าว บักหนุ่ม! เฮียนจบเมืองกรุงแล้วเบาะโต เก่งคักอีหลีลูก ช่วงนี้กลับมาอยู่บ้านเฮากะย่างระวังโตแหน่เด้อหล่า ผู้เฒ่าผู้แก่เพิ่นเริ่มเว้าถึงตำนานเก่าอีกแล้ว',
+          text: 'อ้าว บักหนุ่ม! เฮียนจบเมืองกรุงแล้วเบาะโต เก่งคักอีหลีลูก กลับมาอยู่บ้านเฮามื้อนี้มีงานบุญวัดป่าม่วนหลาย เอานี่ เอาข่าตะไคร้ใบมะกรูดไปฝากแม่คำต้มปลาค่อเด้อ กะช่วงนี้เข้าพรรษา ข้อยเพิ่งตัดกิ่งพุทราแห้งมาสุมฮั้วสวนสมุนไพรไว้ไล่หมาไล่แมว',
         },
         {
           speaker: 'หนุ่ม',
-          role: 'แวะคุยฟังเรื่องเล่าชุมชน',
+          role: 'แวะทักทายคนเฒ่าคนแก่',
           portrait: 'player',
-          text: 'ตำนานอีหยังครับตา? ตะกี้นี้แม่คำกะเกริ่นๆ เรื่องเมื่อ 20 ปีก่อนคือกันครับ',
+          text: 'ขอบคุณหลายๆ ครับตา เดี๋ยวข้อยเดินเลาะตลาดต่อก่อนนะครับ!',
+        },
+      ]);
+      this.saveGame();
+      return;
+    }
+
+    if (f.checkedUnderHouse && !this.state.clues.includes('krasue_folklore') && !f.sawKrasueAtWindow) {
+      this.addClue('krasue_folklore');
+      this.startDialogue([
+        {
+          speaker: 'หนุ่ม',
+          role: 'แวะมาถามตาชมด้วยสีหน้าเครียด',
+          portrait: 'player',
+          text: 'ตาชมครับ... เมื่อวานมีแม่เฒ่าหลังค่อมเอาข้าวต้มมัดกลิ่นคาวๆ มีเมือกเขียวใสมาให้น้องสาวข้อยกิน ลักษณะแบบนี้อีสานบ้านเฮาเอิ้นว่าหยังครับตา?',
         },
         {
-          speaker: 'ตาชม',
+          speaker: 'ตาชม (ชะงักมือจากแผงสมุนไพร)',
           role: 'หมอยาสมุนไพรตลาดสดบ้านทุ่ง',
           portrait: 'uncle',
-          text: 'ผู้เฒ่าผู้แก่เพิ่นเล่าเรื่อง "ผีกระสือบ้านทุ่ง"... มันบ่แม่นผีสางธรรมดา แต่เกิดจากคนเล่นของสายดำที่พอใกล้หมดอายุขัย วิญญาณสิถอดหัวบินไปเกาะขอบป่องเอี้ยมเฮือนที่มีผู้สาว หรือหลอกเอาของกินปนน้ำลายให้กิน เพื่อสืบทอด "ทายาทกระสือ" ต่อไปอีกทอด! แล้วแนวที่มันย่านที่สุดกะคือ "กิ่งหนามพุทรา" — ฟังหูไว้หูเด้อหล่า!',
+          text: 'เมือกเขียวกลิ่นคาวเบาะหล่า?! ...ฟังแล้วขนคีงลุกเลยว่ะ ผู้เฒ่าผู้แก่บ้านเฮาเคยเล่าเรื่อง "กระสือ" ที่ลักเอาของกินปนน้ำลายมาหลอกเด็กสาวให้กินเพื่อสืบสายทายาท! ช่วงนี้โตเบิ่งน้องดีๆ เด้อ ถ้ามันลอยมาอิหลี กิ่ง "หนามพุทรา" นี่ล่ะที่กันมันเข้าป่องเอี้ยมได้',
         },
       ]);
       this.saveGame();
@@ -1188,12 +1203,13 @@ export class Chapter2Engine {
     }
 
     if (!f.sawKrasueAtWindow) {
-      this.showToast('ตาชม: "กิ่งหนามพุทรามีเต็มแผงเลยหนุ่ม ถ้าวันไหนเจอเรื่องแปลกๆ ที่บ้านค่อยมาขอตาได้ตลอด"');
+      this.showToast('ตาชม: "กิ่งหนามพุทรามีเต็มแผงเลยหนุ่ม ถ้ามีเรื่องบ่ดีอยู่เฮือนค่อยมาเอาไปใช้ได้ตลอด"');
       return;
     }
 
     if (!f.gotHerbsAndThorns) {
       f.gotHerbsAndThorns = true;
+      this.addClue('krasue_folklore');
       this.addClue('thorn_lore');
       this.addItem('jujube_thorns');
       this.addItem('herbal_pouch');
@@ -1208,12 +1224,12 @@ export class Chapter2Engine {
           speaker: 'ตาชม',
           role: 'หมอยาสมุนไพรตลาดสดบ้านทุ่ง',
           portrait: 'uncle',
-          text: 'พอวางหนามพุทราแล้ว ตาบอกให้ไปสืบเบิ่งให้แจ้งระหว่าง "ป้าบัวแผงปลา" ที่มักถือไฟเขียวกลางท่งนา กับ "ยายสายท้ายตลาด" ที่เฮ็ดโตลับๆ ล่อๆ สิได้ฮู้ว่าไผเป็นกระสือตัวจริง!',
+          text: 'พอวางหนามพุทราป้องกันน้องแล้ว โตลองเดินสืบเบิ่งรอบตลาดนำแม่ค้าพ่อขายแถวนี้ดูเด้อ เผื่อมีไผเห็นดวงไฟหรือคนเฮ็ดโตผิดสังเกตเมื่อคืน',
         },
       ]);
       this.saveGame();
     } else {
-      this.showToast('ตาชม: "วางหนามพุทราไว้หน้าหน้าต่างแล้ว อย่าลืมคุยสืบป้าบัว เฮียตี๋ และยายสายให้ครบด้วย"');
+      this.showToast('ตาชม: "วางหนามพุทราไว้หน้าหน้าต่างแล้ว อย่าลืมถามไถ่ป้าบัว เฮียตี๋ กับเบิ่งรอบตลาดดูนะ"');
     }
   }
 
@@ -1235,7 +1251,7 @@ export class Chapter2Engine {
           speaker: 'ป้าบัว',
           role: 'แม่ค้าแผงปลาตลาดสด',
           portrait: 'vendor',
-          text: 'อ้าวหนุ่ม กลับมาอยู่บ้านนำแม่คำแล้วเบาะลูก! เอานี่ ปลาค่อสดๆ ไปฝากแม่เฮ็ดต้มส้มแหน่... แต่ช่วงนี้ย่างกลางคืนแถวคันแทนาให้ระวังโตแหน่เด้อลูก ไทบ้านมักเห็นแสงไฟสีเขียววูบวาบแถวป่าช้าหลังวัด',
+          text: 'อ้าวหนุ่ม กลับมาอยู่บ้านนำแม่คำแล้วเบาะลูก! ผิวพรรณดีขึ้นหลายเด้ออยู่เมืองกรุง... เอานี่ ปลาค่อนาโตอ้วนๆ ไปฝากแม่เฮ็ดต้มส้มตอนแลงเด้อลูก!',
         },
       ]);
       this.saveGame();
@@ -1296,10 +1312,22 @@ export class Chapter2Engine {
           speaker: 'เฮียตี๋',
           role: 'เจ้าของเขียงหมูสด',
           portrait: 'tom',
-          text: 'เฮ้ยบักหนุ่ม กลับมาบ้านเฮาแล้วเบาะ! เอาหมูสามชั้นกับกระดูกหมูชุดนี้ไปให้แม่คำเฮ็ดกับข้าวรับขวัญเลย บ่เอาเงินดอก! ...เออแต่ว่าช่วงนี้หลังตลาดมันแปลกๆ ว่ะ ตับหมูสดในลังกูหายทุกคืนแบบหมาบ่เห่าจักโตเลย',
+          text: 'เฮ้ยบักหนุ่ม กลับมาบ้านเฮาแล้วเบาะ! เอาหมูสามชั้นกับกระดูกหมูชุดนี้ไปให้แม่คำเฮ็ดกับข้าวรับขวัญเลย บ่เอาเงินดอก! มื้อนี้คนมาจ่ายตลาดงานวัดหลายคัก ขายดีจนสับบ่ทันเลยว่ะ!',
         },
       ]);
       this.saveGame();
+      return;
+    }
+
+    if (f.checkedUnderHouse && !f.sawKrasueAtWindow) {
+      this.startDialogue([
+        {
+          speaker: 'เฮียตี๋',
+          role: 'เจ้าของเขียงหมูสด',
+          portrait: 'tom',
+          text: 'ช่วงนี้แปลกๆ เหมือนกันว่ะหนุ่ม ตับหมูสดในลังข้างร้านหายตอนดึกติดกันสองคืนแล้ว ไม่รู้หมาจรจัดหรือตัวอะไรแอบมากิน',
+        },
+      ]);
       return;
     }
 
@@ -1311,14 +1339,14 @@ export class Chapter2Engine {
           speaker: 'เฮียตี๋',
           role: 'เจ้าของเขียงหมูสด (ลดเสียงลง)',
           portrait: 'tom',
-          text: 'โตเห็นกับตาเลยเบาะหนุ่ม?! ซั่นกูเว้าตรงๆ เลยเด้อ เมื่อแลงมื้อก่อนกูเห็น "ยายสาย" แม่เฒ่าหลังค่อมลักมายืนขูดเลือดหมูอยู่ฮางน้ำข้างเขียง พอเห็นกูย่างมาเลากะฟ้าวแล่นหนีจนเฮ็ดจี้กระดูกเก่าตกไว้... แถวนี้มีแต่ตระกูลเลาที่เก็บโกศอัฐิเก่าไว้ตรงป่าช้าวัดใหญ่!',
+          text: 'โตเห็นกับตาเลยเบาะหนุ่ม?! ซั่นกูเว้าตรงๆ เลยเด้อ เมื่อแลงมื้อก่อนกูเห็น "ยายสาย" แม่เฒ่าหลังค่อมลักมายืนขูดเลือดหมูอยู่ฮางน้ำข้างเขียง พอเห็นกูย่างมาเลากะฟ้าวแล่นหนีลับไปทางท้ายตลาด มุ่งหน้าออกไปทางวัดป่าพุ้น!',
         },
       ]);
       this.saveGame();
       return;
     }
 
-    this.showToast('เฮียตี๋: "ระวังตัวไว้ไอ้หนุ่ม ตับหมูหายทุกคืนกูมั่นใจว่าฝีมือยายสายแน่"');
+    this.showToast('เฮียตี๋: "ระวังตัวไว้ไอ้หนุ่ม เรื่องตับหมูหายกูยังสงสัยยายสายอยู่ไม่หาย"');
   }
 
   private interactYaiSaiHouse(): void {
@@ -1327,29 +1355,44 @@ export class Chapter2Engine {
       this.showToast('บ้านไม้เก่าท้ายตลาดของยายสายปิดเงียบ มองจากภายนอกดูไม่มีคนอยู่');
       return;
     }
-    f.checkedYaiSai = true;
-    this.addClue('yai_sai_clue');
-    this.startDialogue([
-      {
-        speaker: 'หนุ่ม',
-        role: 'หน้าบ้านไม้เก่าท้ายตลาด',
-        portrait: 'player',
-        text: '(ลักชะโงกเบิ่งข้างชานเฮือน) ตุ่มดินใบใหญ่คลุมผ้าขาวเก่าๆ ตั้งซ่อนอยู่มุมมืด... กลิ่นคาวเลือดคือกันกับคราบตรงป่องเอี้ยมเฮือนเฮาและข้าวต้มมัดเป๊ะเลย!',
-      },
-      {
-        speaker: 'ยายสาย',
-        role: 'หญิงชราหลังค่อม (โผล่หน้าจากเงามืด)',
-        portrait: 'narrator',
-        text: 'มามุงจอบเบิ่งอีหยังหน้าเฮือนกูบักหนุ่ม! ฟ้าวกลับไปกอดแม่กับน้องสาวหน้าแฉล้มของมึงไว้สา... อีกบ่กี่ชั่วยามร่างเก่ากูกะสิมอดดับแล้ว ฮอดยามนั้นไผกะขวางทายาทกูบ่ได้ดอก!',
-      },
-      {
-        speaker: 'หนุ่ม',
-        role: 'คิดในใจ (กำหมัดแน่น)',
-        portrait: 'player',
-        text: 'แจ้งคักเลย... ยายสายคือกระสือตัวจริง! ต้องฟ้าวย่างไปวัดป่าฝั่งขวา อ่านจารึกในศาลาอุโบสถ แล้วขึ้นกุฏิกราบขอวิธีปราบนำหลวงพี่!',
-      },
-    ]);
-    this.saveGame();
+    if (!f.checkedYaiSai) {
+      this.runHorrorMiniGame(
+        'stealth_search',
+        '🔎 ย่องดูชานเรือนยายสายอย่างเงียบกริบ',
+        'ยายสายกำลังง่วนอยู่ในเงามืดด้านบน! กดค้างเพื่อตรวจดูตุ่มดินใต้ถุน — หยุดทันทีเมื่อได้ยินเสียงกุกกัก!',
+        () => {
+          f.checkedYaiSai = true;
+          this.addClue('yai_sai_clue');
+          this.startDialogue([
+            {
+              speaker: 'หนุ่ม',
+              role: 'หน้าบ้านไม้เก่าท้ายตลาด',
+              portrait: 'player',
+              text: '(ลักชะโงกเบิ่งข้างชานเฮือน) ตุ่มดินใบใหญ่คลุมผ้าขาวเก่าๆ ตั้งซ่อนอยู่มุมมืด... กลิ่นคาวเลือดคือกันกับคราบตรงป่องเอี้ยมเฮือนเฮาและข้าวต้มมัดเป๊ะเลย!',
+            },
+            {
+              speaker: 'ยายสาย',
+              role: 'หญิงชราหลังค่อม (โผล่หน้าจากเงามืดอย่างฉุนเฉียว)',
+              portrait: 'narrator',
+              text: 'มามุงจอบเบิ่งอีหยังหน้าเฮือนกูบักหนุ่ม!! ฟ้าวไสหัวไปให้พ้นฮั้วกูเดี๋ยวนี้ คนบ้านทุ่งซังน้ำหน้ากูมานานแล้วยังไม่พอใจอีกเรอะ!',
+            },
+            {
+              speaker: 'หนุ่ม',
+              role: 'คิดในใจ (ถอยออกมาตั้งหลัก)',
+              portrait: 'player',
+              text: 'ยายสายมีพิรุธคัก... ทั้งตุ่มคราบคาวทั้งท่าทีหวาดระแวง! คงต้องไปวัดป่าฝั่งขวา อ่านจารึกเก่าในอุโบสถแล้วปรึกษาหลวงพี่เรื่องวิธีแก้อาคมก่อนแล้ว',
+            },
+          ]);
+          this.saveGame();
+        },
+        () => {
+          this.adjustSanity(-10);
+          this.showToast('ยายสายตวัดสายตามาทางรั้วจนต้องรีบถอยออกมาก่อน (-10 สติ)', true);
+        }
+      );
+      return;
+    }
+    this.showToast('ตุ่มดินคลุมผ้าขาวใต้ถุนบ้านยายสายส่งกลิ่นคาวชื้นลอยออกมาจางๆ');
   }
 
   private interactTempleSala(): void {
@@ -1421,13 +1464,13 @@ export class Chapter2Engine {
           speaker: 'หลวงพี่',
           role: 'พระวิปัสสนา กุฏิวัดป่าบ้านทุ่ง',
           portrait: 'uncle',
-          text: 'เจริญพรโยมหนุ่ม กลับมาอยู่บ้านเทื่อนี้หน้าตาผ่องใสขึ้นหลายเด้อโยม... ขอให้ตั้งใจเฮ็ดงานเลี้ยงดูแม่กับน้องสาวให้อบอุ่นเด้อ',
+          text: 'เจริญพรโยมหนุ่ม กลับมาอยู่บ้านเทื่อนี้หน้าตาผ่องใสขึ้นหลายเด้อโยม... โยมแม่คงดีใจหลาย ตั้งใจเฮ็ดงานเลี้ยงดูแม่กับน้องสาวให้อบอุ่นเด้อ',
         },
         {
           speaker: 'หลวงพี่',
           role: 'พระวิปัสสนา กุฏิวัดป่าบ้านทุ่ง',
           portrait: 'uncle',
-          text: 'แต่จำคำอาตมาไว้อย่างหนึ่งเด้อโยม — ช่วงเข้าพรรษาหน้าฝนนี้ อาคมเก่าแก่ในบ้านทุ่งกำลังปะทุ หากค่ำคืนใดพ้อเหตุอาเพศหรือแนวบ่ดีบ่งาม ให้กลับมาหาอาตมาอยู่กุฏินี้ได้ทุกยามเด้อโยม',
+          text: 'ช่วงเข้าพรรษาฝนฟ้าเริ่มชุกแล้ว รักษาสุขภาพและหมั่นมีสติอยู่เสมอนะโยม หากมีเรื่องกลุ้มใจยามใดแวะมานั่งพักสนทนาธรรมที่วัดได้เสมอ',
         },
       ]);
       this.saveGame();
@@ -1436,7 +1479,7 @@ export class Chapter2Engine {
 
     if (!f.sawKrasueAtWindow) {
       this.adjustSanity(20);
-      this.showToast('หลวงพี่: "กลับไปกินข้าวเย็นกับโยมแม่และน้องแก้วเถิดโยม คืนนี้พักผ่อนให้เต็มที่" (+20 สติ)');
+      this.showToast('หลวงพี่: "กลับไปพักผ่อนดูแลโยมแม่และน้องสาวเถิดโยม" (+20 สติ)');
       return;
     }
 
@@ -1447,13 +1490,13 @@ export class Chapter2Engine {
           speaker: 'หลวงพี่',
           role: 'พระวิปัสสนา กุฏิวัดป่าบ้านทุ่ง',
           portrait: 'uncle',
-          text: 'เจริญพรโยมหนุ่ม... อาตมาเห็นคราบเมือกกับข้าวต้มมัดต้องสาปแล้ว นี่คือมนตร์ดำ "สืบสายทายาทกระสือ" ของยายสายหมอตำแยเฒ่าที่วิญญาณกำลังสิละสังขารเก่า',
+          text: 'เจริญพรโยมหนุ่ม... อาตมาตรวจดูร่องรอยเมือกกับคำบอกเล่าของโยมแล้ว นี่คืออาคมเก่าแก่สาย "สืบสานกระสือ" ที่ผู้ถือครองใกล้สิ้นอายุขัยกำลังพยายามโยงจิตหาน้องสาวโยม',
         },
         {
           speaker: 'หลวงพี่',
           role: 'พระวิปัสสนา กุฏิวัดป่าบ้านทุ่ง',
           portrait: 'uncle',
-          text: 'แต่น้ำมนต์กับมีดหมอยังบ่พอสิตัดสายใยที่โยงหาน้องสาวโยมได้ เว้นแต่โยมสิไปเอา "เชี่ยนหมากเงินโบราณ" ที่คนทรงลักฝังอาคมไว้ใต้ "ศาลปู่ตาริมท่งนา" กลับมาให้อาตมาทำลายอาคมเสียก่อน — มันสิปรากฏฮอยอาคมเฉพาะหลัง 20:30 น. ให้ไปนอนรอเวลาแล้วไปเอามันมาด้วยความระมัดระวังเด้อโยม!',
+          text: 'ลำพังน้ำมนต์อย่างเดียวยังตัดบ่วงนี้บ่ขาด เว้นแต่โยมสิไปนำ "เชี่ยนหมากเงินโบราณ" ที่คนร้ายลักฝังอาคมไว้ใต้ "ศาลปู่ตาริมท่งนา" กลับมาให้อาตมาสวดถอนเสียก่อน — มักปรากฏร่องรอยอาคมชัดยามหลังสองทุ่มครึ่ง ไปด้วยสติและอย่าประมาทเด้อโยม!',
         },
       ]);
       this.saveGame();
@@ -1507,30 +1550,37 @@ export class Chapter2Engine {
       return;
     }
 
-    f.gotBetelBox = true;
-    this.addItem('silver_betel_box');
-    this.addClue('curse_list');
-    this.krasueShowTimer = 3.5;
-    this.krasueX = 24.5;
-    this.sound.playScare();
+    this.runHorrorMiniGame(
+      'incense_ritual',
+      '🕯️ จุดธูปขอขมาศาลปู่ตาก่อนขุดถอนอาคม',
+      'ลมกลางทุ่งนาพัดแรงเหมือนมีแรงอาคมต่อต้าน! ประคองไฟจุดธูปทั้ง 3 ดอกให้ครบเพื่อเปิดปากหลุมใต้ศาลปู่ตา',
+      () => {
+        f.gotBetelBox = true;
+        this.addItem('silver_betel_box');
+        this.addClue('curse_list');
+        this.krasueShowTimer = 3.5;
+        this.krasueX = 24.5;
+        this.sound.playScare();
 
-    this.playCutscene('paddy_shrine_dug', () => {
-      this.startDialogue([
-        {
-          speaker: 'หนุ่ม',
-          role: 'ข้างศาลปู่ตากลางทุ่งนายามวิกาล',
-          portrait: 'player',
-          text: 'ใต้แผ่นอิฐหลังศาลปู่ตา... พ้อ "เชี่ยนหมากเงินโบราณ" ที่หลวงพี่บอกอีหลีด้วย! พอแง้มฝาเบิ่งข้างในมีใบข่อยเขียนซื่อผู้ฮับทายาทกระสือมาสามรุ่น... บรรทัดสุดท้ายเขียนด้วยเลือดสดๆ ว่า "แก้ว"!!',
-        },
-        {
-          speaker: 'หนุ่ม',
-          role: 'ขนลุกทั้งตัว!',
-          portrait: 'player',
-          text: 'เฮ้ย! นั่นแสงสีเขียวลอยพุ่งมาจากยอดตาลทางขวาแล้ว!! ต้องฟ้าวถือเชี่ยนหมากเงินกลับขึ้นกุฏิให้หลวงพี่เฮ็ดพิธีปลุกเสกของขลังเดี๋ยวนี้!',
-        },
-      ]);
-    });
-    this.saveGame();
+        this.playCutscene('paddy_shrine_dug', () => {
+          this.startDialogue([
+            {
+              speaker: 'หนุ่ม',
+              role: 'ข้างศาลปู่ตากลางทุ่งนายามวิกาล',
+              portrait: 'player',
+              text: 'ใต้แผ่นอิฐหลังศาลปู่ตา... พ้อ "เชี่ยนหมากเงินโบราณ" ที่หลวงพี่บอกอีหลีด้วย! พอแง้มฝาเบิ่งข้างในมีใบข่อยเขียนซื่อผู้ฮับทายาทกระสือมาสามรุ่น... บรรทัดสุดท้ายเขียนด้วยเลือดสดๆ ว่า "แก้ว"!!',
+            },
+            {
+              speaker: 'หนุ่ม',
+              role: 'ขนลุกทั้งตัว!',
+              portrait: 'player',
+              text: 'เฮ้ย! นั่นแสงสีเขียวลอยพุ่งมาจากยอดตาลทางขวาแล้ว!! ต้องฟ้าวถือเชี่ยนหมากเงินกลับขึ้นกุฏิให้หลวงพี่เฮ็ดพิธีปลุกเสกของขลังเดี๋ยวนี้!',
+            },
+          ]);
+        });
+        this.saveGame();
+      }
+    );
   }
 
   private interactBoneUrnCemetery(): void {
@@ -1593,39 +1643,46 @@ export class Chapter2Engine {
           {
             label: 'ปักธูปสะกดวิญญาณ สาดน้ำมนต์ล้างผ้าซิ่นอาคมก่อน แล้วฟันซ้ำด้วยมีดหมอลงอาคม!',
             action: () => {
-              const f = this.state.flags;
-              f.banishedKrasue = true;
-              const perfect =
-                f.placedThornsAtWindow &&
-                f.checkedUnderHouse &&
-                f.checkedButcherDeep &&
-                f.checkedFishDeep &&
-                f.checkedYaiSai;
-              const endType: EndingType = perfect ? 'true' : 'normal';
-              this.saveGame();
-              this.sound.playClueChime();
-              this.playCutscene('banish_ritual', () => {
-                this.startDialogue([
-                  {
-                    speaker: 'รุ่งเช้า — พิธีบายศรีสู่ขวัญบนเรือนไม้บ้านทุ่ง',
-                    role: 'หมู่บ้านกลับมามีชีวิตชีวาอีกครั้ง',
-                    portrait: 'vendor',
-                    text: 'พอตัดสายใยอาคมขาดสะบั้น เสียงฮ้องกรี๊ดของผีกระสือกะสลายหายไปพร้อมแสงตะวันยามมื้อเซ้า... แม่คำ น้องแก้ว ตาชม ป้าบัว เฮียตี๋ กับหลวงพี่ซอยกันจัด "พาขวัญบายศรีสู่ขวัญ" ผูกแขนรับขวัญให้หนุ่มและน้องแก้วกลางเฮือนไม้!',
-                  },
-                  {
-                    speaker: 'น้องแก้ว & ชาวบ้าน',
-                    role: 'งานวัดและเสียงรถแห่กลับมาดังก้องทุ่งนา',
-                    portrait: 'prim',
-                    text: '"มาเด้อขวัญเอ๊ย... ขวัญเจ้ามาอยู่กับเนื้อกับโต!" นอกเฮือนไม้ รถสองแถว รถแห่หมอลำ กับไฟชิงช้าสวรรค์งานวัดป่ากลับมาคึกคักม่วนซื่นอบอุ่นคือเก่า!',
-                    choices: [
+              this.runHorrorMiniGame(
+                'incense_ritual',
+                '🔥 ปักธูปสะกดวิญญาณท่ามกลางลมกรรโชกหน้าโกศ #4',
+                'ผีกระสือโหมแรงลมพัดเข้าใส่! จุดธูปทั้ง 3 ดอกให้ติดมั่นคงเพื่อสาดน้ำมนต์และฟันทำลายอาคม!',
+                () => {
+                  const f = this.state.flags;
+                  f.banishedKrasue = true;
+                  const perfect =
+                    f.placedThornsAtWindow &&
+                    f.checkedUnderHouse &&
+                    f.checkedButcherDeep &&
+                    f.checkedFishDeep &&
+                    f.checkedYaiSai;
+                  const endType: EndingType = perfect ? 'true' : 'normal';
+                  this.saveGame();
+                  this.sound.playClueChime();
+                  this.playCutscene('banish_ritual', () => {
+                    this.startDialogue([
                       {
-                        label: 'ปิดฉาก Chapter 2 อย่างภาคภูมิใจ',
-                        action: () => this.triggerEnding(endType),
+                        speaker: 'รุ่งเช้า — พิธีบายศรีสู่ขวัญบนเรือนไม้บ้านทุ่ง',
+                        role: 'หมู่บ้านกลับมามีชีวิตชีวาอีกครั้ง',
+                        portrait: 'vendor',
+                        text: 'พอตัดสายใยอาคมขาดสะบั้น เสียงฮ้องกรี๊ดของผีกระสือกะสลายหายไปพร้อมแสงตะวันยามมื้อเซ้า... แม่คำ น้องแก้ว ตาชม ป้าบัว เฮียตี๋ กับหลวงพี่ซอยกันจัด "พาขวัญบายศรีสู่ขวัญ" ผูกแขนรับขวัญให้หนุ่มและน้องแก้วกลางเฮือนไม้!',
                       },
-                    ],
-                  },
-                ]);
-              });
+                      {
+                        speaker: 'น้องแก้ว & ชาวบ้าน',
+                        role: 'งานวัดและเสียงรถแห่กลับมาดังก้องทุ่งนา',
+                        portrait: 'prim',
+                        text: '"มาเด้อขวัญเอ๊ย... ขวัญเจ้ามาอยู่กับเนื้อกับโต!" นอกเฮือนไม้ รถสองแถว รถแห่หมอลำ กับไฟชิงช้าสวรรค์งานวัดป่ากลับมาคึกคักม่วนซื่นอบอุ่นคือเก่า!',
+                        choices: [
+                          {
+                            label: 'ปิดฉาก Chapter 2 อย่างภาคภูมิใจ',
+                            action: () => this.triggerEnding(endType),
+                          },
+                        ],
+                      },
+                    ]);
+                  });
+                }
+              );
             },
           },
           {
@@ -2004,8 +2061,25 @@ export class Chapter2Engine {
   }
 
   private closeModal(): void {
+    this.miniGameCleanup?.();
+    this.miniGameCleanup = null;
     this.modalBackdrop.classList.add('hidden');
     this.modalOpen = false;
+  }
+
+  private runHorrorMiniGame(kind: HorrorMiniGameKind, title: string, subtitle: string, onSuccess: () => void, onFail?: () => void): void {
+    runHorrorMiniGameSession(
+      {
+        sound: this.sound,
+        modalBackdrop: this.modalBackdrop,
+        modalTitle: this.modalTitle,
+        modalBody: this.modalBody,
+        prepareOpen: () => { this.miniGameCleanup?.(); this.modalOpen = true; this.codes.clear(); this.touchMoveDir = 0; },
+        closeModal: () => this.closeModal(),
+        setCleanup: (fn) => { this.miniGameCleanup = fn; },
+      },
+      kind, title, subtitle, onSuccess, onFail
+    );
   }
 
   private openRulesModal(): void {
@@ -2384,6 +2458,11 @@ export class Chapter2Engine {
     const mood = this.getVillageMood();
     const h = (this.state.gameMinutes % 1440) / 60;
     const isNight = h >= 19.0 || h < 5.8;
+    if (mood === 'festive' && !this.state.flags.checkedUnderHouse && !isNight) {
+      this.sound.playUIClick();
+      this.showToast('โรงเรียนประถมบ้านทุ่งที่หนุ่มกับน้องแก้วเคยวิ่งเล่น สมัยเด็กเคยมานั่งพักใต้ต้นหูกวาง');
+      return;
+    }
     if (!this.state.flags.checkedSchool) {
       this.state.flags.checkedSchool = true;
       this.addClue('school_diary');
@@ -2395,8 +2474,8 @@ export class Chapter2Engine {
           role: 'หน้าอาคารเรียนเก่า ร.ร.บ้านทุ่งประชานุเคราะห์',
           portrait: 'player',
           text: isNight
-            ? 'ชิงช้าไม้หน้าโรงเรียนแกว่งเองทั้งที่ไม่มีลมพัด... ใต้กระดานดำศาลาริมสนามมีสมุดบันทึกครูเวรตกอยู่: "20 ปีก่อน มีเด็กหญิงหายตัวหลังเสียงหัวเราะหญิงแก่จากบ้านท้ายตลาด..."'
-            : 'โรงเรียนประถมบ้านทุ่งที่หนุ่มกับน้องแก้วเคยวิ่งเล่น... ใต้โต๊ะไม้มี "สมุดบันทึกครูเวรรุ่นเก่า" เขียนเล่าเหตุการณ์ประหลาดเมื่อ 20 ปีก่อนของบ้านท้ายตลาดเก็บไว้ด้วย',
+            ? 'ชิงช้าไม้หน้าโรงเรียนแกว่งเองทั้งที่ไม่มีลมพัด... ใต้กระดานดำศาลาริมสนามมีสมุดบันทึกครูเวรเก่าตกอยู่: "20 ปีก่อน มีเด็กหญิงหายตัวหลังเสียงเอะอะจากบ้านท้ายตลาด..."'
+            : 'ใต้โต๊ะไม้เก่าหน้าอาคารมี "สมุดบันทึกครูเวร" สมัยก่อนหล่นอยู่... เขียนบันทึกเหตุการณ์คนทะเลาะกันที่บ้านท้ายตลาดเมื่อ 20 ปีก่อนด้วย',
         },
       ]);
       this.saveGame();
@@ -2508,12 +2587,24 @@ export class Chapter2Engine {
       this.showToast(`${spotName} — จุดอับสายตาใช้หลบซ่อนตัวเวลาถูกผีกระสือไล่ตามในยามค่ำคืน`);
       return;
     }
-    this.krasueChase = false;
-    this.krasueCooldown = 14;
-    this.krasueShowTimer = 0;
-    this.chaseBanner.classList.add('hidden');
-    this.sound.playSwitchClick();
-    this.showToast(`กลั้นใจหลบซ่อนหลัง${spotName}ทันเวลา! ดวงไฟผีกระสือลอยผ่านเลยไปในความมืด`);
+    this.runHorrorMiniGame(
+      'breath_hide',
+      `🤐 กลั้นหายใจซ่อนหลัง${spotName}!`,
+      'แสงสีเขียวของผีกระสือกำลังลอยวนอยู่เหนือศีรษะ! กดค้างกลั้นหายใจตอนแสงลอยเฉียดเข้ามาใกล้!',
+      () => {
+        this.krasueChase = false;
+        this.krasueCooldown = 15;
+        this.krasueShowTimer = 0;
+        this.chaseBanner.classList.add('hidden');
+        this.adjustSanity(10);
+        this.showToast(`กลั้นหายใจหลบซ่อนหลัง${spotName}สำเร็จ! ดวงไฟผีกระสือลอยเลยผ่านไปในความมืด (+10 สติ)`);
+      },
+      () => {
+        this.krasueChase = true;
+        this.adjustSanity(-15);
+        this.showToast(`หายใจแรงเกินไปจนกระสือหันขวับมาเห็น!! รีบวิ่งหนีไปที่อื่น (-15 สติ)`, true);
+      }
+    );
   }
 
   private takeEvidencePhoto(): void {
@@ -2774,7 +2865,13 @@ export class Chapter2Engine {
     const period = this.world.getTimePeriod(this.state.gameMinutes);
     const pMap: Record<TimePeriod, string> = { dawn: 'รุ่งสาง', morning: 'เช้า', noon: 'เที่ยง', evening: 'เย็น', night: 'กลางคืน' };
     this.hudPeriod.textContent = pMap[period];
-    this.hudWeather.textContent = this.state.weather === 'rain' ? 'ฝนตก' : 'ลมพัดทุ่ง';
+    const wMap: Record<WeatherType, string> = {
+      clear: 'แดดอุ่น',
+      windy: 'ลมพัดทุ่ง',
+      rain: 'ฝนตก',
+      storm: 'พายุฝน',
+    };
+    this.hudWeather.textContent = wMap[this.state.weather] ?? 'ลมพัดทุ่ง';
     this.hudLocation.textContent = CH2_ZONE_NAMES(this.state.x, this.currentRoom);
     this.hudSanityVal.textContent = `${this.state.sanity}%`;
     this.hudSanityFill.style.width = `${this.state.sanity}%`;
@@ -2871,9 +2968,28 @@ export class Chapter2Engine {
       }
 
       const prevMin = Math.floor(this.state.gameMinutes);
-      this.state.gameMinutes = (this.state.gameMinutes + dt * 1.4) % 1440;
+      this.state.gameMinutes = (this.state.gameMinutes + dt * 2.0) % 1440;
       const curMin = Math.floor(this.state.gameMinutes);
-      if (curMin !== prevMin) this.updateHUD();
+      const hrNow = this.state.gameMinutes / 60;
+      const villageMoodNow = this.getVillageMood();
+      const nextWeather: WeatherType =
+        this.krasueChase || (villageMoodNow === 'lockdown' && (hrNow >= 21 || hrNow < 5))
+          ? 'storm'
+          : hrNow >= 17.0 && hrNow < 19.2
+            ? 'rain'
+            : hrNow >= 12.5 && hrNow < 17.0
+              ? 'windy'
+              : hrNow >= 6.0 && hrNow < 12.5
+                ? 'clear'
+                : villageMoodNow === 'uneasy'
+                  ? 'windy'
+                  : 'clear';
+      if (nextWeather !== this.state.weather) {
+        this.state.weather = nextWeather;
+        this.updateHUD();
+      } else if (curMin !== prevMin) {
+        this.updateHUD();
+      }
       if (curMin >= 330 && curMin <= 345 && this.lastRoosterDay !== this.state.day) {
         this.lastRoosterDay = this.state.day;
         this.sound.playRoosterCrow();

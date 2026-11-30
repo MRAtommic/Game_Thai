@@ -1,4 +1,4 @@
-const CACHE_NAME = 'reuan-chan-v1';
+const CACHE_NAME = 'reuan-chan-v2';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -18,14 +18,15 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Network-first so GitHub Pages updates appear immediately, fallback to cache offline
+// Network-first with no-store on HTML/manifests so GitHub Pages updates appear immediately
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
+  const isNav = event.request.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/');
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, isNav ? { cache: 'no-store' } : undefined)
       .then((res) => {
         if (res && res.status === 200) {
           const copy = res.clone();

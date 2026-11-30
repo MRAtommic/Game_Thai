@@ -2,6 +2,33 @@ import type { SoundEngine } from '../audio/SoundEngine';
 import { isVoiceMuted, setVoiceMuted } from '../audio/VoiceActor';
 
 const UI_TRANS_KEY = 'reuan_chan_ui_transparent';
+const QUALITY_KEY = 'reuan_chan_graphics_quality';
+
+export type GraphicsQuality = 'low' | 'medium' | 'high';
+
+export function getGraphicsQuality(): GraphicsQuality {
+  const stored = typeof localStorage !== 'undefined' ? localStorage.getItem(QUALITY_KEY) : null;
+  if (stored === 'low' || stored === 'medium' || stored === 'high') return stored;
+  return 'medium';
+}
+
+export function setGraphicsQuality(quality: GraphicsQuality): void {
+  if (typeof localStorage !== 'undefined') {
+    localStorage.setItem(QUALITY_KEY, quality);
+  }
+  window.dispatchEvent(new CustomEvent('reuan-quality-changed', { detail: quality }));
+}
+
+export function getQualityPreset(q: GraphicsQuality = getGraphicsQuality()): {
+  quality: GraphicsQuality;
+  maxDpr: number;
+  shadows: boolean;
+  shadowSize: number;
+} {
+  if (q === 'low') return { quality: 'low', maxDpr: 1.0, shadows: false, shadowSize: 512 };
+  if (q === 'high') return { quality: 'high', maxDpr: 2.5, shadows: true, shadowSize: 2048 };
+  return { quality: 'medium', maxDpr: 1.75, shadows: true, shadowSize: 1024 };
+}
 
 function isTouchDevice(): boolean {
   return window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
@@ -65,6 +92,7 @@ export function bindSettingsMenu(sound?: SoundEngine): void {
     (btnZoom?.querySelector('span')?.textContent ?? 'ระยะ: พอดี').replace('ระยะ:', '').trim() || 'พอดี';
 
   const syncStates = () => {
+    markSegmented('seg-quality', getGraphicsQuality());
     markSegmented('seg-ui-trans', document.body.classList.contains('ui-transparent') ? '1' : '0');
     const musicOn = getMusicOn();
     markSegmented('seg-music', musicOn ? 'on' : 'off');
@@ -105,6 +133,15 @@ export function bindSettingsMenu(sound?: SoundEngine): void {
     const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.seg-btn');
     if (!btn) return;
     applyMusicOn(btn.dataset.val === 'on');
+  });
+
+  document.getElementById('seg-quality')?.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.seg-btn');
+    const val = btn?.dataset.val;
+    if (val === 'low' || val === 'medium' || val === 'high') {
+      setGraphicsQuality(val);
+      syncStates();
+    }
   });
 
   document.getElementById('seg-ui-trans')?.addEventListener('click', (e) => {

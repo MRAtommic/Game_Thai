@@ -5,6 +5,7 @@ import { CH4_CLUES, CH4_ITEMS, CH4_RULES, CH4_ZONE_NAMES } from '../data/chapter
 import { DialogueLine, EndingType, FloorIndex, TimePeriod, WeatherType } from '../types';
 import { CutscenePlayer, IsaanCutsceneId } from '../ui/CutscenePlayer';
 import { AyutthayaMiniGameKind, launchAyutthayaMiniGame } from '../ui/AyutthayaMiniGames';
+import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
 import { renderSharedInventoryBar } from '../ui/InventoryBar';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
 import { CH4_ROOM_META, Ch4RoomId } from '../world/AyutthayaInteriorRooms';
@@ -326,7 +327,7 @@ export class Chapter4Engine {
   private saveGame(): void {
     try {
       localStorage.setItem(CH4_SAVE_KEY, JSON.stringify(this.state));
-    } catch {}
+    } catch { }
   }
 
   private bindInputs(): void {
@@ -784,9 +785,15 @@ export class Chapter4Engine {
     this.startDialogue([
       {
         speaker: 'ขุนราม (นายทวารประตูชัย)',
+        role: 'ทหารกรุงศรีฯ — บาดเจ็บที่ไหล่',
+        portrait: 'uncle',
+        text: 'เจ้ามั่น!! โจรเสือคำมันมิได้แค่ซุ่มดูลาดเลา แต่มันสมคบกับพวกเฝ้าท่าเรือลับลอบนำเรือสำเภาติดเชื้อเข้ามาปล่อยข่าวลือให้คนหนีทิ้งเรือน!',
+      },
+      {
+        speaker: 'ขุนราม',
         role: 'ทหารกรุงศรีฯ',
         portrait: 'uncle',
-        text: 'เจ้ามั่น! พวกโจรเสือคำฉวยโอกาสโรคระบาดบุกปล้นทรัพย์ชาวบ้าน ขโมยเสบียง แล้วยังจุดไฟเผาตลาดกับเรือนไทย! รีบไปฟันพวกโจร สาดน้ำดับไฟทั้ง ๓ จุด แล้วช่วยชาวบ้านเข้าเขตวัดเถิด!',
+        text: 'บัดนี้พวกมันจุดไฟเผาตลาดน้ำและเรือนชาวบ้านเป็นตัวล่อทหารข้า! รีบช่วยสาดน้ำดับไฟ [E] คุ้มครองชาวบ้านเข้าเขตอภัยทานวัดไชยฯ และไล่ฟันพวกโจรปล้นเมืองให้ราบคาบเถิด!',
       },
     ]);
   }
@@ -803,7 +810,13 @@ export class Chapter4Engine {
         speaker: 'หลวงตาคง (วัดไชยวัฒนาราม)',
         role: 'เจ้าอาวาสเขตอภัยทาน',
         portrait: 'uncle',
-        text: 'เพลิงสงบแล้วโยมมั่น... แต่ขุนโจรเสือคำกำลังพาสมุนไปขุดค้นศพที่หลุมใหญ่ป่าช้า (+148 ม.)! จงรีบไปปราบมัน แล้วนำไต้ไฟกับน้ำมนต์ไปชำระหลุมศพ (+160 ม.) หรือนำชาวบ้านขึ้นเรือสำเภาอพยพ (+178 ม.)!',
+        text: 'สาธุ... เปลวเพลิงกลางเมืองสงบลงด้วยมือโยมแล้ว ทว่าขุนโจรเสือคำยังไม่ยอมจำนน มันนำสมุนส่วนที่เหลือหนีออกประตูผีไปสมทบแถวหลุมศพใหญ่ หวังขุดเอาเครื่องรางและทรัพย์ของคนตายแล้วลอบหนีลงเรือสำเภา!',
+      },
+      {
+        speaker: 'หลวงตาคง',
+        role: 'เจ้าอาวาสเขตอภัยทาน',
+        portrait: 'uncle',
+        text: 'จงออกไปปราบขุนโจรเสือคำที่ปากหลุมป่าช้า แล้วจุดไต้ไฟศักดิ์สิทธิ์กับน้ำพระพุทธมนต์ชำระหลุมศพใหญ่เสีย ก่อนไอร้ายและไข้ห่าจะลามซ้ำถึงในพระนคร!',
       },
     ]);
   }
@@ -1041,17 +1054,7 @@ export class Chapter4Engine {
     if (Math.abs(px - -37.2) < 2.2 && f.act === 1) {
       return {
         label: 'คุยกับพระยาวิชัย (หน้าจวนขุนนาง)',
-        run: () => {
-          this.addItem('herb_medicine');
-          this.startDialogue([
-            {
-              speaker: 'พระยาวิชัย',
-              role: 'ขุนนางกรุงศรีฯ',
-              portrait: 'uncle',
-              text: 'อ้อ เจ้ามั่นศิษย์ช่างตีดาบนี่เอง พวกโจรโพกหัวแดงลอบมองจวนข้ามาหลายเพลาแล้ว หากเกิดจลาจลเมื่อใด ข้าฝากเจ้าช่วยคุ้มครองชาวเรือนด้วยนะ รับยาสมุนไพรหลวงติดย่ามไว้เถิด เชิญเข้าไปชมภายในเรือนใหญ่ด้านซ้ายได้เลย',
-            },
-          ]);
-        },
+        run: () => this.interactPhrayaWichai(),
       };
     }
     if (Math.abs(px - -40.8) < 2.5) {
@@ -1085,14 +1088,32 @@ export class Chapter4Engine {
       if (f.act === 1) {
         if (!f.talkedSmithIntro) {
           return {
-            label: 'ไปรับดาบและหน้าไม้จากลุงสิน (-81 ม.) ก่อนตรวจป่าช้า',
-            run: () => this.showToast('ควรแวะโรงตีดาบลุงสิน (-81 ม.) รับดาบเหล็กน้ำพี้และหน้าไม้ก่อนเข้าใกล้หลุมศพใหญ่!'),
+            label: 'ไปรับอาวุธที่โรงตีดาบลุงสินก่อน',
+            run: () => this.showToast('ยังไม่มีศาสตราวุธติดตัว ควรแวะโรงตีดาบลุงสินให้เรียบร้อยก่อนออกนอกกำแพง'),
+          };
+        }
+        if (!f.inspectedSampan || !f.talkedMonkIntro) {
+          return {
+            label: 'สำรวจกำแพงป่าช้าประตูผี',
+            run: () => this.showToast('ประตูผีด้านนอกเงียบเชียบและมีกลิ่นสาบแปลกๆ ลองไต่ถามข่าวคราวจากชาวบ้านริมน้ำและวัดไชยฯ ดูก่อน'),
           };
         }
         return { label: 'ตรวจดูหลุมศพใหญ่หลังประตูผี', run: () => this.triggerAct2Plague() };
       }
       if (f.act === 4 && f.sueaKhamDefeated) {
-        return { label: 'จุดไต้เผา & สาดน้ำมนต์ชำระหลุมศพห่า', run: () => this.finishChapter(this.state.rescuedIds.length >= 2 && this.state.extinguishedFireIds.length >= 4 ? 'true' : 'normal') };
+        return {
+          label: 'จุดไต้เผา & สาดน้ำมนต์ชำระหลุมศพห่า',
+          run: () => {
+            const endType: EndingType =
+              this.state.rescuedIds.length >= 2 && this.state.extinguishedFireIds.length >= 4 ? 'true' : 'normal';
+            this.runHorrorMiniGame(
+              'incense_ritual',
+              '🔥 ตั้งจิตจุดไต้ไฟและน้ำพระพุทธมนต์ชำระหลุมศพใหญ่',
+              'พายุฝนโหมซัดรอบปากหลุมป่าช้า! ประคองเปลวไฟจุดไต้ศักดิ์สิทธิ์ให้ติดครบ 3 ดวงเพื่อแผดเผาเชื้อห่าให้สิ้นซาก',
+              () => this.finishChapter(endType)
+            );
+          },
+        };
       }
     }
 
@@ -1113,7 +1134,7 @@ export class Chapter4Engine {
           speaker: 'ลุงสิน',
           role: 'ช่างตีดาบหลวง',
           portrait: 'uncle',
-          text: 'เจ้ามั่นมาพอดี! ลุงตีดาบเหล็กน้ำพี้กับหน้าไม้ไว้ให้เอ็งติดตัวแล้ว เอาไต้ไฟกับยาต้มสมุนไพรไปด้วย ลองฟันหุ่นฟางข้างโรงตีดาบ [F] ดูสักที แล้วล่องเรือไปตรวจตลาดน้ำอโยธยาด้านซ้าย (-157 ม.) นะเอ็ง',
+          text: 'มาสายนะเอ็งไอ้มั่น! วันนี้มีใบสั่งตีดาบเหล็กน้ำพี้กับหน้าไม้เข้าค่ายประตูชัย เอ็งลองถือดาบไปฟันหุ่นฟางข้างโรงตีทดสอบสมดุลก่อน แล้วเดี๋ยวพายเรือไปรับยางชันกับน้ำมันสมุนไพรจากแพแม่พุดซ้อนที่ตลาดน้ำฝั่งตะวันตกทีหนึ่งนะ',
         },
       ]);
       return;
@@ -1124,52 +1145,149 @@ export class Chapter4Engine {
     this.showToast('เติมลูกดอกหน้าไม้ครบ ๑๔ ดอก และยาต้มสมุนไพรแล้ว!');
   }
 
+  private interactPhrayaWichai(): void {
+    const f = this.state.flags;
+    if (!f.inspectedSampan) {
+      this.startDialogue([
+        {
+          speaker: 'พระยาวิชัย',
+          role: 'ขุนนางกรมท่า',
+          portrait: 'uncle',
+          text: 'หืม... เอ็งเป็นศิษย์ช่างตีดาบเรือนโน้นใช่หรือไม่? งานส่งดาบหลวงเข้าค่ายประตูชัยอย่าให้ขาดตกบกพร่องเล่า ส่วนแถวนี้เป็นเขตจวนขุนนาง อย่ามัวเดินเตร็ดเตร่ไร้ธุระ',
+        },
+      ]);
+      return;
+    }
+    this.addItem('herb_medicine');
+    this.saveGame();
+    this.startDialogue([
+      {
+        speaker: 'พระยาวิชัย',
+        role: 'ขุนนางกรมท่า',
+        portrait: 'uncle',
+        text: 'เรื่องเรือสำเภาต่างถิ่นที่ท่าน้ำนั่น... เอ็งอย่าเพิ่งโพนทะนาให้ผู้คนในตลาดแตกตื่นไป เร่งเอาเรื่องไปบอกขุนรามที่ประตูชัยเงียบๆ เถิด เอ้า นี่ใบยาดมสมุนไพรติดตัวไว้กันไข้ลมด้วย',
+      },
+    ]);
+  }
+
   private interactPhudsorn(): void {
     const f = this.state.flags;
-    f.talkedPhudsornIntro = true;
-    this.addItem('water_bucket');
-    this.addClue('ch4_clue_boat');
-    this.saveGame();
+    if (!f.practicedSword) {
+      this.startDialogue([
+        {
+          speaker: 'แม่พุดซ้อน',
+          role: 'แม่ค้าตลาดน้ำอโยธยา',
+          portrait: 'vendor',
+          text: 'อ้าวพ่อมั่น มาเอาของให้ลุงสินรึยังจ๊ะ? วันนี้ตลาดน้ำคึกคักนัก ทั้งเครื่องเทศ ผ้าแพร ยังไม่ได้มัดยางชันใส่ห่อให้เลย ประเดี๋ยวเอ็งซ้อมมือที่โรงตีดาบให้เรียบร้อยก่อนค่อยแวะมาใหม่นะพ่อคุณ',
+        },
+      ]);
+      return;
+    }
+    if (!f.talkedPhudsornIntro) {
+      f.talkedPhudsornIntro = true;
+      this.addItem('water_bucket');
+      this.addClue('ch4_clue_boat');
+      this.saveGame();
+      this.startDialogue([
+        {
+          speaker: 'แม่พุดซ้อน (ลดเสียงลง)',
+          role: 'แม่ค้าตลาดน้ำอโยธยา',
+          portrait: 'vendor',
+          text: 'พ่อมั่น... เห็นเรือสำเภาลำใหญ่ที่เลยคุ้งน้ำทางซ้ายนั่นไหมจ๊ะ จอดนิ่งมาสองวันแล้วไม่เห็นลูกเรือลงมาซื้อข้าวซื้อปลากันเลย มีแต่กลิ่นคาวชื้นลอยตามลม อ้อ เอ็งเอาถังไม้ตักน้ำติดเรือพายไปด้วยสิ เผื่อเรือกินน้ำ',
+        },
+      ]);
+      return;
+    }
     this.startDialogue([
       {
         speaker: 'แม่พุดซ้อน',
         role: 'แม่ค้าตลาดน้ำอโยธยา',
         portrait: 'vendor',
-        text: 'พ่อมั่น! ช่วยด้วยเถิดเจ้าค่ะ มีข่าวลือว่าเรือสำเภาต่างถิ่นที่เทียบท่าน้ำซ้าย (-174 ม.) มีคนป่วยตัวซีดล้มตายหลายคน เอาถังน้ำนี่ติดเรือไปด้วย เผื่อช่วยตักน้ำหรือดับไฟได้เจ้าค่ะ',
+        text: 'พวกแม่ค้าแถวนี้ใจคอไม่ดีเลยพ่อมั่น เห็นควันธูปแปลกๆ แถวท่าน้ำทางซ้ายตอนพลบค่ำ อย่าเข้าไปใกล้คนเดียวหากไม่มีอาวุธติดตัวนะจ๊ะ',
       },
     ]);
   }
 
   private interactSampan(): void {
-    this.state.flags.inspectedSampan = true;
-    this.addClue('ch4_clue_sampan');
-    this.saveGame();
-    this.startDialogue([
-      {
-        speaker: 'มั่น',
-        role: 'ศิษย์ช่างตีดาบ',
-        portrait: 'player',
-        text: 'มีห่อผ้าเปื้อนเลือดกับรอยลากศพจากเรือสำเภาไปทางป่าช้านอกกำแพงเมืองฝั่งตะวันออก... ต้องรีบเข้าประตูชัยผ่านย่านขุนนางไปแจ้งขุนรามค่ายช้างศึก (+11 ม.) และหลวงตาคงที่วัดไชยฯ (+136 ม.) แล้ว!',
+    const f = this.state.flags;
+    if (!f.talkedPhudsornIntro) {
+      this.showToast('เรือสำเภาต่างถิ่นจอดปิดม่านมิดชิด ยังไม่รู้ต้นสายปลายเหตุ ลองถามข่าวที่ตลาดน้ำอโยธยาก่อน');
+      return;
+    }
+    this.runHorrorMiniGame(
+      'stealth_search',
+      '🔎 ลอบค้นระวางเรือสำเภาต่างถิ่น',
+      'ได้ยินเสียงไอแห้งๆ กับเสียงฝีเท้าอยู่ใต้ท้องเรือ! กดค้างเพื่อตรวจห่อผ้าและรอยลาก — หยุดมือทันทีเมื่อมีคนขยับตัว!',
+      () => {
+        f.inspectedSampan = true;
+        this.addClue('ch4_clue_sampan');
+        this.saveGame();
+        this.startDialogue([
+          {
+            speaker: 'มั่น',
+            role: 'ศิษย์ช่างตีดาบ',
+            portrait: 'player',
+            text: 'เหม็นกลิ่นสาบคล้ายน้ำเหลืองปนน้ำเกลือ... บนกระดานเรือไม่มีคนเฝ้า มีแต่รอยลากของหนักเปื้อนคราบดำมุ่งหน้าเลียบกำแพงเมืองไปทางทิศตะวันออก! เรื่องนี้ไม่ชอบมาพากล ต้องไปแจ้งขุนรามที่ประตูชัยให้รู้เรื่องเสียแล้ว',
+          },
+        ]);
       },
-    ]);
+      () => {
+        this.state.hp = Math.max(15, this.state.hp - 12);
+        this.showToast('เกือบถูกคนป่วยติดเชื้อบนเรือกระโจนใส่! ถอยมาตั้งหลักก่อน (-12 เลือด)');
+      }
+    );
   }
 
   private interactKhunRam(): void {
-    this.state.flags.talkedKhunRamIntro = true;
-    this.addClue('ch4_clue_bandit');
-    this.saveGame();
+    const f = this.state.flags;
+    if (!f.inspectedSampan) {
+      this.startDialogue([
+        {
+          speaker: 'ขุนราม',
+          role: 'นายทวารประตูชัย & ค่ายช้างศึก',
+          portrait: 'uncle',
+          text: 'หยุดก่อนไอ้หนุ่ม! นี่เขตค่ายทหารช้างศึก ถ้ายังไม่มีธุระราชการหรือใบส่งดาบจากโรงตีลุงสิน ก็อย่ามายืนเกะกะหน้าประตูค่าย',
+        },
+      ]);
+      return;
+    }
+    if (!f.talkedKhunRamIntro) {
+      f.talkedKhunRamIntro = true;
+      this.addClue('ch4_clue_bandit');
+      this.saveGame();
+      this.startDialogue([
+        {
+          speaker: 'ขุนราม (ขมวดคิ้วแน่น)',
+          role: 'นายทวารประตูชัย & ค่ายช้างศึก',
+          portrait: 'uncle',
+          text: 'เรือสำเภาไร้ลูกเรืองั้นรึ... อย่าเพิ่งพูดโผงผางให้ไพร่บ้านพลเมืองแตกตื่นเชียวไอ้มั่น เมื่อคืนพลลาดตระเวนของข้าก็เพิ่งเห็นเงาคนแปลกหน้าป้วนเปี้ยนแถวกำแพงฝั่งตะวันออก ช่วงนี้คนริมคลองล้มป่วยไข้ลงหลายเรือนจนพระสงฆ์ต้องสวดมนต์อยู่แถววัดไชยฯ เอ็งผ่านไปทางนั้นก็ช่วยดูลาดเลาให้เงียบเชียบด้วย',
+        },
+      ]);
+      return;
+    }
     this.startDialogue([
       {
         speaker: 'ขุนราม',
         role: 'นายทวารประตูชัย & ค่ายช้างศึก',
         portrait: 'uncle',
-        text: 'เจ้ามั่น! พวกโจรเสือคำกำลังซุ่มดูลาดเลานอกกำแพงเมือง ส่วนหมอหลวงขนศพคนตายโรคห่าไปรวมไว้ที่หลุมใหญ่หลังประตูผี (+160 ม.) เอ็งเดินชมวังหลวงแล้วแวะรับน้ำมนต์จากหลวงตาคง (+136 ม.) ก่อนไปตรวจหลุมศพเถิด',
+        text: 'ทหารยามกำลังตรวจตราตามป้อมประตู ถ้าพบเหตุร้ายนอกกำแพงฝั่งวัดไชยฯ ให้รีบมาแจ้งข้าทันที',
       },
     ]);
   }
 
   private interactMonk(): void {
     const f = this.state.flags;
+    if (!f.talkedKhunRamIntro) {
+      this.startDialogue([
+        {
+          speaker: 'หลวงตาคง',
+          role: 'เจ้าอาวาสวัดไชยวัฒนาราม',
+          portrait: 'uncle',
+          text: 'เจริญพรโยมมั่น ขยันขันแข็งฝึกฝนวิชาช่างตีดาบดีแล้วแต่อย่าได้ประมาทในวัยและความสงบสุข หากว่างเว้นจากการงานก็หมั่นแวะมาฟังธรรมเจริญสติที่วัดเถิด',
+        },
+      ]);
+      return;
+    }
     if (!f.talkedMonkIntro) {
       f.talkedMonkIntro = true;
       this.addItem('holy_water');
@@ -1179,10 +1297,10 @@ export class Chapter4Engine {
       this.saveGame();
       this.startDialogue([
         {
-          speaker: 'หลวงตาคง',
+          speaker: 'หลวงตาคง (ถอนหายใจยาว)',
           role: 'เจ้าอาวาสวัดไชยวัฒนาราม',
           portrait: 'uncle',
-          text: 'เจริญพรโยมมั่น จงรับเบี้ยแก้กันห่าและน้ำพระพุทธมนต์นี้ไว้คุ้มกาย หากเกิดเพศภัยในพระนคร ให้พามหาชนเข้ามาหลบในเขตอภัยทานศาลาวัดแห่งนี้ แล้วโยมจงเดินออกประตูผีไปดูหลุมศพใหญ่ด้านขวา (+160 ม.) เถิด',
+          text: 'โยมก็เห็นความผิดปกติริมน้ำมาด้วยตัวเองแล้วสินะ... เมื่อคืนมีคนหามผู้ป่วยตัวเย็นซีดมาทิ้งไว้เลยประตูผีด้านนอกไปเงียบๆ อาตมามิรู้ว่าทางการสั่งกักโรคหรือปิดบังสิ่งใด พกเบี้ยแก้กับน้ำมนต์นี้ติดกายไว้กันเคราะห์เถิด หากจิตไม่แข็งพออย่าเพิ่งเฉียดไปแถวป่าช้านอกกำแพงฝั่งขวาเลย',
         },
       ]);
       return;
@@ -1678,6 +1796,21 @@ export class Chapter4Engine {
     this.miniGameCleanup = null;
     this.modalOpen = false;
     this.modalBackdrop.classList.add('hidden');
+  }
+
+  private runHorrorMiniGame(kind: HorrorMiniGameKind, title: string, subtitle: string, onSuccess: () => void, onFail?: () => void): void {
+    runHorrorMiniGameSession(
+      {
+        sound: this.sound,
+        modalBackdrop: this.modalBackdrop,
+        modalTitle: this.modalTitle,
+        modalBody: this.modalBody,
+        prepareOpen: () => { this.miniGameCleanup?.(); this.modalOpen = true; this.codes.clear(); this.touchMoveDir = 0; },
+        closeModal: () => this.closeModal(),
+        setCleanup: (fn) => { this.miniGameCleanup = fn; },
+      },
+      kind, title, subtitle, onSuccess, onFail
+    );
   }
 
   private showCombatFloat(text: string, color: string): void {

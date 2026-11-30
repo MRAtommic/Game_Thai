@@ -5,6 +5,7 @@ import { speakDialogueLine, stopVoiceActing } from '../audio/VoiceActor';
 import { CLUES, DORM_RULES, FLOOR_NAMES, ITEMS } from '../data/storyData';
 import { renderSharedInventoryBar } from '../ui/InventoryBar';
 import { CutscenePlayer, IsaanCutsceneId } from '../ui/CutscenePlayer';
+import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
 import {
   DialogueLine,
@@ -97,6 +98,8 @@ export class GameEngine {
   private isSneaking = false;
   private isHidden = false;
   private mansionSuspicion = 0;
+  private mansionVaultUnlocked = false;
+  private miniGameCleanup: (() => void) | null = null;
 
   // Rules & Ghost Chase state
   private primShowTimer = 0;
@@ -1499,12 +1502,28 @@ export class GameEngine {
         range: 1.6,
         label: 'เปิดประตูเข้าห้องนิรภัยชั้น 2',
         onInteract: () => {
-          this.sound.playDoorCreak();
-          this.currentRoom = 'sia_gallery_2';
-          this.state.floor = 0;
-          this.state.x = -4.0;
-          this.isHidden = false;
-          this.updateHUD();
+          const enterVault = () => {
+            this.sound.playDoorCreak();
+            this.currentRoom = 'sia_gallery_2';
+            this.state.floor = 0;
+            this.state.x = -4.0;
+            this.isHidden = false;
+            this.updateHUD();
+          };
+          if (!this.mansionVaultUnlocked) {
+            this.runHorrorMiniGame(
+              'lockpick',
+              '🔓 สะเดาะกลอนห้องนิรภัยชั้น 2 คฤหาสน์เสี่ย',
+              'ประตูห้องเก็บเอกสารลับล็อกกลอน 3 ชั้น กดสลักให้ตรงจุดเพื่อเข้าไปข้างในอย่างเงียบๆ!',
+              () => {
+                this.mansionVaultUnlocked = true;
+                this.showToast('แกร๊ก... ปลดกลอนห้องนิรภัยเสี่ยวิรัชสำเร็จ!');
+                enterVault();
+              }
+            );
+          } else {
+            enterVault();
+          }
         },
       },
       {
@@ -1577,11 +1596,22 @@ export class GameEngine {
         condition: () => !this.state.flags.gotMansionEv1,
         label: 'แอบเก็บซองเงินสินบนตำรวจ (หลักฐาน 1/3)',
         onInteract: () => {
-          this.state.flags.gotMansionEv1 = true;
-          this.sound.playUIClick();
-          this.showToast('เก็บหลักฐาน 1/3: ซองเงินสินบน & รายชื่อเจ้าหน้าที่!');
-          this.saveGame();
-          this.updateHUD();
+          this.runHorrorMiniGame(
+            'stealth_search',
+            '🔎 ลักลอบค้นลิ้นชักรับรองชั้น 1',
+            'กดค้างเพื่อค้นหาซองเงินสินบนใต้แฟ้ม — หยุดมือทันทีเมื่อคนเฝ้าบ้านเดินผ่านประตู!',
+            () => {
+              this.state.flags.gotMansionEv1 = true;
+              this.sound.playPickup();
+              this.showToast('เก็บหลักฐาน 1/3: ซองเงินสินบน & รายชื่อเจ้าหน้าที่!');
+              this.saveGame();
+              this.updateHUD();
+            },
+            () => {
+              this.mansionSuspicion = Math.min(95, this.mansionSuspicion + 25);
+              this.showToast('เสียงลิ้นชักดังจนการ์ดหันมามอง! รอจังหวะแล้วลองใหม่', true);
+            }
+          );
         },
       },
       {
@@ -1594,7 +1624,7 @@ export class GameEngine {
         label: 'แอบเก็บสมุดเช็ค & บัญชีฟอกเงินเสี่ย (หลักฐาน 2/3)',
         onInteract: () => {
           this.state.flags.gotMansionEv2 = true;
-          this.sound.playUIClick();
+          this.sound.playPickup();
           this.showToast('เก็บหลักฐาน 2/3: สมุดเช็ค & บัญชีลับของเสี่ยวิรัช!');
           this.saveGame();
           this.updateHUD();
@@ -1609,11 +1639,22 @@ export class GameEngine {
         condition: () => !this.state.flags.gotMansionEv3,
         label: 'แอบเก็บบันทึกคำสั่งปิดปากพริมบนโต๊ะเสี่ย (หลักฐาน 3/3)',
         onInteract: () => {
-          this.state.flags.gotMansionEv3 = true;
-          this.sound.playUIClick();
-          this.showToast('เก็บหลักฐานครบ 3/3 แล้ว! รีบย่องหนีออกจากคฤหาสน์ไปส่งให้ดาบวิชัยที่ป้อมตำรวจ!');
-          this.saveGame();
-          this.updateHUD();
+          this.runHorrorMiniGame(
+            'stealth_search',
+            '🔎 ลักลอบค้นโต๊ะทำงานลับเสี่ยวิรัช (ชั้น 3)',
+            'เสี่ยอาจเดินขึ้นมาตรวจห้องทุกเมื่อ! กดค้นเฉพาะตอนปลอดภัยเพื่อฉกบันทึกคำสั่งปิดปากพริม',
+            () => {
+              this.state.flags.gotMansionEv3 = true;
+              this.sound.playClueChime();
+              this.showToast('เก็บหลักฐานครบ 3/3 แล้ว! รีบย่องหนีออกจากคฤหาสน์ไปส่งให้ดาบวิชัยที่ป้อมตำรวจ!');
+              this.saveGame();
+              this.updateHUD();
+            },
+            () => {
+              this.mansionSuspicion = Math.min(95, this.mansionSuspicion + 30);
+              this.showToast('เกือบโดนการ์ดจับได้! รีบก้มหลบแล้วค่อยหาโอกาสใหม่', true);
+            }
+          );
         },
       },
 
@@ -1702,41 +1743,77 @@ export class GameEngine {
       !f.gaveUncleCoffee
     ) {
       f.gaveUncleCoffee = true;
-      f.uncleSecretRevealed = true;
       f.gotTalisman = true;
       this.removeItem('canned_coffee');
       this.addItem('talisman');
+      if (f.mailboxUnlocked || this.state.clues.includes('threat_letter')) {
+        f.uncleSecretRevealed = true;
+        this.addClue('uncle_witness');
+        this.startDialogue([
+          {
+            speaker: 'ต้น',
+            role: 'นักศึกษาปี 2',
+            portrait: 'player',
+            text: 'ลุงชัยครับ ผมซื้อกาแฟกระป๋องมาฝาก เห็นลุงนั่งเฝ้าหอคนเดียวดึกๆ... แล้วก็ผมเจอซองจดหมายขู่ของห้อง 304 ในตู้จดหมายข้างบนด้วยครับ',
+          },
+          {
+            speaker: 'ลุงชัย (ชะงักมือจากกระป๋องกาแฟ แล้วถอนหายใจยาว)',
+            role: 'ยามกะดึก',
+            portrait: 'uncle',
+            text: 'เฮ้อ... ขอบใจนะไอ้หนุ่ม กาแฟนี้ช่วยได้เยอะเลย... ที่จริงเอ็งมาถึงขั้นนี้แล้วลุงก็ไม่อยากโกหกเอ็งต่อ เรื่องชั้น 3 ไม่ได้ปิดเพราะท่อรั่วหรอก',
+          },
+          {
+            speaker: 'ลุงชัย (ลดเสียงลงเหลือบมองบันได)',
+            role: 'ยามกะดึก',
+            portrait: 'uncle',
+            text: 'ตุลาปีก่อน คืนพายุเข้าไฟดับทั้งตึก ลุงเห็นไอ้ต้อมห้อง 204 วิ่งพรวดพราดลงมาจากชั้น 3 หน้าซีดเป็นไก่ต้ม เช้ามาก็เจอน้องพริมเสียชีวิตในห้อง 304... ลุงคนแก่ตัวคนเดียว กลัวอิทธิพลเจ้าของหอกับบ้านมันเลยไม่กล้าพูดอะไร',
+          },
+          {
+            speaker: 'ลุงชัย',
+            role: 'ยามกะดึก',
+            portrait: 'uncle',
+            text: 'ถ้าเอ็งยังดื้อจะสืบต่อก็พกผ้ายันต์เก่าของลุงติดกระเป๋าไว้ด้วย กลางคืนอย่าประมาทเด็ดขาด',
+          },
+        ]);
+      } else {
+        this.startDialogue([
+          {
+            speaker: 'ต้น',
+            role: 'นักศึกษาปี 2',
+            portrait: 'player',
+            text: 'ลุงชัยครับ ผมซื้อกาแฟกระป๋องมาฝาก เห็นลุงนั่งเฝ้าหอคนเดียวดึกๆ',
+          },
+          {
+            speaker: 'ลุงชัย',
+            role: 'ยามกะดึก',
+            portrait: 'uncle',
+            text: 'เฮ้ย ขอบใจมากลูก ไม่ต้องลำบากขนาดนี้ก็ได้ (ลุงเปิดกระป๋องซดอึกใหญ่) ...เออ อยู่หอเก่ากลางค่ำกลางคืนถ้าใจไม่ดี ลุงมีผ้ายันต์เก่าพับไว้ในลิ้นชัก เอ็งรับไปติดกระเป๋าไว้เผื่ออุ่นใจนะ แล้วก็อย่าเพิ่งขึ้นไปเดินแถวชั้น 3 ล่ะ',
+          },
+        ]);
+      }
+      this.saveGame();
+      return;
+    }
+
+    if (
+      f.gaveUncleCoffee &&
+      !f.uncleSecretRevealed &&
+      (f.mailboxUnlocked || this.state.clues.includes('threat_letter'))
+    ) {
+      f.uncleSecretRevealed = true;
       this.addClue('uncle_witness');
       this.startDialogue([
         {
-          speaker: 'ต้น',
+          speaker: 'ต้น (ถือซองจดหมายขู่ถามเสียงเบา)',
           role: 'นักศึกษาปี 2',
           portrait: 'player',
-          text: 'ลุงชัยครับ ผมเจอกาแฟกระป๋องแช่อยู่ข้างล่างเลยหยิบมาฝาก เห็นลุงนั่งคนเดียวดึกๆ',
+          text: 'ลุงชัยครับ... บนตู้จดหมายชั้น 1 มีซองจดหมายขู่น้องพริมห้อง 304 ลงชื่อย่อ "ต." นัดไว้คืนวันที่ 14 ตุลาฯ สรุปชั้น 3 ไม่ได้ปิดเพราะท่อรั่วใช่ไหมครับ?',
         },
         {
-          speaker: 'ลุงชัย',
+          speaker: 'ลุงชัย (นิ่งเงียบไปครู่หนึ่งก่อนถอนหายใจ)',
           role: 'ยามกะดึก',
           portrait: 'uncle',
-          text: 'เฮ้ย ขอบใจมากลูก... ไม่ต้องลำบากขนาดนี้ก็ได้ (ลุงเปิดกระป๋องซดอึกใหญ่แล้วถอนหายใจยาว)',
-        },
-        {
-          speaker: 'ลุงชัย',
-          role: 'ยามกะดึก',
-          portrait: 'uncle',
-          text: 'เอ็งขึ้นไปดูบอร์ดกับตู้จดหมายชั้น 1 มาแล้วใช่ไหม... หน้าเอ็งมันฟ้อง... ลุงขอโทษนะที่ตอนเย็นไม่ได้บอกตรงๆ เรื่องชั้น 3 ไม่ได้ปิดเพราะท่อรั่วหรอก',
-        },
-        {
-          speaker: 'ลุงชัย',
-          role: 'ยามกะดึก',
-          portrait: 'uncle',
-          text: 'ตุลาปีก่อน คืนพายุเข้าแบบวันนี้เลย ไฟดับทั้งตึก ลุงเห็นไอ้ต้อมห้อง 204 วิ่งพรวดพราดลงมาจากชั้น 3 หน้าซีดเป็นไก่ต้ม เช้ามาก็เจอน้องพริมผูกคอตายในห้อง 304... ลุงมันคนแก่ตัวคนเดียว กลัวอิทธิพลบ้านมันเลยไม่กล้าพูด',
-        },
-        {
-          speaker: 'ลุงชัย',
-          role: 'ยามกะดึก',
-          portrait: 'uncle',
-          text: 'ถ้าเอ็งดื้อจะขึ้นไปดูให้เห็นกับตาจริงๆ ก็พกผ้ายันต์นี่ติดกระเป๋าไว้ อย่าขึ้นไปมือเปล่า... แล้วก็... ห้องน้ำรวมชั้น 2 ตอนดึกๆ น้ำมันชอบไหลเอง ลองไปดูแถวท่อระบายน้ำทีสิ',
+          text: 'เอ็งรู้จนได้สินะ... คืนพายุเข้าปีก่อนไฟดับทั้งหอ ลุงเห็นไอ้ต้อมห้อง 204 วิ่งพรวดพราดลงมาจากชั้น 3 หน้าซีดตัวสั่น เช้ามาก็เจอน้องพริมในห้อง 304... ลุงกลัวอิทธิพลบ้านมันเลยต้องยอมคล้องโซ่ปิดเงียบไว้ ขอโทษนะลูกที่ตอนแรกปิดบังเอ็ง',
         },
       ]);
       this.saveGame();
@@ -1891,10 +1968,19 @@ export class GameEngine {
         this.showToast('ประตูห้องเก็บของล็อกอยู่ คงต้องหากุญแจแถวชั้น 1 นี้ก่อน');
         return;
       }
-      f.storageUnlocked = true;
-      this.removeItem('storage_key');
-      this.showToast('ไขกุญแจเปิดประตูห้องเก็บของออกแล้ว');
-      this.saveGame();
+      this.runHorrorMiniGame(
+        'lockpick',
+        '🔓 ไขแม่กุญแจห้องเก็บของขึ้นสนิม',
+        'แม่กุญแจเก่าขึ้นสนิมจนเขี้ยวติดขัด กดตรงแถบสีทองทั้ง 3 สลักเพื่อเปิดประตู!',
+        () => {
+          f.storageUnlocked = true;
+          this.removeItem('storage_key');
+          this.showToast('ไขกุญแจเปิดประตูห้องเก็บของออกแล้ว');
+          this.saveGame();
+          this.enterRoom('storage', 1, 2.5);
+        }
+      );
+      return;
     }
     this.enterRoom('storage', 1, 2.5);
   }
@@ -1921,6 +2007,27 @@ export class GameEngine {
   private interactRoom202(): void {
     if (!this.state.flags.gotRoom202Key) {
       this.showToast('ห้อง 202 ยังล็อกอยู่ ต้องลงไปขอกุญแจจากลุงยามหน้าหอก่อน');
+      return;
+    }
+    if (this.chaseActive) {
+      this.runHorrorMiniGame(
+        'breath_hide',
+        '🤐 กลั้นหายใจหลบหลังบานประตูห้อง 202!',
+        'มีเงาเย็นเยียบลอยมาหยุดอยู่หน้าประตู! กดค้างเพื่อกลั้นหายใจจนกว่าเสียงเดินจะห่างออกไป',
+        () => {
+          this.chaseActive = false;
+          this.chaseCooldown = 14;
+          this.chaseBanner.classList.add('hidden');
+          this.adjustSanity(12);
+          this.enterRoom('room202', 2, -9.5);
+          this.showToast('หลบเข้าห้อง 202 พ้นอย่างหวุดหวิด! (+12 สติ)');
+        },
+        () => {
+          this.adjustSanity(-15);
+          this.showToast('เผลอหายใจแรงจนประตูสั่นสะเทือน! (-15 สติ) รีบตั้งสติ!', true);
+          this.enterRoom('room202', 2, -9.5);
+        }
+      );
       return;
     }
     this.enterRoom('room202', 2, -9.5);
@@ -2066,34 +2173,47 @@ export class GameEngine {
       'รหัส 3 หลัก = เวลาที่นัด (กี่ทุ่ม 1 หลัก) + วันที่คืนเกิดเหตุ (2 หลัก)',
       '414',
       () => {
-        f.room204BoxUnlocked = true;
-        f.confrontedTomNight = true;
-        f.gotVoiceRecorder = true;
-        this.addItem('voice_recorder');
-        this.addClue('tom_recording');
-        this.saveGame();
-        this.playCutscene('dorm_tom_confront', () => {
-          this.startDialogue([
-            {
-              speaker: 'ต้น',
-              role: 'ภายในห้อง 204',
-              portrait: 'player',
-              text: '4 ทุ่ม วันที่ 14 -> รหัส 414 เปิดออกแล้ว! ข้างในกล่องเหล็กมีเครื่องอัดเสียงรุ่นเก่าที่หน้าจอแตกอยู่ ลองกดเล่นดูซิ',
-            },
-            {
-              speaker: 'เสียงจากเครื่องอัดเสียง',
-              role: 'ไฟล์บันทึก 14 ต.ค.',
-              portrait: 'narrator',
-              text: '[เสียงฝนตกซ่า...] "มึงคิดจะเอาเรื่องชมรมไปแจ้งความเหรอพริม! ส่งโทรศัพท์มานี่!" — [เสียงตบตี ผลักกระแทกพื้น และเสียงสำลักก่อนเงียบหายไป...]',
-            },
-            {
-              speaker: 'ต้น',
-              role: 'ภายในห้อง 204',
-              portrait: 'player',
-              text: 'มือสั่นไปหมดแล้ว... พี่ต้อมเป็นคนทำจริงๆ เหรอ?! ต้องรีบขึ้นไปตรวจดูหลักฐานในห้อง 304 ให้ครบ!',
-            },
-          ]);
-        });
+        this.runHorrorMiniGame(
+          'tape_tune',
+          '🎙️ กู้ไฟล์เสียงจากเครื่องอัดหน้าจอแตก',
+          'เทปโดนความชื้นจนมีเสียงฝนซ่าแทรก! ขยับแถบความเร็วให้ตรงจุดสีทองเพื่อฟังคำพูดคืนเกิดเหตุ',
+          () => {
+            f.room204BoxUnlocked = true;
+            f.confrontedTomNight = true;
+            f.gotVoiceRecorder = true;
+            this.addItem('voice_recorder');
+            this.addClue('tom_recording');
+            this.saveGame();
+            this.playCutscene('dorm_tom_confront', () => {
+              this.startDialogue([
+                {
+                  speaker: 'ต้น',
+                  role: 'ภายในห้อง 204',
+                  portrait: 'player',
+                  text: 'ปรับจูนเสียงจนชัดแล้ว... นี่มันเสียงบันทึกวันที่ 14 ตุลาฯ จริงๆ ด้วย!',
+                },
+                {
+                  speaker: 'เสียงจากเครื่องอัดเสียง',
+                  role: 'ไฟล์บันทึก 14 ต.ค.',
+                  portrait: 'narrator',
+                  text: '[เสียงฝนตกซ่า...] "มึงคิดจะเอาเรื่องชมรมไปแจ้งความเหรอพริม! ส่งโทรศัพท์มานี่!" — [เสียงตบตี ผลักกระแทกพื้น และเสียงสะอื้นก่อนเงียบหายไป...]',
+                },
+                {
+                  speaker: 'เสียงประตูห้อง 204',
+                  role: 'หลังจากเงียบไปครู่หนึ่ง...',
+                  portrait: 'narrator',
+                  text: '[เสียงฝีเท้าคนวิ่งลงบันไดตึงตัง... แต่ 5 นาทีถัดมากลับมีเสียงรองเท้าบูทหนักๆ อีกคู่เดินขึ้นมาทางชั้น 3 แทน]',
+                },
+                {
+                  speaker: 'ต้น',
+                  role: 'ภายในห้อง 204',
+                  portrait: 'player',
+                  text: 'เดี๋ยวนะ... ทำไมช่วงท้ายเทปถึงมีเสียงรองเท้าเดินขึ้นไปชั้น 3 อีกรอบหลังพี่ต้อมวิ่งหนีลงไปแล้วล่ะ?! ต้องรีบสืบเรื่องนี้ให้ถึงที่สุด!',
+                },
+              ]);
+            });
+          }
+        );
       }
     );
   }
@@ -2135,9 +2255,16 @@ export class GameEngine {
         return;
       }
 
-      f.unlockedRoom304 = true;
-      this.saveGame();
-      this.playCutscene('dorm_climax_304', () => this.enterRoom('room304', 3, 3.5));
+      this.runHorrorMiniGame(
+        'lockpick',
+        '🔓 ปลดกลอนประตูปิดตายห้อง 304',
+        'ลมเย็นยะเยือกลอดใต้ช่องประตูจนมือสั่น... ไขสลักกลอนทั้ง 3 ชั้นเพื่อก้าวเข้าสู่ห้องเกิดเหตุ',
+        () => {
+          f.unlockedRoom304 = true;
+          this.saveGame();
+          this.playCutscene('dorm_climax_304', () => this.enterRoom('room304', 3, 3.5));
+        }
+      );
       return;
     }
 
@@ -2157,7 +2284,13 @@ export class GameEngine {
         speaker: 'ต้น',
         role: 'ภายในห้อง 304',
         portrait: 'player',
-        text: 'เดี๋ยวนะ... เก้าอี้ไม้ไม่ได้ล้มอยู่ใต้พัดลมเพดาน แต่กระเด็นมาอยู่ข้างมุมโต๊ะเครื่องแป้ง แถมพื้นยังมีรอยส้นรองเท้าผ้าใบลากครูดเป็นทาง... นี่ไม่ใช่การฆ่าตัวตาย แต่เป็นการจัดฉาก!',
+        text: 'เดี๋ยวนะ... เก้าอี้ไม้ไม่ได้ล้มอยู่ใต้พัดลมเพดาน แต่กระเด็นมาอยู่ข้างมุมโต๊ะเครื่องแป้ง แถมพื้นปูนยังมีรอยส้นรองเท้าผ้าใบลากครูดเป็นทางยาว...',
+      },
+      {
+        speaker: 'ต้น',
+        role: 'ภายในห้อง 304',
+        portrait: 'player',
+        text: 'บนผนังใกล้หน้าต่างมีรอยเล็บขูดลึกลงเนื้อปูนเหมือนคนพยายามตะเกียกตะกายหนีอะไรบางอย่าง... นี่ไม่ใช่การคิดสั้นฆ่าตัวตายแน่นอน แต่เป็นการจัดฉากหลังทำร้าย!',
       },
     ]);
     this.saveGame();
@@ -2175,7 +2308,13 @@ export class GameEngine {
         speaker: 'ต้น',
         role: 'ภายในห้อง 304',
         portrait: 'player',
-        text: 'ตรงกองแฟ้มชมรมที่ตกกระจาย... มี "SD Card กล้องวงจรปิดชั้น 3" วันที่ 14 ต.ค. ตกซุกอยู่ใต้ปกหนังสือ! คืนนั้นเธอแอบถอดเก็บไว้ก่อนที่คนร้ายจะรู้ตัวแน่ๆ',
+        text: 'ตรงกองแฟ้มชมรมที่ตกกระจาย... นอกจากบัญชีชมรมที่มีตัวเลขเบิกเงินผิดปกติหลายงวด ยังมี "SD Card กล้องวงจรปิดชั้น 3" วันที่ 14 ต.ค. ซุกอยู่ในสันปกหนังสือด้วย!',
+      },
+      {
+        speaker: 'ต้น',
+        role: 'ภายในห้อง 304',
+        portrait: 'player',
+        text: 'คืนนั้นพริมคงรู้อยู่แก่ใจว่าจะเกิดอะไรขึ้น เธอถึงแอบถอดเมมโมรี่การ์ดซ่อนไว้ที่นี่ก่อนที่ใครบางคนจะเข้ามาเก็บกวาดห้อง...',
       },
     ]);
     this.saveGame();
@@ -2319,18 +2458,24 @@ export class GameEngine {
   }
 
   private interactDelinquentGang(): void {
+    const f = this.state.flags;
+    if (!f.mailboxUnlocked && !f.confrontedTomNight) {
+      this.startDialogue([
+        {
+          speaker: 'หัวหน้ากลุ่มเด็กช่าง (เสื้อช็อปเลือดหมู)',
+          role: 'หน้าบ้านร้างท้ายซอย',
+          portrait: 'tom',
+          text: 'มองไรวะน้อง? แถวนี้พื้นที่พวกกู... (พ่นควันบุหรี่) รีบเดินกลับหอไปเลย ดึกๆ อย่ามาป้วนเปี้ยนแถวนี้',
+        },
+      ]);
+      return;
+    }
     this.startDialogue([
       {
         speaker: 'หัวหน้ากลุ่มเด็กช่าง (เสื้อช็อปเลือดหมู)',
         role: 'หน้าบ้านร้างท้ายซอย',
         portrait: 'tom',
-        text: 'มองไรวะน้อง? แถวนี้พื้นที่พวกกู... (พ่นควันบุหรี่) ถ้าอยู่หอเรือนจันทร์ก็อย่าเดินเพ่นพ่านมาแถวบ้านร้างตอนดึกๆ ล่ะ',
-      },
-      {
-        speaker: 'เพื่อนเด็กช่าง (แจ็กเก็ตยีนส์)',
-        role: 'หน้าบ้านร้างท้ายซอย',
-        portrait: 'worker',
-        text: 'เฮ้ยแต่อย่างว่า... อาทิตย์ก่อนกูเห็นไอ้รุ่นพี่เสื้อช็อปหอเรือนจันทร์หน้าตามึนๆ เดินถือถุงดำมายืนด้อมๆ มองๆ แถวรั้วบ้านร้างนี่ด้วยนะ ไม่รู้เอาอะไรมาโยนทิ้งไว้รึเปล่า',
+        text: 'มองไรวะน้อง? แถวนี้พื้นที่พวกกู... แต่ถ้าจะถามเรื่องรุ่นพี่หอเรือนจันทร์ล่ะก็ อาทิตย์ก่อนกูเห็นไอ้เสื้อช็อปหน้าตาเลิ่กลั่กถือถุงดำมายืนด้อมๆ มองๆ แถวรั้วบ้านร้างนี่อยู่พักนึง ไม่รู้แอบเอาอะไรมาทิ้งรึเปล่า',
       },
     ]);
   }
@@ -2350,15 +2495,22 @@ export class GameEngine {
   private interactWinMotoStand(): void {
     const f = this.state.flags;
     this.sound.playUIClick();
-    if (!f.talkedWinMoto) {
+    const canAskAboutNight = f.mailboxUnlocked || f.confrontedTomNight || f.checkedLaundry || f.checkedPoliceBox;
+    if (canAskAboutNight && !f.talkedWinMoto) {
       f.talkedWinMoto = true;
       this.addClue('win_moto_clue');
       this.startDialogue([
         {
+          speaker: 'ต้น',
+          role: 'นักศึกษาปี 2',
+          portrait: 'player',
+          text: 'พี่เบิร์ดครับ ช่วงคืนวันที่ 14 ตุลาปีก่อนตอนดึกๆ พี่เคยสังเกตเห็นรถหรือคนแปลกๆ ผ่านปากซอยไปแถวคลองบ้างไหมครับ?',
+        },
+        {
           speaker: 'พี่เบิร์ด (วินมอไซค์เบอร์ 9)',
           role: 'ปากซอยแยก — ซอย 9',
           portrait: 'worker',
-          text: 'อ้าว น้องห้อง 202 เหรอ? มีธุระไปไหนบอกพี่ได้นะวินนี้วิ่งไว... เออ แต่เมื่อคืน 14 ต.ค. ปีก่อน ตอนตีสิบเอ็ดกว่าๆ พี่จอดรอผู้โดยสารอยู่เห็นรถเก๋งดำจอดเปิดไฟผ่าหมาก แล้วมีผู้ชายใส่เสื้อกันฝนเทาหิ้ว "กล่องเหล็ก" ลงไปทางสะพานคลองท้ายซอยด้วยนะ!',
+          text: 'ถามถึงคืนฝนตกหนักปีก่อนเหรอน้อง... เออ นึกออกเลย! ตอนห้าทุ่มกว่าพี่หลบฝนอยู่ปากซอย เห็นรถเก๋งสีดำเปิดไฟฉุกเฉินจอดแถวหัวสะพาน มีผู้ชายใส่เสื้อกันฝนสีเทาหิ้วเหมือนกล่องเหล็กหนักๆ เดินลงไปริมคลองแล้วก็รีบขับออกไปเลย',
         },
       ]);
       this.saveGame();
@@ -2419,20 +2571,39 @@ export class GameEngine {
       return;
     }
     if (!f.checkedPoliceBox) {
+      const hasSeriousLead = f.confrontedTomNight || f.checkedLaundry || f.talkedWinMoto || f.checkedCanalBridge;
+      if (!hasSeriousLead) {
+        this.adjustSanity(10);
+        this.startDialogue([
+          {
+            speaker: 'ดาบวิชัย (จ.ส.ต. วิชัย)',
+            role: 'ป้อมสายตรวจท้ายซอย 9',
+            portrait: 'uncle',
+            text: 'มีธุระอะไรรึเปล่าน้อง? ดึกแล้วเดินกลับหอพักเถอะ ซอยนี้กลางคืนเปลี่ยว... ส่วนเรื่องคนเสียชีวิตเมื่อปีก่อนทาง สน. เขาปิดสำนวนส่งเรื่องจบไปตั้งนานแล้ว อย่าไปขุดคุ้ยให้วุ่นวายเลย',
+          },
+        ]);
+        return;
+      }
       f.checkedPoliceBox = true;
       this.addClue('police_clue');
       this.startDialogue([
         {
-          speaker: 'ดาบวิชัย (จ.ส.ต. วิชัย)',
+          speaker: 'ต้น',
+          role: 'นักศึกษาปี 2',
+          portrait: 'player',
+          text: 'ดาบวิชัยครับ ผมมีหลักฐานเสียงคืนวันที่ 14 ต.ค. กับพยานปากซอยว่ามีคนแอบเอาของไปทิ้งแถวคลอง... คดีน้องพริมห้อง 304 มันไม่ใช่การผูกคอตายเองใช่ไหมครับ?',
+        },
+        {
+          speaker: 'ดาบวิชัย (ถอนหายใจ แล้วปิดประตูตู้ยามลดเสียงลง)',
           role: 'ป้อมสายตรวจท้ายซอย 9',
           portrait: 'uncle',
-          text: 'มาถามเรื่องคดีน้องพริมห้อง 304 เหรอไอ้หนุ่ม... ถอนหายใจจริงๆ พูดกันตรงนี้เลยนะ ผลชันสูตรเบื้องต้นในปอดเด็กยังมีฝุ่นและเศษลมหายใจตอนถูกเชือกแขวน ไม่ใช่ฆ่าตัวตายหรอก!',
+          text: 'เฮ้อ... พูดกันตรงนี้เลยนะไอ้หนุ่ม จริงๆ วันนั้นผลชันสูตรเบื้องต้นในปอดเด็กยังมีร่องรอยถูกทำร้ายก่อนแขวน ไม่ใช่ฆ่าตัวตายหรอก... แต่ยังไม่ทันส่งเรื่องต่อก็มีคนใหญ่วิ่งเต้นสั่งปิดคดีเงียบภายในสองวัน',
         },
         {
           speaker: 'ดาบวิชัย',
-          role: 'ลดเสียงลงกระซิบ',
+          role: 'ป้อมสายตรวจท้ายซอย 9',
           portrait: 'uncle',
-          text: 'แต่คืนนั้นยังไม่ทันส่งสำนวนเต็มก็มี "เสี่ยวิรัช" เจ้าของหอพักเรือนจันทร์ที่เอ็งอยู่นั่นแหละ วิ่งเต้นโทรผ่านนายใหญ่สั่งปิดคดีภายใน 48 ชั่วโมง... ถ้าอยากมัดตัวมันให้ดิ้นไม่หลุด ลองไปงมหากล่องเหล็กที่คนเห็นแถวสะพานคลองข้างหน้านี้ดู!',
+          text: 'เจ้าของหอเรือนจันทร์อย่าง "เสี่ยวิรัช" เส้นสายเขาใหญ่ในพื้นที่... ถ้าเอ็งยังจะลุยต่อ ก็อย่าไปมือเปล่า ต้องหาหลักฐานมัดตัวเป็นชิ้นเป็นอันให้ได้ก่อน ไม่งั้นตำรวจอย่างพี่ก็ช่วยอะไรเอ็งไม่ได้',
         },
       ]);
       this.saveGame();
@@ -2557,21 +2728,34 @@ export class GameEngine {
   private interactLaundryShop(): void {
     const f = this.state.flags;
     this.sound.playUIClick();
-    if (!f.checkedLaundry) {
-      f.checkedLaundry = true;
-      this.addClue('laundry_clue');
+    const canAskIncident = f.mailboxUnlocked || f.confrontedTomNight || f.talkedWinMoto || f.checkedPoliceBox;
+    if (!canAskIncident) {
+      this.adjustSanity(12);
       this.startDialogue([
         {
           speaker: 'ป้าสมร',
           role: 'เจ้าของร้านซักรีด 24 ชม. "ซักสะอาด"',
           portrait: 'vendor',
-          text: 'มานั่งตากแอร์ร้านป้าก่อนไหมหนุ่ม! เครื่องซักปั่นตลอดทั้งคืน ไม่ต้องกลัว... เอ้อ ถ้าถามเรื่องคืนฝนตก 14 ต.ค. ปีก่อน ป้าจำได้แม่นเลย ตอนห้าทุ่มครึ่งมีคนขับเก๋งหรูหอบเสื้อกันฝนเทาเปื้อนรอยแดงๆ กะรองเท้าบูทมาซักเร่งด่วน!',
+          text: 'อ้าวหนุ่มหอเรือนจันทร์ เสื้อผ้าเต็มตะกร้าก็เอามาหยอดตู้ร้านป้าได้นะจ๊ะ เปิด 24 ชั่วโมง แอร์เย็นสบาย ไม่ต้องกลัวผี (+12 สติ)',
+        },
+      ]);
+      return;
+    }
+    if (!f.checkedLaundry) {
+      f.checkedLaundry = true;
+      this.addClue('laundry_clue');
+      this.startDialogue([
+        {
+          speaker: 'ต้น',
+          role: 'นักศึกษาปี 2',
+          portrait: 'player',
+          text: 'ป้าสมรครับ ร้านป้าเปิดตลอด 24 ชม. แบบนี้... คืนฝนตกหนัก 14 ตุลาปีก่อน ป้าพอจำได้ไหมว่ามีใครแปลกๆ มาใช้เครื่องซักผ้าตอนดึกๆ บ้าง?',
         },
         {
           speaker: 'ป้าสมร',
-          role: 'ร้านซักสะอาด ซอย 9',
+          role: 'เจ้าของร้านซักรีด 24 ชม. "ซักสะอาด"',
           portrait: 'vendor',
-          text: 'ป้าเดินไปดูที่ตะกร้า เห็นเข็มกลัดตกไว้ในถังปั่น เขียนว่า "วิรัช เรียลเอสเตท"... เอ๊ะ นั่นมันบริษัทเจ้าของหอเรือนจันทร์ไม่ใช่เรอะ?! ลองแวะถาม "ช่างตง" ที่ห้องเครื่องปั่นไฟข้างร้านป้านี่ดูสิ ช่างแกเพิ่งบ่นเรื่องเสี่ยอยู่หยกๆ',
+          text: 'คืนฝนตกใหญ่ปีก่อนเหรอลูก... นึกดูแล้วขนลุกแฮะ ตอนเกือบเที่ยงคืนมีคนขับรถเก๋งหรูหอบเสื้อกันฝนสีเทาเลอะโคลนกับคราบแดงๆ มายัดเข้าถังซักด่วนเฉยเลย! พอเช้ามาป้าไปเคลียร์ถังเจอเข็มกลัดสลักชื่อบริษัท "วิรัช เรียลเอสเตท" ตกค้างอยู่... ป้ายังงงว่าคนรวยขนาดนั้นทำไมต้องมาซักเสื้อกันฝนเองตอนเที่ยงคืน',
         },
       ]);
       this.saveGame();
@@ -2584,21 +2768,39 @@ export class GameEngine {
   private interactGeneratorShed(): void {
     const f = this.state.flags;
     this.sound.playUIClick();
+    const hasLetterOrLead = this.state.clues.includes('threat_letter') || f.confrontedTomNight || f.checkedLaundry;
+    if (!hasLetterOrLead) {
+      this.startDialogue([
+        {
+          speaker: 'ช่างตง',
+          role: 'ห้องเครื่องปั่นไฟสำรอง ซอย 9',
+          portrait: 'tom',
+          text: 'ช่วงนี้ฝนตกบ่อย ต้องคอยตรวจเครื่องปั่นไฟสำรองตลอด เดี๋ยวไฟดับทั้งซอยขึ้นมาลูกหอจะลำบาก... เอ็งอยู่หอเรือนจันทร์ก็อย่าลืมพกไฟฉายติดตัวไว้นะน้อง',
+        },
+      ]);
+      return;
+    }
     if (!f.talkedElectrician) {
       f.talkedElectrician = true;
       this.addClue('electrician_clue');
       this.startDialogue([
         {
-          speaker: 'ช่างตง (ตัวจริง!)',
+          speaker: 'ต้น',
+          role: 'นักศึกษาปี 2',
+          portrait: 'player',
+          text: 'พี่ช่างตงครับ... จดหมายขู่ในตู้ห้อง 304 ลงชื่อย่อ "ต." แถมคืนนั้นไฟหอพักก็ดับทั้งตึก คืน 14 ตุลาปีก่อนพี่อยู่แถวนี้รึเปล่าครับ?',
+        },
+        {
+          speaker: 'ช่างตง (ชะงักก่อนขมวดคิ้วอย่างหัวเสีย)',
           role: 'ห้องเครื่องปั่นไฟสำรอง ซอย 9',
           portrait: 'tom',
-          text: 'เฮ้ย! น้องห้อง 202 มองหน้าพี่แบบนั้นสงสัยเรื่องอักษรย่อ "ต." ล่ะสิ?! คืน 14 ต.ค. พี่ขึ้นรถกลับบ้านต่างจังหวัดตั้งแต่ 6 โมงเย็นแล้ว แต่เช้ามากุญแจสำรองตู้คัตเอาต์กับ "คีย์การ์ดดาดฟ้า" ที่ฝากเสี่ยวิรัชไว้ดันหายไป!',
+          text: 'เฮ้ย! น้องสงสัยว่าพี่เป็น "ต." เรอะ?! คืน 14 ตุลาพี่ขึ้นรถทัวร์กลับต่างจังหวัดตั้งแต่หกโมงเย็น น้องพนักงาน 24-Seven ก็เห็น! แต่แปลกอยู่อย่าง... พอกลับมา กุญแจตู้คัตเอาต์กับคีย์การ์ดดาดฟ้าที่ฝากไว้ออฟิศเสี่ยวิรัชดันหายไปเฉยเลย',
         },
         {
           speaker: 'ช่างตง',
           role: 'ชี้ไปที่เครื่องปั่นไฟ',
           portrait: 'tom',
-          text: 'ถ้าน้องอยากขึ้นไปตรวจบนดาดฟ้าหอพักเหนือชั้น 3 เดี๋ยวช่วยพี่เช็กเรียงลำดับสวิตช์สำรองไฟ (1 → 2 → 3) ให้จบก่อน พี่จะยก "คีย์การ์ดดาดฟ้า" ใบใหม่ให้น้องขึ้นไปเปิดโปงมันเลย!',
+          text: 'ถ้าน้องอยากขึ้นไปดูบนดาดฟ้าหอด้วยตัวเอง ช่วยพี่เช็กเรียงสวิตช์เครื่องปั่นไฟสำรอง (1 → 2 → 3) ให้จบที เดี๋ยวพี่จะให้ยืมคีย์การ์ดสำรองของดาดฟ้าเลย',
         },
       ]);
       this.saveGame();
@@ -2611,55 +2813,25 @@ export class GameEngine {
       return;
     }
 
-    let step = 1;
-    this.openModal(
-      'ห้องเครื่องปั่นไฟ — มินิเกมสลับสวิตช์ตามลำดับ (1 → 2 → 3)',
-      `
-      <p style="margin-top:0">ช่วยช่างตงกดสับสะพานไฟเรียงจาก <strong style="color:#fde047">1 → 2 → 3</strong> เพื่อปลดล็อกคีย์การ์ดดาดฟ้า:</p>
-      <div id="gen-status" style="margin-bottom:10px;color:#38bdf8;font-size:0.9rem">ลำดับต่อไป: สวิตช์ที่ 1</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
-        <button class="secondary-btn" data-sw="2">⚡ สวิตช์ 2</button>
-        <button class="secondary-btn" data-sw="3">⚡ สวิตช์ 3</button>
-        <button class="secondary-btn" data-sw="1">⚡ สวิตช์ 1</button>
-      </div>
-      `
+    this.runHorrorMiniGame(
+      'fuse_repair',
+      '⚡ ต่อวงจรเครื่องปั่นไฟสำรองหอพัก',
+      'สายไฟด้านในช็อตละลายจากพายุ! จับคู่ต่อสายไฟ 4 สีให้ตรงขั้วเพื่อคืนระบบไฟและรับคีย์การ์ดดาดฟ้า',
+      () => {
+        f.fixedGeneratorMiniGame = true;
+        this.addItem('master_key_card');
+        this.sound.playClueChime();
+        this.showToast('ต่อวงจรไฟสำรองสำเร็จ! ช่างตงมอบ "คีย์การ์ดดาดฟ้า" ให้คุณแล้ว');
+        this.saveGame();
+      }
     );
-    this.modalBody.querySelectorAll<HTMLButtonElement>('[data-sw]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const val = Number(b.dataset.sw);
-        this.sound.playSwitchClick();
-        if (val === step) {
-          b.style.borderColor = '#4ade80';
-          b.style.color = '#4ade80';
-          step++;
-          if (step > 3) {
-            f.fixedGeneratorMiniGame = true;
-            this.addItem('master_key_card');
-            this.closeModal();
-            this.sound.playClueChime();
-            this.showToast('เปิดระบบไฟสำรองสำเร็จ! ช่างตงมอบ "คีย์การ์ดดาดฟ้า" ให้คุณแล้ว');
-            this.saveGame();
-          } else {
-            document.getElementById('gen-status')!.textContent = `ถูกต้อง! ลำดับต่อไป: สวิตช์ที่ ${step}`;
-          }
-        } else {
-          step = 1;
-          this.modalBody.querySelectorAll<HTMLButtonElement>('[data-sw]').forEach((x) => {
-            x.style.borderColor = '';
-            x.style.color = '';
-          });
-          document.getElementById('gen-status')!.textContent = 'ผิดลำดับ! รีเซ็ตกลับไปกด สวิตช์ที่ 1 ใหม่';
-          this.showToast('สับสวิตช์ผิดลำดับ ไฟกระตุก!', true);
-        }
-      });
-    });
   }
 
   private interactRooftopDoor(): void {
     const f = this.state.flags;
     if (!f.unlockedRooftop) {
       if (!this.state.inventory.includes('master_key_card')) {
-        this.showToast('ประตูเหล็กดาดฟ้าล็อกด้วยระบบคีย์การ์ด — ลองไปคุยกับช่างตงที่ห้องปั่นไฟฝั่งขวาหอ (+35 ม.)');
+        this.showToast('ประตูเหล็กดาดฟ้าล็อกด้วยระบบคีย์การ์ด — คงต้องลองสอบถามช่างไฟของหอพักดู');
         return;
       }
       f.unlockedRooftop = true;
@@ -2737,20 +2909,37 @@ export class GameEngine {
   }
 
   private talkSevenClerk(): void {
+    const f = this.state.flags;
+    const knowsIncident =
+      f.mailboxUnlocked ||
+      f.talkedElectrician ||
+      f.confrontedTomDay ||
+      this.state.clues.includes('threat_letter');
+    if (!knowsIncident) {
+      this.startDialogue([
+        {
+          speaker: 'พนักงาน 24-Seven',
+          role: 'เคาน์เตอร์หน้าซอย 9',
+          portrait: 'narrator',
+          text: 'สวัสดีครับ เชิญเลือกซื้อขนมและเครื่องดื่มที่ตู้แช่ได้เลยนะครับ อ้อ ตู้แช่มุมซ้ายมีเครื่องดื่มแอลกอฮอล์ด้วย ดึกๆ ระวังอย่าดื่มหนักเกินนะครับ',
+        },
+      ]);
+      return;
+    }
     this.addClue('clerk_clue');
     this.saveGame();
     this.startDialogue([
       {
-        speaker: 'พนักงาน 24-Seven',
-        role: 'เคาน์เตอร์หน้าซอย 9',
-        portrait: 'narrator',
-        text: 'สวัสดีครับ รับขนมจีบซาลาเปาเพิ่มไหมครับ... อ๋อ ถ้าถามเรื่องคืนวันที่ 14 ต.ค. ปีก่อน วันนั้นช่างตงแกนั่งรถทัวร์กลับต่างจังหวัดไปตั้งแต่ 6 โมงเย็นแล้วครับ ลุงชัยยังมาฝากซื้อของกับแกอยู่เลย',
+        speaker: 'ต้น',
+        role: 'นักศึกษาปี 2',
+        portrait: 'player',
+        text: 'พี่ครับ พอดีผมอยากถามหน่อย... คืนวันที่ 14 ต.ค. ปีก่อนช่วงค่ำ พี่เข้ากะอยู่ที่ร้านพอดีหรือเปล่าครับ?',
       },
       {
         speaker: 'พนักงาน 24-Seven',
         role: 'เคาน์เตอร์หน้าซอย 9',
         portrait: 'narrator',
-        text: 'แต่ตอนสามทุ่มสิบห้า มีรุ่นพี่เสื้อช็อปห้อง 204 เดินหน้าเครียดเข้ามาซื้อน้ำกับเทปกาวม้วนใหญ่ ก่อนจะรีบเดินกลับเข้าหอไปครับ... อ้อ ตู้แช่ฝั่งซ้ายมีขนม น้ำอัดลม แล้วก็เหล้าขาววางอยู่นะครับ (อย่าดื่มหมดขวดล่ะ)',
+        text: '14 ตุลาปีก่อนเหรอครับ... อ้อ จำได้เพราะวันนั้นฝนตกหนักมาก! ช่วงเย็นหกโมงช่างตงคนดูแลไฟหอเรือนจันทร์แกยังแวะมาซื้อข้าวกล่องก่อนขึ้นรถทัวร์กลับต่างจังหวัดอยู่เลย แต่พอสามทุ่มกว่าๆ เห็นผู้ชายใส่เสื้อช็อปห้อง 204 เดินหน้าเครียดมาซื้อน้ำกับเทปกาวม้วนใหญ่กลับเข้าหอไปแทนครับ',
       },
     ]);
   }
@@ -2994,20 +3183,29 @@ export class GameEngine {
     this.sound.playPickup();
     this.adjustSanity(30);
     this.showToast('ซดบะหมี่เกี๊ยวหมูแดงร้อนๆ ริมทาง ช่วยให้หายหนาวและเรียกสติคืนมา (+30 สติ)');
-    this.startDialogue([
-      {
-        speaker: 'เฮียหมู (คนลวกบะหมี่)',
-        role: 'รถเข็นบะหมี่เกี๊ยวปากซอย',
-        portrait: 'vendor',
-        text: 'เอาบะหมี่แห้งเกี๊ยวหมูแดงชามนึงนะน้อง ช่วงค่ำๆ ดึกๆ แถวนี้รถวิ่งกันคึกคักหน่อย แต่เลยตีสองไปหอเรือนจันทร์จะเงียบจนน่าขนลุก',
-      },
-      {
-        speaker: 'เฮียหมู (คนลวกบะหมี่)',
-        role: 'รถเข็นบะหมี่เกี๊ยวปากซอย',
-        portrait: 'vendor',
-        text: 'เมื่อก่อนนักศึกษาสาวห้องหัวมุมชั้นสามชอบมาซื้อบะหมี่แห้งกลับไปกินบนหอบ่อยๆ ... หลังคืนนั้นเฮียไม่เคยเห็นเธอลงมาซื้ออีกเลย เห็นแต่พวกพี่โรงงานร้านส้มตำฝั่งโน้นเล่าว่าได้ยินเสียงคนเดินบนดาดฟ้า',
-      },
-    ]);
+    const knowsFloor3 =
+      this.state.flags.mailboxUnlocked ||
+      this.state.clues.includes('threat_letter') ||
+      this.state.clues.includes('notice_code');
+    this.startDialogue(
+      knowsFloor3
+        ? [
+          {
+            speaker: 'เฮียหมู (คนลวกบะหมี่)',
+            role: 'รถเข็นบะหมี่เกี๊ยวปากซอย',
+            portrait: 'vendor',
+            text: 'เอาบะหมี่แห้งเกี๊ยวหมูแดงชามนึงนะน้อง ช่วงนี้เลยเที่ยงคืนไปซอยเงียบหน่อยนะ... อ๋อ น้องถามถึงนักศึกษาหญิงห้อง 304 เหรอ เมื่อก่อนเธอชอบลงมาซื้อบะหมี่แห้งกลับไปกินบนหอบ่อยๆ เลย หลังคืนฝนตกปีก่อนก็หายเงียบไปเลย น่าสงสารออก',
+          },
+        ]
+        : [
+          {
+            speaker: 'เฮียหมู (คนลวกบะหมี่)',
+            role: 'รถเข็นบะหมี่เกี๊ยวปากซอย',
+            portrait: 'vendor',
+            text: 'เอาบะหมี่แห้งเกี๊ยวหมูแดงพิเศษชามนึงนะน้อง ปรุงเพิ่มตามสบายเลย ช่วงหัวค่ำคนงานเลิกกะเดินผ่านเยอะหน่อย แต่เลยตีสองไปซอยนี้เงียบจนน่าขนลุก',
+          },
+        ]
+    );
     this.saveGame();
   }
 
@@ -3021,6 +3219,25 @@ export class GameEngine {
 
     this.sound.playUIClick();
     this.adjustSanity(25);
+    const knowsMystery =
+      this.state.flags.mailboxUnlocked ||
+      this.state.clues.includes('threat_letter') ||
+      this.state.flags.confrontedTomDay ||
+      this.state.clues.includes('notice_code');
+
+    if (!knowsMystery) {
+      this.startDialogue([
+        {
+          speaker: 'พี่สมชาย (พนักงานโรงงาน)',
+          role: 'ลูกค้าประจำร้านอาหารอีสาน',
+          portrait: 'worker',
+          text: 'อ้าว! น้องนักศึกษาเพิ่งย้ายมาหอเรือนจันทร์ใช่ไหม นั่งพักกินลาบส้มตำด้วยกันก่อนสิ พวกพี่เลิกกะโรงงานมากินมื้อดึกกันประจำ ซอยนี้เงียบแต่กับข้าวร้านป้าแซ่บดีนะ (+25 สติ)',
+        },
+      ]);
+      this.saveGame();
+      return;
+    }
+
     const firstClue = !this.state.clues.includes('isaan_clue');
     if (firstClue) {
       this.addClue('isaan_clue');
@@ -3028,28 +3245,22 @@ export class GameEngine {
 
     this.startDialogue([
       {
-        speaker: 'พี่สมชาย (พนักงานโรงงาน)',
-        role: 'ลูกค้าประจำร้านอาหารอีสาน',
-        portrait: 'worker',
-        text: 'อ้าว! น้องนักศึกษาเพิ่งย้ายเข้าหอเรือนจันทร์ใช่ไหม มาๆ นั่งชนแก้วกันหน่อย พวกพี่เลิกกะโรงงานมากินลาบเป็ดต้มแซ่บฉลองวันเงินเดือนออกกัน!',
-      },
-      {
         speaker: 'ต้น',
         role: 'นักศึกษาปี 2',
         portrait: 'player',
-        text: 'ขอบคุณครับพี่... พอดีพวกพี่นั่งกินกันดึกๆ แถวปากซอย เคยสังเกตเห็นอะไรผิดปกติที่หอพักบ้างไหมครับ?',
+        text: 'พี่สมชายครับ พวกพี่นั่งกินร้านนี้กันดึกๆ บ่อย... เคยสังเกตเห็นอะไรแปลกๆ แถวหอเรือนจันทร์ช่วงคืนฝนตกหรือชั้น 3 บ้างไหมครับ?',
       },
       {
         speaker: 'พี่สมชาย (พนักงานโรงงาน)',
         role: 'ลูกค้าประจำร้านอาหารอีสาน',
         portrait: 'worker',
-        text: 'โอ๊ย... พูดแล้วขนลุก! คืนไหนฝนตกดึกๆ หลังสี่ทุ่มตอนพวกพี่ยกแก้วอยู่หน้าร้าน ชอบเห็นไฟห้อง 304 กระพริบแวบๆ ทั้งที่รู้กันทั้งซอยว่าตึกชั้นสามมันล็อกโซ่ปิดตายมาเป็นปีแล้ว!',
+        text: 'เฮ้ย... ถามเรื่องตึกชั้น 3 เหรอ? คืนไหนฝนตกดึกๆ หลังสี่ทุ่มตอนพวกพี่ยกแก้วอยู่หน้าร้าน บางทีก็เห็นเหมือนไฟห้องหัวมุมชั้น 3 กระพริบแวบๆ ทั้งที่รู้กันว่ามันปิดตายมาเป็นปีแล้ว!',
       },
       {
         speaker: 'พี่สมชาย (พนักงานโรงงาน)',
         role: 'ลูกค้าประจำร้านอาหารอีสาน',
         portrait: 'worker',
-        text: 'แล้วก็คืนวันเกิดเรื่องปีก่อน พวกพี่เห็นผู้ชายสวมเสื้อช็อปเดินโซเซถือประแจกับม้วนเทปกลับเข้าหอ... ถ้าน้องจะขึ้นไปดูชั้น 3 ก็หาอะไรเหนียวๆ ติดกระเป๋าแล้วระวังตัวด้วยล่ะ (+25 สติ)',
+        text: 'ส่วนคืนวันเกิดเรื่องปีก่อนน่ะ พี่เห็นนักศึกษาผู้ชายเสื้อช็อปเดินก้มหน้าถือประแจกับม้วนเทปกลับเข้าหอท่าทางลุกลี้ลุกลนยังไงชอบกล... ถ้าจะขึ้นตึกเก่าก็พกของติดตัวระวังตัวด้วยล่ะ (+25 สติ)',
       },
     ]);
     this.saveGame();
@@ -3093,6 +3304,23 @@ export class GameEngine {
         .getSiaMansionHidingSpots()
         .find((s) => s.floor === this.state.floor && Math.abs(s.x - this.state.x) <= 1.45);
       if (spot) {
+        if (!this.isHidden && this.mansionSuspicion > 20) {
+          this.runHorrorMiniGame(
+            'breath_hide',
+            `🤐 กลั้นหายใจซ่อนหลัง${spot.label}`,
+            'การ์ดคฤหาสน์กำลังเดินส่องไฟตรวจตรา! กลั้นหายใจไว้จนกว่าไฟฉายจะพ้นมุมห้อง',
+            () => {
+              this.mansionSuspicion = 0;
+              this.isHidden = false;
+              this.showToast(`ซ่อนหลัง${spot.label}สำเร็จ! การ์ดเดินพ้นไปแล้ว`);
+            },
+            () => {
+              this.mansionSuspicion = Math.min(95, this.mansionSuspicion + 20);
+              this.showToast('ขยับตัวเสียงดังจนการ์ดชะงัก! รีบถอยออกมาก่อน', true);
+            }
+          );
+          return;
+        }
         this.isHidden = !this.isHidden;
         this.sound.playUIClick();
         this.showToast(this.isHidden ? `กำลังซ่อนตัวหลัง${spot.label}` : 'ออกจากที่ซ่อน');
@@ -3202,8 +3430,25 @@ export class GameEngine {
   }
 
   private closeModal(): void {
+    this.miniGameCleanup?.();
+    this.miniGameCleanup = null;
     this.modalBackdrop.classList.add('hidden');
     this.modalOpen = false;
+  }
+
+  private runHorrorMiniGame(kind: HorrorMiniGameKind, title: string, subtitle: string, onSuccess: () => void, onFail?: () => void): void {
+    runHorrorMiniGameSession(
+      {
+        sound: this.sound,
+        modalBackdrop: this.modalBackdrop,
+        modalTitle: this.modalTitle,
+        modalBody: this.modalBody,
+        prepareOpen: () => { this.miniGameCleanup?.(); this.modalOpen = true; this.codes.clear(); this.touchMoveDir = 0; },
+        closeModal: () => this.closeModal(),
+        setCleanup: (fn) => { this.miniGameCleanup = fn; },
+      },
+      kind, title, subtitle, onSuccess, onFail
+    );
   }
 
   private openRulesModal(): void {

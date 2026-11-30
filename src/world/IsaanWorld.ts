@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { TimePeriod, WeatherType } from '../types';
+import { getQualityPreset } from '../ui/SettingsMenu';
 import { Ch2CharacterKind, createCh2BikeRiderTexture, createCh2CharacterTexture } from '../art/Chapter2Sprites';
 import {
   createLightConeTexture,
@@ -448,6 +449,17 @@ export class IsaanWorld {
 
   private swayingPlants: THREE.Mesh[] = [];
   private villageLights: { light: THREE.PointLight; base: number }[] = [];
+  private isMobileDevice = false;
+  private mobileTrimmedLights: THREE.PointLight[] = [];
+
+  private skyCanvas!: HTMLCanvasElement;
+  private skyTex!: THREE.CanvasTexture;
+  private skyPlane!: THREE.Mesh;
+  private lastSkyKey = '';
+  private celestialOrb!: THREE.Mesh;
+  private celestialGlow!: THREE.Mesh;
+  private cloudMat!: THREE.MeshStandardMaterial;
+  private cloudClusters: { group: THREE.Group; x: number; speed: number; baseY: number }[] = [];
 
   private rainLines: THREE.LineSegments;
   private rainPositions: Float32Array;
@@ -485,27 +497,29 @@ export class IsaanWorld {
     this.camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 110);
     this.camera.position.set(0, 2.3, 13.4);
 
-    const isMobileOrTablet = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+    this.isMobileDevice = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+    const qp = getQualityPreset();
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: !isMobileOrTablet,
+      antialias: true,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobileOrTablet ? 1.0 : 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qp.maxDpr));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.shadowMap.enabled = !isMobileOrTablet;
+    this.renderer.shadowMap.enabled = qp.shadows;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = 1.16;
     this.resize();
+    window.addEventListener('reuan-quality-changed', this.applyGraphicsQuality);
 
-    this.hemiLight = new THREE.HemisphereLight('#788db5', '#211c14', 0.68);
+    this.hemiLight = new THREE.HemisphereLight('#bfd9ff', '#2b2419', 0.95);
     this.scene.add(this.hemiLight);
 
-    this.sunMoonLight = new THREE.DirectionalLight('#ffcf96', 0.9);
+    this.sunMoonLight = new THREE.DirectionalLight('#ffcf96', 1.15);
     this.sunMoonLight.position.set(-10, 22, 14);
     this.sunMoonLight.castShadow = true;
-    this.sunMoonLight.shadow.mapSize.set(1024, 1024);
+    this.sunMoonLight.shadow.mapSize.set(qp.shadowSize, qp.shadowSize);
     this.scene.add(this.sunMoonLight);
 
     this.flashlight = new THREE.SpotLight('#fff0cc', 0, 14, Math.PI / 4, 0.55, 1.2);
@@ -567,22 +581,68 @@ export class IsaanWorld {
     this.templeFairCtrl = buildTempleFairZone(this.scene);
     this.ruralActorsCtrl = buildExpandedVillageLife(this.scene, extAwningMat);
 
+    // Dynamic Isaan Sky Backdrop, Sun/Moon Halo & Puffy Drifting 3D Clouds
+    this.skyCanvas = document.createElement('canvas');
+    this.skyCanvas.width = 16;
+    this.skyCanvas.height = 128;
+    this.skyTex = new THREE.CanvasTexture(this.skyCanvas);
+    this.skyTex.colorSpace = THREE.SRGBColorSpace;
+    this.skyPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(320, 110),
+      new THREE.MeshBasicMaterial({ map: this.skyTex, depthWrite: false, fog: false })
+    );
+    this.skyPlane.position.set(0, 28, -36);
+    this.exteriorGroup.add(this.skyPlane);
+
+    this.celestialOrb = new THREE.Mesh(
+      new THREE.CircleGeometry(3.2, 20),
+      new THREE.MeshBasicMaterial({ color: '#fef08a', fog: false })
+    );
+    this.celestialGlow = new THREE.Mesh(
+      new THREE.CircleGeometry(8.5, 20),
+      new THREE.MeshBasicMaterial({ color: '#fde68a', transparent: true, opacity: 0.25, fog: false, depthWrite: false })
+    );
+    this.celestialOrb.position.set(0, 15, -33);
+    this.celestialGlow.position.set(0, 15, -33.5);
+    this.exteriorGroup.add(this.celestialOrb, this.celestialGlow);
+
+    this.cloudMat = new THREE.MeshStandardMaterial({ color: '#fffbf0', roughness: 0.96, metalness: 0.0, fog: false });
+    for (let ci = 0; ci < 16; ci++) {
+      const cg = new THREE.Group();
+      const scale = 0.85 + (ci % 4) * 0.3;
+      [
+        [0, 0, 0, 1.35],
+        [-1.25, -0.18, 0.2, 1.0],
+        [1.3, -0.14, -0.2, 1.05],
+        [-0.45, 0.6, 0.1, 0.95],
+      ].forEach(([ox, oy, oz, rad]) => {
+        const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(rad, 0), this.cloudMat);
+        puff.scale.set(1.35, 0.72, 0.8);
+        puff.position.set(ox * scale, oy * scale, oz * scale);
+        cg.add(puff);
+      });
+      const cx = -118 + ci * 16;
+      const cy = 8.4 + (ci % 4) * 1.5;
+      const cz = -19 - (ci % 3) * 4.0;
+      cg.position.set(cx, cy, cz);
+      this.exteriorGroup.add(cg);
+      this.cloudClusters.push({ group: cg, x: cx, speed: 0.45 + (ci % 3) * 0.22, baseY: cy });
+    }
+
     const extObjs = this.scene.children.slice(preExt);
     extObjs.forEach((o) => this.exteriorGroup.add(o));
     this.scene.add(this.exteriorGroup);
-    // On mobile/tablet, permanently trim static PointLights once at startup (avoids both 45-light GPU bottleneck & shader recompilation)
-    if (isMobileOrTablet) {
-      let keepIdx = 0;
-      this.exteriorGroup.traverse((obj) => {
-        if (obj instanceof THREE.PointLight && obj !== this.saiSinLight) {
-          if (keepIdx % 4 !== 0) {
-            obj.visible = false;
-          }
-          keepIdx++;
+    // Keep track of alternating lights so 'low' quality can trim 50%, while 'medium'/'high' keep full warm village lighting even on mobile!
+    let keepIdx = 0;
+    this.exteriorGroup.traverse((obj) => {
+      if (obj instanceof THREE.PointLight && obj !== this.saiSinLight) {
+        if (keepIdx % 2 !== 0) {
+          this.mobileTrimmedLights.push(obj);
+          if (qp.quality === 'low') obj.visible = false;
         }
-      });
-      this.hemiLight.intensity += 0.16;
-    }
+        keepIdx++;
+      }
+    });
 
     this.buildInteriors();
 
@@ -2445,8 +2505,10 @@ export class IsaanWorld {
     this.flashlightTarget.position.set(playerX + playerFacing * 5.6, py - 0.1, playerZ - 0.55);
     this.flashlight.intensity = flashlightOn ? 12.5 : 0;
 
+    const swayAmp = weather === 'storm' ? 0.11 : weather === 'windy' ? 0.075 : 0.04;
+    const swaySpd = weather === 'storm' ? 4.2 : weather === 'windy' ? 3.1 : 1.9;
     this.swayingPlants.forEach((p, i) => {
-      p.rotation.z = Math.sin(this.animClock * 1.9 + i) * 0.04;
+      p.rotation.z = Math.sin(this.animClock * swaySpd + i) * swayAmp;
     });
 
     // Living rural animations: buffalo with herder strolling, chickens pecking, casting net splashes, farming!
@@ -2556,28 +2618,96 @@ export class IsaanWorld {
     }
 
     const h = gameMinutes / 60;
-    const sky = new THREE.Color('#141c2c');
-    let hemi = 0.65;
-    let sun = 0.45;
-    if (h >= 6.5 && h < 16.5) {
-      sky.set(mood === 'lockdown' ? '#3d4c5c' : mood === 'uneasy' ? '#516c87' : '#5e82a3');
-      hemi = mood === 'lockdown' ? 0.68 : 1.0;
-      sun = mood === 'lockdown' ? 0.65 : 1.15;
-    } else if (h >= 16.5 && h < 19.0) {
-      sky.set(mood === 'lockdown' ? '#1f2436' : '#3b3248');
-      hemi = mood === 'lockdown' ? 0.52 : 0.78;
-      sun = mood === 'lockdown' ? 0.35 : 0.65;
-    } else {
-      sky.set(mood === 'lockdown' ? '#090e18' : '#121a2d');
-      hemi = mood === 'lockdown' ? 0.42 : 0.62;
-      sun = mood === 'lockdown' ? 0.25 : 0.42;
+    const isNightSky = h >= 19.0 || h < 5.5;
+    const raining = weather === 'rain' || weather === 'storm';
+
+    const topCol =
+      weather === 'storm'
+        ? '#0f172a'
+        : isNightSky
+          ? '#080e22'
+          : h >= 16.5
+            ? '#2c244a'
+            : h < 7.0
+              ? '#2b3e6b'
+              : '#1e568d';
+    const midCol =
+      weather === 'storm' || weather === 'rain'
+        ? '#334155'
+        : isNightSky
+          ? '#142244'
+          : h >= 16.5 || h < 7.0
+            ? '#a64a35'
+            : '#5299c7';
+    const horCol =
+      weather === 'storm' || weather === 'rain'
+        ? '#475569'
+        : isNightSky
+          ? '#1e2d52'
+          : h >= 16.5 || h < 7.0
+            ? '#f59e0b'
+            : '#bae6fd';
+
+    const skyKey = `${topCol}_${midCol}_${horCol}`;
+    if (skyKey !== this.lastSkyKey) {
+      this.lastSkyKey = skyKey;
+      const sctx = this.skyCanvas.getContext('2d')!;
+      const gr = sctx.createLinearGradient(0, 0, 0, 128);
+      gr.addColorStop(0, topCol);
+      gr.addColorStop(0.55, midCol);
+      gr.addColorStop(1, horCol);
+      sctx.fillStyle = gr;
+      sctx.fillRect(0, 0, 16, 128);
+      this.skyTex.needsUpdate = true;
     }
-    this.scene.background = sky;
+
+    let hemi = 0.72;
+    let sun = 0.55;
+    if (h >= 6.0 && h < 16.5) {
+      hemi = mood === 'lockdown' ? 0.82 : raining ? 0.88 : 1.15;
+      sun = mood === 'lockdown' ? 0.78 : raining ? 0.72 : 1.45;
+    } else if (h >= 16.5 && h < 19.0) {
+      hemi = mood === 'lockdown' ? 0.65 : 0.88;
+      sun = mood === 'lockdown' ? 0.45 : 0.78;
+    } else {
+      hemi = mood === 'lockdown' ? 0.56 : 0.72;
+      sun = mood === 'lockdown' ? 0.36 : 0.52;
+    }
+
+    (this.scene.background as THREE.Color).lerp(new THREE.Color(horCol), Math.min(1, dt * 1.5));
     const fog = this.scene.fog as THREE.FogExp2;
-    fog.color.copy(sky);
-    fog.density = mood === 'lockdown' ? 0.023 : mood === 'uneasy' ? 0.018 : 0.014;
-    this.hemiLight.intensity = hemi;
-    this.sunMoonLight.intensity = sun;
+    fog.color.copy(this.scene.background as THREE.Color);
+    fog.density =
+      weather === 'storm' ? 0.016 : raining ? 0.012 : mood === 'lockdown' ? 0.015 : isNightSky ? 0.011 : 0.0068;
+
+    // Ensure mobile screens are brightly illuminated just like desktop!
+    const mobileHemiBoost = this.isMobileDevice ? 0.24 : 0;
+    const mobileSunBoost = this.isMobileDevice ? 0.18 : 0;
+    this.hemiLight.intensity = hemi + mobileHemiBoost;
+    this.sunMoonLight.intensity = sun + mobileSunBoost;
+
+    // Update Celestial Sun/Moon Arc & Drifting Puffy 3D Clouds
+    const skyX = this.camera.position.x;
+    this.skyPlane.position.x = skyX;
+    const sunT = Math.max(0, Math.min(1, isNightSky ? (h >= 19 ? h - 19 : h + 5) / 10.5 : (h - 5.5) / 13.5));
+    const orbX = skyX + (sunT - 0.5) * 38;
+    const orbY = 8.6 + Math.sin(sunT * Math.PI) * 7.4;
+    this.celestialOrb.position.set(orbX, orbY, -33);
+    this.celestialGlow.position.set(orbX, orbY, -33.5);
+    (this.celestialOrb.material as THREE.MeshBasicMaterial).color.set(
+      isNightSky ? '#e2e8f0' : h >= 16.5 ? '#fb923c' : '#fef08a'
+    );
+    (this.celestialGlow.material as THREE.MeshBasicMaterial).opacity = weather === 'storm' ? 0.06 : isNightSky ? 0.2 : 0.3;
+
+    const windMult = weather === 'windy' ? 2.4 : weather === 'storm' ? 3.2 : weather === 'rain' ? 1.8 : 1.0;
+    const cloudCol = raining ? '#64748b' : isNightSky ? '#334155' : h >= 16.5 ? '#fed7aa' : '#fffdf7';
+    this.cloudMat.color.lerp(new THREE.Color(cloudCol), Math.min(1, dt * 2.0));
+    this.cloudClusters.forEach((cl) => {
+      cl.x += cl.speed * windMult * dt;
+      if (cl.x > CH2_MAX_X + 14) cl.x = CH2_MIN_X - 14;
+      cl.group.position.x = cl.x;
+      cl.group.position.y = cl.baseY + Math.sin(this.animClock * 0.4 + cl.x * 0.05) * 0.22;
+    });
 
     const isDay = h >= 7.0 && h < 17.5;
     const isNight = h >= 19.0 || h < 5.8;
@@ -2604,8 +2734,7 @@ export class IsaanWorld {
     }
 
     const rMat = this.rainLines.material as THREE.LineBasicMaterial;
-    const raining = weather === 'rain' || weather === 'storm';
-    rMat.opacity = THREE.MathUtils.lerp(rMat.opacity, raining ? 0.42 : 0, dt * 3);
+    rMat.opacity = THREE.MathUtils.lerp(rMat.opacity, raining ? (weather === 'storm' ? 0.52 : 0.42) : 0, dt * 3);
     if (raining) {
       for (let i = 0; i < this.rainCount; i++) {
         const idx = i * 6;
@@ -2666,14 +2795,28 @@ export class IsaanWorld {
     return this.ruralActorsCtrl.morningMonk.x;
   }
 
+  private applyGraphicsQuality = (): void => {
+    const qp = getQualityPreset();
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qp.maxDpr));
+    this.renderer.shadowMap.enabled = qp.shadows;
+    this.sunMoonLight.shadow.mapSize.set(qp.shadowSize, qp.shadowSize);
+    this.sunMoonLight.shadow.map?.dispose();
+    this.sunMoonLight.shadow.map = null;
+    this.mobileTrimmedLights.forEach((l) => {
+      l.visible = qp.quality !== 'low';
+    });
+    this.renderer.setSize(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight));
+  };
+
   public resize(): void {
     this.updateCameraFraming(true);
-    const isMobileOrTablet = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobileOrTablet ? 1.0 : 2));
+    const qp = getQualityPreset();
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qp.maxDpr));
     this.renderer.setSize(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight));
   }
 
   public dispose(): void {
+    window.removeEventListener('reuan-quality-changed', this.applyGraphicsQuality);
     this.renderer.dispose();
   }
 }
