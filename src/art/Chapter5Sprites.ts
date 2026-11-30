@@ -9,26 +9,90 @@ export type Ch5CharacterKind =
   | 'palanquin_ghost'
   | 'jao_nang';
 
-function drawRoundedRect(
+function rRect(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   w: number,
   h: number,
   r: number,
-  fill: string | CanvasGradient
+  fill: string | CanvasGradient,
+  stroke?: string,
+  lineW = 2.5
 ): void {
   ctx.fillStyle = fill;
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
   ctx.fill();
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = lineW;
+    ctx.stroke();
+  }
 }
 
-function drawCircle(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, fill: string): void {
-  ctx.fillStyle = fill;
+function drawShadedHead(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  skinLight: string,
+  skinDark: string,
+  eyeColor = '#111827'
+): void {
+  // Subtle neck & jawline shadow
+  const neckG = ctx.createLinearGradient(cx - 10, cy + r * 0.6, cx + 10, cy + r * 1.45);
+  neckG.addColorStop(0, skinDark);
+  neckG.addColorStop(1, skinLight);
+  rRect(ctx, cx - 10, cy + r * 0.72, 20, 22, 6, neckG, '#1e1b18', 2);
+
+  // Face oval with directional lighting
+  const faceG = ctx.createRadialGradient(cx - r * 0.28, cy - r * 0.25, r * 0.15, cx, cy, r * 1.08);
+  faceG.addColorStop(0, skinLight);
+  faceG.addColorStop(1, skinDark);
+  ctx.fillStyle = faceG;
   ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.ellipse(cx, cy, r * 0.94, r * 1.05, 0, 0, Math.PI * 2);
   ctx.fill();
+  ctx.strokeStyle = 'rgba(20, 15, 10, 0.78)';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  // Ears
+  [-1, 1].forEach((side) => {
+    ctx.fillStyle = skinDark;
+    ctx.beginPath();
+    ctx.ellipse(cx + side * (r * 0.92), cy + 2, 4.5, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Expressive eyes, eyebrows, nose shadow & subtle mouth
+  ctx.fillStyle = eyeColor;
+  [-1, 1].forEach((side) => {
+    ctx.beginPath();
+    ctx.ellipse(cx + side * (r * 0.34), cy + 1, 3.6, 4.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Eye gleam
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(cx + side * (r * 0.34) - 1, cy - 0.5, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = eyeColor;
+
+    // Eyebrows
+    ctx.strokeStyle = '#1c1917';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(cx + side * (r * 0.16), cy - r * 0.26);
+    ctx.quadraticCurveTo(cx + side * (r * 0.36), cy - r * 0.36, cx + side * (r * 0.54), cy - r * 0.22);
+    ctx.stroke();
+  });
+
+  ctx.strokeStyle = 'rgba(80, 42, 24, 0.65)';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.arc(cx, cy + r * 0.42, r * 0.22, 0.15 * Math.PI, 0.85 * Math.PI);
+  ctx.stroke();
 }
 
 export function drawCh5CharacterCanvas(
@@ -36,8 +100,9 @@ export function drawCh5CharacterCanvas(
   frame = 0,
   targetCanvas?: HTMLCanvasElement
 ): HTMLCanvasElement {
-  const w = kind === 'palanquin_ghost' ? 196 : 128;
-  const h = 192;
+  // High-res vertical frame where feet touch y = 382 (bottom = 384) so characters NEVER float!
+  const w = kind === 'palanquin_ghost' ? 320 : 224;
+  const h = 384;
   const canvas = targetCanvas ?? document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
@@ -45,193 +110,268 @@ export function drawCh5CharacterCanvas(
   ctx.imageSmoothingEnabled = true;
   ctx.clearRect(0, 0, w, h);
 
-  const bob = frame === 1 || frame === 3 ? -3.5 : 0;
-  const stride = frame === 1 ? 10 : frame === 3 ? -10 : 0;
+  const bob = frame === 1 || frame === 3 ? -5 : 0;
+  const stride = frame === 1 ? 15 : frame === 3 ? -15 : 0;
+  const cx = w / 2;
 
   if (kind === 'palanquin_ghost') {
-    // Khabuan Daeng — Headless Crimson Royal Palanquin Procession!
-    const sway = Math.sin((frame / 4) * Math.PI * 2) * 3;
-    // Crimson eerie aura behind palanquin
-    const aura = ctx.createRadialGradient(98, 96, 12, 98, 96, 94);
-    aura.addColorStop(0, 'rgba(220, 38, 38, 0.52)');
-    aura.addColorStop(0.65, 'rgba(127, 29, 29, 0.25)');
+    // ขบวนเสลี่ยงผีแดง — 4-frame eerie swaying crimson palace litter borne by headless retainers
+    const sway = Math.sin((frame / 4) * Math.PI * 2) * 5;
+    const aura = ctx.createRadialGradient(cx, 196, 18, cx, 196, 154);
+    aura.addColorStop(0, 'rgba(220, 38, 38, 0.48)');
+    aura.addColorStop(0.55, 'rgba(127, 29, 29, 0.22)');
     aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = aura;
     ctx.fillRect(0, 0, w, h);
 
-    // 2 headless palanquin bearers (front & back in silhouette dark crimson livery)
-    [34, 162].forEach((bx, idx) => {
-      const legOff = idx === 0 ? stride * 0.6 : -stride * 0.6;
-      drawRoundedRect(ctx, bx - 9 + legOff, 124, 9, 46, 3, '#1f1014');
-      drawRoundedRect(ctx, bx + 1 - legOff, 124, 9, 46, 3, '#2b1218');
-      drawRoundedRect(ctx, bx - 14, 72 + sway, 28, 56, 6, '#58111a');
-      // Jagged severed neck stump instead of head!
+    // 2 headless bearers planted firmly at ground y = 382
+    [54, 266].forEach((bx, idx) => {
+      const legOff = idx === 0 ? stride * 0.75 : -stride * 0.75;
+      rRect(ctx, bx - 16 + legOff, 276, 15, 96, 5, '#170a0d', '#090305');
+      rRect(ctx, bx + 2 - legOff, 276, 15, 96, 5, '#241016', '#090305');
+      // Foot bindings touching y = 382
+      rRect(ctx, bx - 19 + legOff, 368, 22, 14, 5, '#2c1519', '#090305');
+      rRect(ctx, bx + legOff * -1, 368, 22, 14, 5, '#2c1519', '#090305');
+
+      const coatG = ctx.createLinearGradient(bx - 24, 152, bx + 24, 282);
+      coatG.addColorStop(0, '#7f1d1d');
+      coatG.addColorStop(1, '#3b0712');
+      rRect(ctx, bx - 24, 154 + sway, 48, 126, 10, coatG, '#140407', 3);
+
+      // Severed neck stump with dripping dark crimson
       ctx.fillStyle = '#991b1b';
       ctx.beginPath();
-      ctx.ellipse(bx, 71 + sway, 10, 4, 0, 0, Math.PI * 2);
+      ctx.ellipse(bx, 152 + sway, 17, 7, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#ef4444';
-      ctx.fillRect(bx - 4, 73 + sway, 3, 10);
-      ctx.fillRect(bx + 2, 73 + sway, 2, 13);
+      ctx.fillRect(bx - 6, 154 + sway, 4, 20);
+      ctx.fillRect(bx + 3, 154 + sway, 4, 26);
+
+      // Gripping hand raised onto pole
+      rRect(ctx, bx - 8, 214 + sway, 16, 22, 6, '#5c3c3c', '#1c0f0f');
     });
 
-    // Long wooden carrying poles
-    drawRoundedRect(ctx, 14, 104 + sway, 168, 7, 3, '#451a03');
+    // Twin lacquered teak carrying poles
+    rRect(ctx, 18, 218 + sway, 284, 13, 5, '#451a03', '#1c0a00', 2.5);
 
-    // Ornate Lanna crimson & gold roofed palanquin box
-    drawRoundedRect(ctx, 56, 56 + sway, 84, 52, 5, '#7f1d1d');
-    ctx.strokeStyle = '#facc15';
-    ctx.lineWidth = 2.5;
-    ctx.strokeRect(58, 58 + sway, 80, 48);
+    // Ornate Lanna crimson & gold palanquin pavilion
+    const boxG = ctx.createLinearGradient(88, 110, 232, 226);
+    boxG.addColorStop(0, '#991b1b');
+    boxG.addColorStop(1, '#450a0a');
+    rRect(ctx, 88, 116 + sway, 144, 108, 8, boxG, '#eab308', 4);
 
-    // Sweeping Lanna gable roof on palanquin
-    ctx.fillStyle = '#450a0a';
+    // Two-tier Lanna gable roof with gold Chofa finials
+    ctx.fillStyle = '#3b0712';
     ctx.beginPath();
-    ctx.moveTo(46, 58 + sway);
-    ctx.lineTo(98, 28 + sway);
-    ctx.lineTo(150, 58 + sway);
+    ctx.moveTo(68, 118 + sway);
+    ctx.lineTo(160, 52 + sway);
+    ctx.lineTo(252, 118 + sway);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = '#eab308';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 4;
     ctx.stroke();
 
-    // Parted crimson curtains revealing shadowy headless noblewoman silhouette inside
-    drawRoundedRect(ctx, 78, 66 + sway, 40, 38, 3, '#140608');
-    drawRoundedRect(ctx, 85, 74 + sway, 26, 28, 5, '#991b1b');
-    drawRoundedRect(ctx, 90, 74 + sway, 16, 8, 2, '#facc15');
+    // Parted crimson silk curtains revealing golden crown & shadow inside
+    rRect(ctx, 124, 132 + sway, 72, 84, 5, '#120306', '#ca8a04', 2);
+    rRect(ctx, 138, 152 + sway, 44, 62, 8, '#7f1d1d');
+    rRect(ctx, 146, 142 + sway, 28, 14, 3, '#facc15');
     return canvas;
   }
 
   if (kind === 'nuea') {
-    // เหนือ: CMU Fine Arts freshman (mo-hom/indigo denim overshirt + sling camera)
-    drawRoundedRect(ctx, 51 + stride, 122, 13, 52, 4, '#1e293b');
-    drawRoundedRect(ctx, 67 - stride, 122, 13, 52, 4, '#273549');
-    drawRoundedRect(ctx, 49 + stride, 166, 17, 9, 4, '#f1f5f9');
-    drawRoundedRect(ctx, 65 - stride, 166, 17, 9, 4, '#f1f5f9');
+    // เหนือ: CMU Fine Arts freshman — shaded mo-hom indigo denim jacket, satchel camera, shoes touching y = 382!
+    const legL = 86 + stride;
+    const legR = 114 - stride;
+    const jeanG = ctx.createLinearGradient(85, 250, 140, 368);
+    jeanG.addColorStop(0, '#1e293b');
+    jeanG.addColorStop(1, '#0f172a');
+    rRect(ctx, legL, 254, 24, 114, 7, jeanG, '#090d16', 2.5);
+    rRect(ctx, legR, 254, 24, 114, 7, jeanG, '#090d16', 2.5);
+    // Sneakers anchored flush to canvas floor y = 382
+    rRect(ctx, legL - 4, 362, 32, 20, 8, '#f1f5f9', '#1e293b', 2.5);
+    rRect(ctx, legR - 4, 362, 32, 20, 8, '#f8fafc', '#1e293b', 2.5);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(legL - 3, 376, 30, 5);
+    ctx.fillRect(legR - 3, 376, 30, 5);
 
-    drawRoundedRect(ctx, 35 - stride * 0.7, 72 + bob, 11, 36, 5, '#1e3a5f');
-    drawCircle(ctx, 40 - stride * 0.7, 110 + bob, 5, '#e2b28a');
-
-    drawRoundedRect(ctx, 42, 68 + bob, 44, 58, 9, '#2b4c7e');
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(58, 70 + bob, 12, 24);
-    // Camera strap & camera on chest
-    ctx.strokeStyle = '#78350f';
-    ctx.lineWidth = 3;
+    // Back arm swinging opposite stride
+    rRect(ctx, 56 - stride * 0.7, 144 + bob, 20, 82, 9, '#1e3a5f', '#0f172a', 2.5);
+    ctx.fillStyle = '#dfa97e';
     ctx.beginPath();
-    ctx.moveTo(45, 70 + bob);
-    ctx.lineTo(78, 116 + bob);
+    ctx.arc(66 - stride * 0.7, 232 + bob, 9.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Shaded indigo Lanna mo-hom overshirt over white tee
+    const shirtG = ctx.createLinearGradient(72, 134, 152, 260);
+    shirtG.addColorStop(0, '#365f9c');
+    shirtG.addColorStop(0.55, '#254473');
+    shirtG.addColorStop(1, '#172b4d');
+    rRect(ctx, 70, 136 + bob, 84, 122, 16, shirtG, '#0f172a', 3);
+    rRect(ctx, 98, 138 + bob, 28, 66, 6, '#f8fafc');
+    // Traditional pocket & collar stitches
+    ctx.strokeStyle = 'rgba(191, 219, 254, 0.35)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(79, 174 + bob, 18, 22);
+
+    // Leather camera strap + mirrorless camera
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(76, 140 + bob);
+    ctx.lineTo(140, 232 + bob);
     ctx.stroke();
-    drawRoundedRect(ctx, 64, 96 + bob, 16, 12, 3, '#0f172a');
-    drawCircle(ctx, 72, 102 + bob, 4, '#38bdf8');
+    rRect(ctx, 114, 198 + bob, 32, 22, 5, '#0f172a', '#475569', 2);
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(130, 209 + bob, 7.5, 0, Math.PI * 2);
+    ctx.fill();
 
-    drawRoundedRect(ctx, 82 + stride * 0.7, 72 + bob, 11, 36, 5, '#1e3a5f');
-    drawCircle(ctx, 87 + stride * 0.7, 110 + bob, 5, '#e2b28a');
+    // Front arm
+    rRect(ctx, 148 + stride * 0.7, 144 + bob, 20, 82, 9, '#2b4c7e', '#0f172a', 2.5);
+    ctx.fillStyle = '#e7b892';
+    ctx.beginPath();
+    ctx.arc(158 + stride * 0.7, 232 + bob, 9.5, 0, Math.PI * 2);
+    ctx.fill();
 
-    // Neck & head
-    drawRoundedRect(ctx, 59, 58 + bob, 10, 14, 3, '#cfa078');
-    drawCircle(ctx, 64, 44 + bob, 16, '#e7b892');
+    drawShadedHead(ctx, cx, 86 + bob, 32, '#f2cab0', '#cf9c74');
+    // Layered textured dark hair
     ctx.fillStyle = '#18181b';
     ctx.beginPath();
-    ctx.ellipse(64, 33 + bob, 17, 10, 0, Math.PI, Math.PI * 2);
+    ctx.ellipse(cx, 62 + bob, 34, 22, 0, Math.PI * 0.92, Math.PI * 2.08);
     ctx.fill();
-    drawCircle(ctx, 59, 44 + bob, 2.3, '#111827');
-    drawCircle(ctx, 69, 44 + bob, 2.3, '#111827');
+    ctx.beginPath();
+    ctx.moveTo(cx - 32, 72 + bob);
+    ctx.quadraticCurveTo(cx, 52 + bob, cx + 32, 72 + bob);
+    ctx.fill();
     return canvas;
   }
 
   if (kind === 'monk_lanna') {
-    // พระครูบาวัดเชิงดอย: deep earthy ochre Lanna monastic robes
-    drawRoundedRect(ctx, 42, 66 + bob, 44, 106, 8, '#7c2d12');
-    drawRoundedRect(ctx, 42, 66 + bob, 44, 38, 6, '#9a3412');
-    ctx.strokeStyle = '#c2410c';
-    ctx.lineWidth = 5;
+    // พระครูบาวัดเชิงดอย: rich saffron-ochre Lanna pleated robes + bare sandals grounded at y = 382
+    rRect(ctx, 84, 362, 24, 18, 5, '#78350f', '#291509', 2);
+    rRect(ctx, 116, 362, 24, 18, 5, '#78350f', '#291509', 2);
+    const robeG = ctx.createLinearGradient(68, 134, 156, 368);
+    robeG.addColorStop(0, '#c2410c');
+    robeG.addColorStop(0.5, '#9a3412');
+    robeG.addColorStop(1, '#5c1d0c');
+    rRect(ctx, 68, 136 + bob, 88, 232, 16, robeG, '#2e0d05', 3);
+    // Monastic draped fold sash (ห่มดองล้านนา)
+    ctx.strokeStyle = '#ea580c';
+    ctx.lineWidth = 11;
     ctx.beginPath();
-    ctx.moveTo(44, 68 + bob);
-    ctx.lineTo(84, 128 + bob);
+    ctx.moveTo(72, 140 + bob);
+    ctx.lineTo(152, 272 + bob);
     ctx.stroke();
-    drawRoundedRect(ctx, 58, 56 + bob, 12, 13, 3, '#c8966e');
-    drawCircle(ctx, 64, 42 + bob, 16, '#d9ab84');
-    drawCircle(ctx, 59, 42 + bob, 2.1, '#1c1917');
-    drawCircle(ctx, 69, 42 + bob, 2.1, '#1c1917');
+    ctx.strokeStyle = 'rgba(254, 215, 170, 0.35)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(92, 200 + bob);
+    ctx.lineTo(86, 355 + bob);
+    ctx.moveTo(132, 225 + bob);
+    ctx.lineTo(136, 355 + bob);
+    ctx.stroke();
+    drawShadedHead(ctx, cx, 84 + bob, 32, '#e2b38c', '#ba865c');
     return canvas;
   }
 
   if (kind === 'nan_guard') {
-    // ลุงหนาน: Northern guard in traditional indigo mo-hom shirt + checkered pha-kao-ma waist sash
-    drawRoundedRect(ctx, 50 + stride, 124, 13, 48, 4, '#111827');
-    drawRoundedRect(ctx, 66 - stride, 124, 13, 48, 4, '#1f2937');
-    drawRoundedRect(ctx, 41, 68 + bob, 46, 58, 8, '#1e3a8a');
-    drawRoundedRect(ctx, 41, 110 + bob, 46, 12, 2, '#b91c1c');
-    drawRoundedRect(ctx, 58, 58 + bob, 12, 12, 3, '#b8845c');
-    drawCircle(ctx, 64, 44 + bob, 16, '#c7956d');
-    ctx.fillStyle = '#9ca3af';
+    // ลุงหนาน: Indigo mo-hom tunic, checkered red-black pha kao ma sash, guard boots grounded at y = 382
+    rRect(ctx, 84 + stride, 256, 25, 110, 6, '#111827', '#030712', 2.5);
+    rRect(ctx, 115 - stride, 256, 25, 110, 6, '#1f2937', '#030712', 2.5);
+    rRect(ctx, 80 + stride, 362, 33, 20, 7, '#0f172a', '#020617', 2.5);
+    rRect(ctx, 111 - stride, 362, 33, 20, 7, '#0f172a', '#020617', 2.5);
+
+    const tunicG = ctx.createLinearGradient(68, 134, 156, 260);
+    tunicG.addColorStop(0, '#1e3a8a');
+    tunicG.addColorStop(1, '#0f172a');
+    rRect(ctx, 68, 136 + bob, 88, 126, 14, tunicG, '#090d16', 3);
+    rRect(ctx, 68, 228 + bob, 88, 24, 4, '#b91c1c', '#450a0a', 2); // Pha kao ma waist sash
+    rRect(ctx, 50, 146 + bob, 18, 78, 8, '#172554', '#090d16', 2);
+    rRect(ctx, 156, 146 + bob, 18, 78, 8, '#172554', '#090d16', 2);
+
+    drawShadedHead(ctx, cx, 86 + bob, 32, '#d9ab84', '#a87650');
+    // Silver salt-and-pepper hair & mustache
+    ctx.fillStyle = '#cbd5e1';
     ctx.beginPath();
-    ctx.ellipse(64, 33 + bob, 17, 10, 0, Math.PI, Math.PI * 2);
+    ctx.ellipse(cx, 62 + bob, 34, 20, 0, Math.PI * 0.92, Math.PI * 2.08);
     ctx.fill();
-    drawCircle(ctx, 59, 44 + bob, 2.2, '#111827');
-    drawCircle(ctx, 69, 44 + bob, 2.2, '#111827');
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(cx - 12, 97 + bob);
+    ctx.lineTo(cx + 12, 97 + bob);
+    ctx.stroke();
     return canvas;
   }
 
   if (kind === 'mae_ka_kad') {
-    // แม่คำปัน: Lanna kad-mua vendor in woven Sinh skirt & white cotton blouse
-    drawRoundedRect(ctx, 46, 114 + bob, 36, 56, 4, '#701a75');
-    ctx.fillStyle = '#f59e0b';
-    ctx.fillRect(46, 152 + bob, 36, 6);
-    drawRoundedRect(ctx, 42, 68 + bob, 44, 48, 8, '#fef3c7');
-    drawRoundedRect(ctx, 58, 58 + bob, 12, 12, 3, '#cf9d76');
-    drawCircle(ctx, 64, 44 + bob, 15, '#e2b28a');
+    // แม่คำปัน: Embroidered purple-gold Sinh skirt, cream traditional Lanna blouse, tied hair bun
+    rRect(ctx, 84, 362, 24, 20, 6, '#7c2d12', '#291509', 2);
+    rRect(ctx, 116, 362, 24, 20, 6, '#7c2d12', '#291509', 2);
+    const sinhG = ctx.createLinearGradient(74, 226, 150, 364);
+    sinhG.addColorStop(0, '#701a75');
+    sinhG.addColorStop(1, '#4a044e');
+    rRect(ctx, 74, 228 + bob, 76, 138, 10, sinhG, '#2e022f', 3);
+    // Gold woven Teen Jok hem
+    rRect(ctx, 74, 330 + bob, 76, 20, 2, '#f59e0b');
+    rRect(ctx, 68, 136 + bob, 88, 98, 14, '#fef3c7', '#92400e', 2.5);
+    rRect(ctx, 52, 146 + bob, 17, 74, 8, '#fde68a', '#92400e', 2);
+    rRect(ctx, 155, 146 + bob, 17, 74, 8, '#fde68a', '#92400e', 2);
+    drawShadedHead(ctx, cx, 86 + bob, 31, '#efcaa8', '#c6926a');
     ctx.fillStyle = '#18181b';
     ctx.beginPath();
-    ctx.ellipse(64, 34 + bob, 16, 10, 0, Math.PI, Math.PI * 2);
+    ctx.ellipse(cx, 62 + bob, 32, 20, 0, Math.PI * 0.9, Math.PI * 2.1);
     ctx.fill();
-    drawCircle(ctx, 64, 24 + bob, 7, '#18181b');
-    drawCircle(ctx, 59, 44 + bob, 2.1, '#111827');
-    drawCircle(ctx, 69, 44 + bob, 2.1, '#111827');
+    ctx.beginPath();
+    ctx.arc(cx, 44 + bob, 13, 0, Math.PI * 2);
+    ctx.fill();
     return canvas;
   }
 
   if (kind === 'senior_ploy') {
-    // พี่พลอย: senior Fine Arts student in university skirt & blouse + cream cardigan
-    drawRoundedRect(ctx, 48, 116 + bob, 32, 54, 4, '#18181b');
-    drawRoundedRect(ctx, 43, 68 + bob, 42, 50, 8, '#fde68a');
-    drawRoundedRect(ctx, 58, 58 + bob, 12, 12, 3, '#dfb08a');
-    drawCircle(ctx, 64, 44 + bob, 15, '#f2c7a5');
-    ctx.fillStyle = '#27272a';
-    drawRoundedRect(ctx, 47, 29 + bob, 34, 40, 12, '#27272a');
-    drawCircle(ctx, 64, 45 + bob, 13, '#f2c7a5');
-    drawCircle(ctx, 59, 44 + bob, 2.1, '#111827');
-    drawCircle(ctx, 69, 44 + bob, 2.1, '#111827');
+    // พี่พลอย: Pleated student skirt, white blouse + cream cardigan, long straight hair, loafers at y = 382
+    rRect(ctx, 85, 344, 18, 24, 4, '#e2b28a');
+    rRect(ctx, 121, 344, 18, 24, 4, '#e2b28a');
+    rRect(ctx, 81, 364, 26, 18, 6, '#18181b', '#020617', 2);
+    rRect(ctx, 117, 364, 26, 18, 6, '#18181b', '#020617', 2);
+    rRect(ctx, 78, 228 + bob, 68, 122, 10, '#18181b', '#09090b', 3);
+    rRect(ctx, 70, 136 + bob, 84, 98, 14, '#fde68a', '#78350f', 2.5);
+    rRect(ctx, 98, 138 + bob, 28, 72, 4, '#ffffff');
+    // Hair back drape before face
+    rRect(ctx, 74, 54 + bob, 76, 112, 24, '#18181b');
+    drawShadedHead(ctx, cx, 86 + bob, 30, '#f7d5bc', '#d4a37d');
     return canvas;
   }
 
-  // 'jao_nang': Spirit of Jao Nang Bua Kham in crimson & gold Lanna royal dress
-  drawRoundedRect(ctx, 44, 110 + bob, 40, 66, 4, '#7f1d1d');
-  ctx.fillStyle = '#facc15';
-  ctx.fillRect(44, 160 + bob, 40, 8);
-  drawRoundedRect(ctx, 42, 66 + bob, 44, 46, 8, '#991b1b');
+  // 'jao_nang': Spirit of Jao Nang Bua Kham — ghostly crimson & gold Lanna royal attire, glowing ruby eyes
+  const ghostBodyG = ctx.createLinearGradient(72, 130, 152, 376);
+  ghostBodyG.addColorStop(0, '#991b1b');
+  ghostBodyG.addColorStop(0.65, '#450a0a');
+  ghostBodyG.addColorStop(1, 'rgba(69, 10, 10, 0.25)');
+  rRect(ctx, 74, 222 + bob, 76, 156, 10, ghostBodyG, '#7f1d1d', 2.5);
+  rRect(ctx, 74, 336 + bob, 76, 16, 2, '#facc15');
+  rRect(ctx, 68, 134 + bob, 88, 94, 14, '#991b1b', '#450a0a', 3);
   ctx.strokeStyle = '#fde047';
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 7;
   ctx.beginPath();
-  ctx.moveTo(45, 68 + bob);
-  ctx.lineTo(83, 110 + bob);
+  ctx.moveTo(74, 138 + bob);
+  ctx.lineTo(148, 222 + bob);
   ctx.stroke();
-  drawCircle(ctx, 64, 43 + bob, 15, '#e2e8f0');
-  ctx.fillStyle = '#0f172a';
+
+  rRect(ctx, 72, 50 + bob, 80, 116, 26, '#09090b');
+  drawShadedHead(ctx, cx, 84 + bob, 31, '#e2e8f0', '#94a3b8', '#ef4444');
+  // Hair bun + gold jade hairpin glowing above her head
+  ctx.fillStyle = '#09090b';
   ctx.beginPath();
-  ctx.ellipse(64, 32 + bob, 16, 10, 0, Math.PI, Math.PI * 2);
+  ctx.arc(cx, 44 + bob, 14, 0, Math.PI * 2);
   ctx.fill();
-  drawCircle(ctx, 64, 21 + bob, 8, '#0f172a');
   ctx.strokeStyle = '#facc15';
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = 5;
   ctx.beginPath();
-  ctx.moveTo(56, 22 + bob);
-  ctx.lineTo(74, 18 + bob);
+  ctx.moveTo(cx - 22, 46 + bob);
+  ctx.lineTo(cx + 26, 36 + bob);
   ctx.stroke();
-  drawCircle(ctx, 59, 43 + bob, 2.4, '#ef4444');
-  drawCircle(ctx, 69, 43 + bob, 2.4, '#ef4444');
   return canvas;
 }
 

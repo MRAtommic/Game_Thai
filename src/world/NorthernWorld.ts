@@ -3,33 +3,78 @@ import { Ch5CharacterKind, createCh5CharacterTexture } from '../art/Chapter5Spri
 import { Ch5RoomId } from '../data/chapter5Data';
 import { TimePeriod, WeatherType } from '../types';
 import { getQualityPreset } from '../ui/SettingsMenu';
-import { build25DStreetTree } from './NatureModels';
+import {
+  buildNorthernInteriors,
+  buildNorthernLandmarks,
+  NorthernLandmarkHandles,
+} from './NorthernArchitecture';
 
 export const CH5_MIN_X = -116.0;
 export const CH5_MAX_X = 132.0;
 
-function makeSignTexture(bg: string, border: string, textCol: string, line1: string, line2?: string): THREE.CanvasTexture {
+function makeGlowHaloTexture(innerColor: string, outerRgba: string): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 84;
+  c.width = 128;
+  c.height = 128;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 256, 84);
-  ctx.strokeStyle = border;
-  ctx.lineWidth = 4;
-  ctx.strokeRect(4, 4, 248, 76);
-  ctx.fillStyle = textCol;
-  ctx.font = 'bold 21px "IBM Plex Sans Thai", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(line1, 128, line2 ? 28 : 42);
-  if (line2) {
-    ctx.font = '14px "IBM Plex Sans Thai", sans-serif';
-    ctx.fillText(line2, 128, 58);
-  }
+  const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+  grad.addColorStop(0, innerColor);
+  grad.addColorStop(0.45, outerRgba);
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+/** Soft feathered volumetric flashlight beam (zero hard edges or cone ring artifacts). */
+function makeFeatheredBeamTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 128;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, 256, 128);
+
+  const grad = ctx.createLinearGradient(0, 64, 256, 64);
+  grad.addColorStop(0, 'rgba(255, 248, 210, 0.55)');
+  grad.addColorStop(0.18, 'rgba(254, 240, 168, 0.28)');
+  grad.addColorStop(0.55, 'rgba(254, 230, 140, 0.09)');
+  grad.addColorStop(1, 'rgba(254, 220, 120, 0)');
+
+  // Tapered soft beam silhouette masked cleanly inside canvas bounds
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(4, 58);
+  ctx.lineTo(248, 6);
+  ctx.lineTo(248, 122);
+  ctx.lineTo(4, 70);
+  ctx.closePath();
+  ctx.clip();
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 128);
+
+  // Soft vertical edge feather mask so beam borders dissolve organically
+  const edgeMask = ctx.createLinearGradient(0, 0, 0, 128);
+  edgeMask.addColorStop(0, 'rgba(0,0,0,1)');
+  edgeMask.addColorStop(0.28, 'rgba(0,0,0,0)');
+  edgeMask.addColorStop(0.72, 'rgba(0,0,0,0)');
+  edgeMask.addColorStop(1, 'rgba(0,0,0,1)');
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.fillStyle = edgeMask;
+  ctx.fillRect(0, 0, 256, 128);
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeSkyGradientCanvas(): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const c = document.createElement('canvas');
+  c.width = 4;
+  c.height = 256;
+  return [c, c.getContext('2d')!];
 }
 
 export class NorthernWorld {
@@ -39,12 +84,33 @@ export class NorthernWorld {
 
   private outdoorGroup = new THREE.Group();
   private roomGroups = new Map<Exclude<Ch5RoomId, 'outside'>, THREE.Group>();
+  private landmarks!: NorthernLandmarkHandles;
 
-  private playerSprite!: THREE.Sprite;
-  private palanquinSprite!: THREE.Sprite;
+  private playerMesh!: THREE.Mesh;
+  private playerDepthMat!: THREE.MeshDepthMaterial;
+  private playerShadow!: THREE.Mesh;
+  private flashlightBeam!: THREE.Mesh;
+  private flashlightLensGlow!: THREE.Sprite;
+
+  private palanquinGroup = new THREE.Group();
+  private palanquinMesh!: THREE.Mesh;
+  private palanquinDepthMat!: THREE.MeshDepthMaterial;
   private palanquinGlow!: THREE.PointLight;
-  private jaoNangSprite!: THREE.Sprite;
-  private npcSprites = new Map<string, { sprite: THREE.Sprite; kind: Ch5CharacterKind }>();
+  private jaoNangMesh!: THREE.Mesh;
+  private npcMeshes = new Map<string, { mesh: THREE.Mesh; kind: Ch5CharacterKind }>();
+  private ambientWalkers: Array<{
+    mesh: THREE.Mesh;
+    depthMat: THREE.MeshDepthMaterial;
+    kind: Ch5CharacterKind;
+    minX: number;
+    maxX: number;
+    x: number;
+    dir: 1 | -1;
+    speed: number;
+    z: number;
+    curfewHide: boolean;
+    phase: number;
+  }> = [];
   private charFrames = new Map<Ch5CharacterKind, THREE.CanvasTexture[]>();
 
   private flashlight!: THREE.SpotLight;
@@ -53,17 +119,26 @@ export class NorthernWorld {
   private ambientLight!: THREE.AmbientLight;
   private hemiLight!: THREE.HemisphereLight;
   private sunLight!: THREE.DirectionalLight;
+  private fillLight!: THREE.DirectionalLight;
+
+  private skyCanvas!: HTMLCanvasElement;
+  private skyCtx!: CanvasRenderingContext2D;
+  private skyTex!: THREE.CanvasTexture;
+  private skyBackdrop!: THREE.Mesh;
+  private lastSkyPeriod = '';
 
   private sunMesh!: THREE.Mesh;
   private moonMesh!: THREE.Mesh;
+  private celestialHalo!: THREE.Sprite;
   private cloudGroup = new THREE.Group();
   private starsPoints!: THREE.Points;
+  private fireflyPoints!: THREE.Points;
   private rainPoints!: THREE.Points;
   private fogMistGroup = new THREE.Group();
+
   private rothDaengMesh!: THREE.Group;
-  private rothDaengX = -75;
+  private rothDaengX = -52;
   private rothDaengDir = 1;
-  private bikeMesh!: THREE.Group;
 
   private zoomMode: 'ใกล้' | 'พอดี' | 'กว้าง' =
     (localStorage.getItem('reuan_chan_camera_zoom') as 'ใกล้' | 'พอดี' | 'กว้าง') || 'พอดี';
@@ -85,20 +160,20 @@ export class NorthernWorld {
   };
 
   constructor(private canvas: HTMLCanvasElement) {
-    this.camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.2, 260);
+    this.camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.2, 260);
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.18;
     this.renderer.setSize(window.innerWidth, window.innerHeight);
 
-    this.scene.background = new THREE.Color(0x0c1324);
-    this.scene.fog = new THREE.FogExp2(0x101827, 0.014);
+    this.scene.background = new THREE.Color(0x090f1e);
+    this.scene.fog = new THREE.FogExp2(0x0d1528, 0.011);
 
     this.buildLightsAndSky();
     this.loadCharacterTextures();
-    this.buildOutdoorLannaWorld();
-    this.buildInteriorRooms();
-    this.buildRainAndMist();
+    this.buildWorldContents();
+    this.buildAtmosphereParticles();
+    this.enableShadowsGlobally();
 
     this.scene.add(this.outdoorGroup);
     this.applyQuality();
@@ -138,63 +213,299 @@ export class NorthernWorld {
   }
 
   private buildLightsAndSky(): void {
-    this.ambientLight = new THREE.AmbientLight(0xcbd5e1, 0.72);
-    this.hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x334155, 0.65);
-    this.sunLight = new THREE.DirectionalLight(0xfffbeb, 1.35);
-    this.sunLight.position.set(18, 28, 16);
-    this.scene.add(this.ambientLight, this.hemiLight, this.sunLight);
+    this.ambientLight = new THREE.AmbientLight(0xdbeafe, 0.45);
+    this.hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x1e293b, 0.68);
+    this.sunLight = new THREE.DirectionalLight(0xfffbeb, 1.65);
+    this.sunLight.position.set(-80, 24, 18);
+    this.sunLight.shadow.camera.left = -28;
+    this.sunLight.shadow.camera.right = 28;
+    this.sunLight.shadow.camera.top = 20;
+    this.sunLight.shadow.camera.bottom = -16;
+    this.sunLight.shadow.camera.near = 2;
+    this.sunLight.shadow.camera.far = 85;
+    this.sunLight.shadow.bias = -0.0005;
 
-    this.flashlight = new THREE.SpotLight(0xfff7d6, 0, 28, Math.PI / 5.2, 0.45, 1.15);
-    this.flashlight.position.set(0, 1.5, 1.0);
+    this.fillLight = new THREE.DirectionalLight(0x60a5fa, 0.42);
+    this.fillLight.position.set(-20, 12, -18);
+
+    this.scene.add(this.ambientLight, this.hemiLight, this.sunLight, this.sunLight.target, this.fillLight);
+
+    // Wide dramatic SpotLight illuminating real architectural reliefs, trees, pillars & ghosts
+    this.flashlight = new THREE.SpotLight(0xfff4d2, 0, 32, Math.PI / 4.2, 0.72, 1.05);
+    this.flashlight.position.set(0, 1.4, 1.6);
     this.scene.add(this.flashlight, this.flashTarget);
     this.flashlight.target = this.flashTarget;
 
     this.playerFillLight = new THREE.PointLight(0xfde68a, 0.55, 8.5);
     this.scene.add(this.playerFillLight);
 
-    // Sun & Moon
+    // Volumetric gradient sky backdrop
+    [this.skyCanvas, this.skyCtx] = makeSkyGradientCanvas();
+    this.skyTex = new THREE.CanvasTexture(this.skyCanvas);
+    this.skyTex.colorSpace = THREE.SRGBColorSpace;
+    this.skyBackdrop = new THREE.Mesh(
+      new THREE.PlaneGeometry(460, 130),
+      new THREE.MeshBasicMaterial({ map: this.skyTex, depthWrite: false })
+    );
+    this.skyBackdrop.position.set(8, 30, -48);
+    this.scene.add(this.skyBackdrop);
+    this.paintSkyGradient('#020617', '#0f172a', '#1e293b');
+
+    // Sun & Moon + Volumetric Corona Halo
     this.sunMesh = new THREE.Mesh(
       new THREE.SphereGeometry(2.8, 16, 16),
       new THREE.MeshBasicMaterial({ color: 0xfef08a })
     );
     this.moonMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(2.2, 16, 16),
+      new THREE.SphereGeometry(2.3, 16, 16),
       new THREE.MeshBasicMaterial({ color: 0xf8fafc })
     );
-    this.scene.add(this.sunMesh, this.moonMesh);
+    this.celestialHalo = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: makeGlowHaloTexture('rgba(254, 249, 195, 0.85)', 'rgba(251, 191, 36, 0.25)'),
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    this.celestialHalo.scale.set(16, 16, 1);
+    this.scene.add(this.sunMesh, this.moonMesh, this.celestialHalo);
 
-    // Misty northern clouds
-    const cloudMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.9, transparent: true, opacity: 0.75 });
-    for (let i = 0; i < 16; i++) {
+    // Sculpted 3D Dodecahedron Highland Clouds
+    const cloudMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.92, transparent: true, opacity: 0.8 });
+    for (let i = 0; i < 18; i++) {
       const grp = new THREE.Group();
-      const baseX = -115 + i * 17;
+      const baseX = -125 + i * 16;
       for (let b = 0; b < 3; b++) {
-        const puff = new THREE.Mesh(new THREE.SphereGeometry(1.9 + b * 0.45, 10, 8), cloudMat);
-        puff.position.set(b * 1.9 - 1.8, b === 1 ? 0.6 : 0, 0);
-        puff.scale.set(1.5, 0.65, 0.75);
+        const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(1.9 + b * 0.42, 1), cloudMat);
+        puff.position.set(b * 2.0 - 1.9, b === 1 ? 0.55 : 0, 0);
+        puff.scale.set(1.55, 0.62, 0.72);
         grp.add(puff);
       }
-      grp.position.set(baseX, 17 + (i % 3) * 2.2, -32);
+      grp.position.set(baseX, 17.5 + (i % 3) * 2.3, -34);
       this.cloudGroup.add(grp);
     }
     this.scene.add(this.cloudGroup);
 
     // Stars
-    const starPos = new Float32Array(320 * 3);
-    for (let i = 0; i < 320; i++) {
-      starPos[i * 3] = -140 + Math.random() * 290;
-      starPos[i * 3 + 1] = 10 + Math.random() * 26;
-      starPos[i * 3 + 2] = -36 - Math.random() * 20;
+    const starPos = new Float32Array(380 * 3);
+    for (let i = 0; i < 380; i++) {
+      starPos[i * 3] = -150 + Math.random() * 310;
+      starPos[i * 3 + 1] = 11 + Math.random() * 28;
+      starPos[i * 3 + 2] = -40 - Math.random() * 7;
     }
     const starGeo = new THREE.BufferGeometry();
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-    this.starsPoints = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xf8fafc, size: 0.25, transparent: true, opacity: 0.75 }));
+    this.starsPoints = new THREE.Points(
+      starGeo,
+      new THREE.PointsMaterial({ color: 0xf8fafc, size: 0.26, transparent: true, opacity: 0.82 })
+    );
     this.scene.add(this.starsPoints);
   }
 
-  private buildRainAndMist(): void {
-    const rainPos = new Float32Array(360 * 3);
-    for (let i = 0; i < 360; i++) {
+  private paintSkyGradient(topHex: string, midHex: string, horizonHex: string): void {
+    const grad = this.skyCtx.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, topHex);
+    grad.addColorStop(0.55, midHex);
+    grad.addColorStop(1, horizonHex);
+    this.skyCtx.fillStyle = grad;
+    this.skyCtx.fillRect(0, 0, 4, 256);
+    this.skyTex.needsUpdate = true;
+  }
+
+  private createLitCharMesh(kind: Ch5CharacterKind, width: number, height: number): { mesh: THREE.Mesh; depthMat: THREE.MeshDepthMaterial } {
+    const tex = this.charFrames.get(kind)![0];
+    const mat = new THREE.MeshStandardMaterial({
+      map: tex,
+      alphaTest: 0.42,
+      roughness: 0.72,
+      metalness: 0.04,
+      side: THREE.DoubleSide,
+    });
+    const depthMat = new THREE.MeshDepthMaterial({
+      depthPacking: THREE.RGBADepthPacking,
+      map: tex,
+      alphaTest: 0.42,
+    });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.customDepthMaterial = depthMat;
+    return { mesh, depthMat };
+  }
+
+  private buildWorldContents(): void {
+    this.landmarks = buildNorthernLandmarks(this.outdoorGroup);
+    this.roomGroups = buildNorthernInteriors();
+    this.roomGroups.forEach((grp) => {
+      grp.visible = false;
+      this.scene.add(grp);
+    });
+
+    // Dynamic roaming Chiang Mai Red Songthaew along left avenue
+    this.rothDaengMesh = this.buildRoamingSongthaew();
+    this.rothDaengMesh.position.set(this.rothDaengX, 0, 1.35);
+    this.outdoorGroup.add(this.rothDaengMesh);
+
+    // Lit, shadow-casting player character mesh planted flush onto the ground (shoes at bottom pixel!)
+    const pBuild = this.createLitCharMesh('nuea', 1.48, 2.52);
+    this.playerMesh = pBuild.mesh;
+    this.playerDepthMat = pBuild.depthMat;
+    this.playerMesh.position.set(-104, 1.24, 0.45);
+
+    this.playerShadow = new THREE.Mesh(
+      new THREE.CircleGeometry(0.46, 16),
+      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.48, depthWrite: false })
+    );
+    this.playerShadow.rotation.x = -Math.PI / 2;
+    this.playerShadow.scale.set(1.25, 0.68, 1);
+    this.playerShadow.position.set(-104, 0.025, 0.45);
+
+    // Realistic feathered volumetric beam plane + handheld warm lens halo (ZERO plastic cone edges)
+    this.flashlightBeam = new THREE.Mesh(
+      new THREE.PlaneGeometry(8.8, 3.6),
+      new THREE.MeshBasicMaterial({
+        map: makeFeatheredBeamTexture(),
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+      })
+    );
+    this.flashlightBeam.visible = false;
+
+    this.flashlightLensGlow = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: makeGlowHaloTexture('rgba(255, 250, 220, 0.92)', 'rgba(253, 224, 71, 0.25)'),
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    this.flashlightLensGlow.scale.set(0.65, 0.65, 1);
+    this.flashlightLensGlow.visible = false;
+
+    this.scene.add(this.flashlightBeam, this.flashlightLensGlow, this.playerShadow);
+    this.outdoorGroup.add(this.playerMesh);
+
+    // Core story NPCs as lit 2.5D shadow-casting meshes anchored firmly to ground
+    const addNpc = (id: string, kind: Ch5CharacterKind, x: number, z: number) => {
+      const { mesh } = this.createLitCharMesh(kind, 1.48, 2.52);
+      mesh.position.set(x, 1.24, z);
+      this.npcMeshes.set(id, { mesh, kind });
+      this.outdoorGroup.add(mesh);
+    };
+    addNpc('mae_ka', 'mae_ka_kad', -84, -1.8);
+    addNpc('ploy', 'senior_ploy', -60, -1.5);
+    addNpc('nan', 'nan_guard', 38, -1.7);
+    addNpc('monk', 'monk_lanna', 117, -1.8);
+
+    // Living Campus & Market Crowd (11 CMU students & Kad Mua villagers strolling around!)
+    const walkerDefs: Array<{
+      kind: Ch5CharacterKind;
+      minX: number;
+      maxX: number;
+      x: number;
+      dir: 1 | -1;
+      speed: number;
+      z: number;
+      curfewHide: boolean;
+    }> = [
+      { kind: 'senior_ploy', minX: -108, maxX: -94, x: -100, dir: 1, speed: 1.35, z: -2.15, curfewHide: false },
+      { kind: 'nuea', minX: -92, maxX: -76, x: -87, dir: 1, speed: 1.15, z: -2.35, curfewHide: false },
+      { kind: 'mae_ka_kad', minX: -91, maxX: -77, x: -80, dir: -1, speed: 0.9, z: -2.05, curfewHide: false },
+      { kind: 'senior_ploy', minX: -88, maxX: -74, x: -78, dir: -1, speed: 0.0, z: -2.4, curfewHide: false }, // standing market shopper
+      { kind: 'senior_ploy', minX: -66, maxX: -48, x: -55, dir: -1, speed: 1.25, z: -2.2, curfewHide: false },
+      { kind: 'nuea', minX: -64, maxX: -40, x: -49, dir: 1, speed: 1.5, z: -2.45, curfewHide: true },
+      { kind: 'nuea', minX: -46, maxX: -24, x: -33, dir: -1, speed: 1.2, z: -2.25, curfewHide: true },
+      { kind: 'senior_ploy', minX: -17, maxX: -2, x: -11, dir: 1, speed: 1.1, z: -0.4, curfewHide: true }, // Ang Kaew stroller
+      { kind: 'nuea', minX: 14, maxX: 33, x: 24, dir: -1, speed: 1.3, z: -0.35, curfewHide: true }, // East pier student
+      { kind: 'senior_ploy', minX: -4, maxX: 12, x: 3, dir: 1, speed: 1.0, z: -0.5, curfewHide: true }, // Red Bridge dusk walker
+      { kind: 'mae_ka_kad', minX: 39, maxX: 55, x: 44, dir: 1, speed: 0.95, z: -2.2, curfewHide: true },
+    ];
+    walkerDefs.forEach((wd, idx) => {
+      const built = this.createLitCharMesh(wd.kind, 1.42, 2.42);
+      built.mesh.position.set(wd.x, 1.2, wd.z);
+      this.outdoorGroup.add(built.mesh);
+      this.ambientWalkers.push({
+        ...built,
+        ...wd,
+        phase: idx * 0.9,
+      });
+    });
+
+    // 3D Haunted Red Palanquin Procession Assembly (ขบวนผีเสลี่ยง 3 มิติ + แสงสลัวสีเลือด)
+    this.palanquinGroup.position.set(6, 0, -0.55);
+    const palBuild = this.createLitCharMesh('palanquin_ghost', 2.8, 3.36);
+    this.palanquinMesh = palBuild.mesh;
+    this.palanquinDepthMat = palBuild.depthMat;
+    this.palanquinMesh.position.set(0, 1.66, 0);
+
+    const poleMat = new THREE.MeshStandardMaterial({ color: '#450a0a', roughness: 0.7 });
+    [-0.75, 0.75].forEach((pz) => {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 4.6, 8), poleMat);
+      pole.rotation.z = Math.PI / 2;
+      pole.position.set(0, 0.92, pz);
+      this.palanquinGroup.add(pole);
+    });
+    const ghostMist = new THREE.Mesh(
+      new THREE.CircleGeometry(2.5, 16),
+      new THREE.MeshBasicMaterial({ color: '#7f1d1d', transparent: true, opacity: 0.28, depthWrite: false })
+    );
+    ghostMist.rotation.x = -Math.PI / 2;
+    ghostMist.position.y = 0.03;
+
+    this.palanquinGlow = new THREE.PointLight(0xef4444, 0, 16);
+    this.palanquinGlow.position.set(0, 1.9, 1.2);
+    this.palanquinGroup.add(this.palanquinMesh, ghostMist, this.palanquinGlow);
+    this.palanquinGroup.visible = false;
+    this.outdoorGroup.add(this.palanquinGroup);
+
+    // Lady Kamonthip apparition
+    this.jaoNangMesh = this.createLitCharMesh('jao_nang', 1.52, 2.58).mesh;
+    this.jaoNangMesh.position.set(128, 1.32, -1.3);
+    this.jaoNangMesh.visible = false;
+    this.outdoorGroup.add(this.jaoNangMesh);
+  }
+
+  private buildRoamingSongthaew(): THREE.Group {
+    const g = new THREE.Group();
+    const redMat = new THREE.MeshStandardMaterial({ color: '#b91c1c', roughness: 0.35, metalness: 0.22 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.5 });
+    const tireMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.9 });
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.85, 1.7), redMat);
+    body.position.set(-0.1, 0.82, 0);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.14, 1.72), redMat);
+    roof.position.set(-0.75, 1.98, 0);
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.72, 1.62), redMat);
+    cab.position.set(1.2, 1.56, 0);
+    const windshield = new THREE.Mesh(
+      new THREE.BoxGeometry(0.12, 0.52, 1.45),
+      new THREE.MeshStandardMaterial({ color: '#0f172a', metalness: 0.7, roughness: 0.1 })
+    );
+    windshield.position.set(1.78, 1.54, 0);
+    const headLight = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.2, 1.15), new THREE.MeshBasicMaterial({ color: '#fef08a' }));
+    headLight.position.set(1.92, 0.82, 0);
+    g.add(body, roof, cab, windshield, headLight);
+
+    [1.25, -1.25].forEach((wx) => {
+      [-0.86, 0.86].forEach((wz) => {
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.22, 12), tireMat);
+        w.rotation.x = Math.PI / 2;
+        w.position.set(wx, 0.36, wz);
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.24, 8), trimMat);
+        w.add(hub);
+        g.add(w);
+      });
+    });
+    return g;
+  }
+
+  private buildAtmosphereParticles(): void {
+    // Tropical Rain streaks
+    const rainPos = new Float32Array(380 * 3);
+    for (let i = 0; i < 380; i++) {
       rainPos[i * 3] = (Math.random() - 0.5) * 44;
       rainPos[i * 3 + 1] = Math.random() * 14;
       rainPos[i * 3 + 2] = (Math.random() - 0.5) * 14;
@@ -208,420 +519,82 @@ export class NorthernWorld {
     this.rainPoints.visible = false;
     this.scene.add(this.rainPoints);
 
-    // Floating night mist over Ang Kaew & Red Bridge
-    const mistMat = new THREE.MeshBasicMaterial({ color: 0xdbeafe, transparent: true, opacity: 0.14, depthWrite: false });
-    for (let i = 0; i < 12; i++) {
-      const m = new THREE.Mesh(new THREE.SphereGeometry(2.6, 10, 8), mistMat);
-      m.scale.set(2.5, 0.32, 1.1);
-      m.position.set(-22 + i * 5.2, 0.35, -1.6 + (i % 2) * 1.4);
+    // Warm Golden Fireflies around Ang Kaew, Forest & Bodhi Shrine
+    const ffCount = 120;
+    const ffPos = new Float32Array(ffCount * 3);
+    for (let i = 0; i < ffCount; i++) {
+      ffPos[i * 3] = -112 + Math.random() * 242;
+      ffPos[i * 3 + 1] = 0.4 + Math.random() * 3.4;
+      ffPos[i * 3 + 2] = -7 + Math.random() * 8.5;
+    }
+    const ffGeo = new THREE.BufferGeometry();
+    ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
+    this.fireflyPoints = new THREE.Points(
+      ffGeo,
+      new THREE.PointsMaterial({
+        color: 0xfef08a,
+        size: 0.18,
+        transparent: true,
+        opacity: 0.85,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    this.outdoorGroup.add(this.fireflyPoints);
+
+    // Soft feathered night mist over Ang Kaew & Koom moat
+    const mistTex = makeGlowHaloTexture('rgba(219, 234, 254, 0.20)', 'rgba(148, 163, 184, 0.06)');
+    for (let i = 0; i < 14; i++) {
+      const m = new THREE.Sprite(
+        new THREE.SpriteMaterial({ map: mistTex, transparent: true, opacity: 0.44, depthWrite: false })
+      );
+      m.scale.set(9.5, 2.2, 1);
+      m.position.set(-22 + i * 5.6, 0.85, -2.0 + (i % 2) * 1.4);
       this.fogMistGroup.add(m);
     }
     this.outdoorGroup.add(this.fogMistGroup);
   }
 
-  private buildOutdoorLannaWorld(): void {
-    // 1. Doi Suthep Mountain Ridge Silhouette backdrop
-    const mtMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.95 });
-    const mtFarMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.98 });
-    for (let i = 0; i < 9; i++) {
-      const h = 16 + (i % 3) * 6;
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(28 + (i % 2) * 8, h, 6), i % 2 === 0 ? mtMat : mtFarMat);
-      cone.position.set(-125 + i * 32, h * 0.45, -34 - (i % 2) * 8);
-      this.outdoorGroup.add(cone);
-    }
-    // Tiny glowing golden chedi dot high on Doi Suthep
-    const doiLight = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-    doiLight.position.set(18, 16.2, -31);
-    this.outdoorGroup.add(doiLight);
-
-    // 2. Northern Soil / Forest Ground & Campus Road
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(310, 38),
-      new THREE.MeshStandardMaterial({ color: 0x243b24, roughness: 0.92 })
-    );
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    this.outdoorGroup.add(ground);
-
-    const road = new THREE.Mesh(
-      new THREE.PlaneGeometry(290, 5.2),
-      new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 })
-    );
-    road.rotation.x = -Math.PI / 2;
-    road.position.set(5, 0.01, 0.6);
-    road.receiveShadow = true;
-    this.outdoorGroup.add(road);
-
-    // 3. Ang Kaew Reservoir (อ่างแก้ว มช. -18 to +34) & Red Bridge (สะพานแดง)
-    const water = new THREE.Mesh(
-      new THREE.PlaneGeometry(54, 15),
-      new THREE.MeshStandardMaterial({ color: 0x0f4c5c, roughness: 0.18, metalness: 0.42 })
-    );
-    water.rotation.x = -Math.PI / 2;
-    water.position.set(8, 0.03, -8.8);
-    this.outdoorGroup.add(water);
-
-    // Stream flowing under the Red Bridge at x = 6
-    const stream = new THREE.Mesh(
-      new THREE.PlaneGeometry(11, 14),
-      new THREE.MeshStandardMaterial({ color: 0x164e63, roughness: 0.2 })
-    );
-    stream.rotation.x = -Math.PI / 2;
-    stream.position.set(6, 0.02, 0.8);
-    this.outdoorGroup.add(stream);
-
-    // Iconic Red Bridge (สะพานแดง) spanning x = -1 .. +13
-    const bridgeDeck = new THREE.Mesh(
-      new THREE.BoxGeometry(14.5, 0.35, 4.4),
-      new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.7 })
-    );
-    bridgeDeck.position.set(6, 0.25, 0.5);
-    this.outdoorGroup.add(bridgeDeck);
-    for (let rx = -0.5; rx <= 12.5; rx += 2.6) {
-      const postF = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.3, 0.24), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
-      postF.position.set(rx, 0.9, 2.5);
-      const postB = postF.clone();
-      postB.position.z = -1.5;
-      this.outdoorGroup.add(postF, postB);
-    }
-    const railF = new THREE.Mesh(new THREE.BoxGeometry(14.2, 0.18, 0.18), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
-    railF.position.set(6, 1.45, 2.5);
-    const railB = railF.clone();
-    railB.position.z = -1.5;
-    this.outdoorGroup.add(railF, railB);
-    this.addSignBoard(6, 2.6, -1.7, '#7f1d1d', '#fca5a5', '#fef2f2', 'สะพานแดงอ่างแก้ว', 'เขตตำนานคืนเข้าพรรษา');
-
-    // 4. Kad Mua Night Market & CMU Dorm Building (-112 .. -72)
-    this.buildDormBuilding(-104);
-    this.buildKadMuaMarket(-84);
-
-    // 5. Clock Roundabout & Sala Tham White-Gold Pavilion (-56 .. -36)
-    this.buildSalaTham(-44);
-
-    // 6. Chiang Mai Red Songthaew (รถแดงเชียงใหม่) at -66 (plus moving twin!)
-    this.rothDaengMesh = this.buildRedSongthaew();
-    this.rothDaengMesh.position.set(this.rothDaengX, 0, -2.5);
-    this.outdoorGroup.add(this.rothDaengMesh);
-    const parkedRedTruck = this.buildRedSongthaew();
-    parkedRedTruck.position.set(-70, 0, -3.5);
-    this.outdoorGroup.add(parkedRedTruck);
-    this.addSignBoard(-70, 2.5, -2.2, '#7f1d1d', '#fde047', '#fef3c7', 'ท่ารถแดง มช.', 'นั่งข้ามจุดได้ฟรี');
-
-    // 7. Lanna Campus History Museum (+44) & Brick Archway ประตูโขง (+68)
-    this.buildLannaMuseum(46);
-    this.buildLannaArchway(70);
-
-    // 8. Koom Palace (คุ้มหลวงเจ้านางเรือนกาแล +94) & Wat Chedi (+118) & Bodhi Burial Mound (+128)
-    this.buildKoomPalace(94);
-    this.buildWatChedi(118);
-    this.buildBodhiMound(128);
-
-    // 9. Northern Lanterns (โคมล้านนา) + Trees along the entire campus road
-    const treeMat = [-110, -64, -30, -14, 24, 58, 79, 108];
-    treeMat.forEach((tx, idx) => {
-      const t = build25DStreetTree({ scale: 1 + (idx % 2) * 0.25 });
-      t.position.set(tx, 0, -4.8 - (idx % 2) * 1.4);
-      this.outdoorGroup.add(t);
-    });
-
-    [-92, -50, -18, 18, 52, 84, 112].forEach((lx) => {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 3.6, 8), new THREE.MeshStandardMaterial({ color: 0x3f2e21 }));
-      post.position.set(lx, 1.8, -2.2);
-      const lantern = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.28, 0.22, 0.72, 6),
-        new THREE.MeshBasicMaterial({ color: 0xfde047 })
-      );
-      lantern.position.set(lx, 3.25, -1.9);
-      this.outdoorGroup.add(post, lantern);
-    });
-
-    // 10. Parked bicycle near dorm (-98)
-    this.bikeMesh = this.buildBicycleProp();
-    this.bikeMesh.position.set(-98, 0, -1.3);
-    this.outdoorGroup.add(this.bikeMesh);
-
-    // 11. Characters & Ghosts
-    this.playerSprite = this.makeCharSprite('nuea', -104, 1.48);
-    this.outdoorGroup.add(this.playerSprite);
-
-    this.addNpcSprite('mae_ka', 'mae_ka_kad', -84, 1.42, -1.8);
-    this.addNpcSprite('ploy', 'senior_ploy', -60, 1.42, -1.5);
-    this.addNpcSprite('nan', 'nan_guard', 38, 1.44, -1.7);
-    this.addNpcSprite('monk', 'monk_lanna', 117, 1.46, -1.8);
-
-    // Red Palanquin Ghost Procession (ขบวนผีเสลี่ยง / ขบวนแดง)
-    this.palanquinSprite = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: this.charFrames.get('palanquin_ghost')![0], transparent: true })
-    );
-    this.palanquinSprite.scale.set(2.95, 2.85, 1);
-    this.palanquinSprite.position.set(6, 1.55, -0.6);
-    this.palanquinSprite.visible = false;
-    this.palanquinGlow = new THREE.PointLight(0xef4444, 0, 14);
-    this.palanquinGlow.position.set(6, 1.8, 0.5);
-    this.outdoorGroup.add(this.palanquinSprite, this.palanquinGlow);
-
-    // Jao Nang spirit silhouette for climax
-    this.jaoNangSprite = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: this.charFrames.get('jao_nang')![0], transparent: true })
-    );
-    this.jaoNangSprite.scale.set(1.75, 2.65, 1);
-    this.jaoNangSprite.position.set(128, 1.45, -1.3);
-    this.jaoNangSprite.visible = false;
-    this.outdoorGroup.add(this.jaoNangSprite);
-  }
-
-  private addSignBoard(
-    x: number,
-    y: number,
-    z: number,
-    bg: string,
-    border: string,
-    textCol: string,
-    l1: string,
-    l2?: string
-  ): void {
-    const tex = makeSignTexture(bg, border, textCol, l1, l2);
-    const sign = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.2, 1.05),
-      new THREE.MeshBasicMaterial({ map: tex })
-    );
-    sign.position.set(x, y, z);
-    this.outdoorGroup.add(sign);
-  }
-
-  private buildDormBuilding(cx: number): void {
-    const wall = new THREE.Mesh(
-      new THREE.BoxGeometry(12, 6.2, 5.2),
-      new THREE.MeshStandardMaterial({ color: 0xe2d8c5, roughness: 0.8 })
-    );
-    wall.position.set(cx, 3.1, -6.5);
-    wall.castShadow = true;
-    const roof = new THREE.Mesh(
-      new THREE.ConeGeometry(8.8, 2.4, 4),
-      new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.75 })
-    );
-    roof.rotation.y = Math.PI / 4;
-    roof.position.set(cx, 7.3, -6.5);
-    const door = new THREE.Mesh(
-      new THREE.BoxGeometry(1.8, 2.6, 0.2),
-      new THREE.MeshStandardMaterial({ color: 0x451a03 })
-    );
-    door.position.set(cx, 1.3, -3.85);
-    this.outdoorGroup.add(wall, roof, door);
-    this.addSignBoard(cx, 3.2, -3.7, '#1e293b', '#e0a94c', '#fef3c7', 'หอพักนักศึกษา มช.', 'ห้อง 108 [E] เข้าพัก');
-  }
-
-  private buildKadMuaMarket(cx: number): void {
-    const stall = new THREE.Mesh(
-      new THREE.BoxGeometry(7.2, 2.6, 3.2),
-      new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 })
-    );
-    stall.position.set(cx, 1.3, -5.2);
-    const awning = new THREE.Mesh(
-      new THREE.BoxGeometry(8.0, 0.25, 3.8),
-      new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.7 })
-    );
-    awning.rotation.x = 0.2;
-    awning.position.set(cx, 2.9, -4.6);
-    this.outdoorGroup.add(stall, awning);
-    this.addSignBoard(cx, 3.6, -3.1, '#451a03', '#f59e0b', '#fef3c7', 'กาดหมั้วคัวแลง', 'ข้าวซอย • ไส้อั่ว • ยาดม');
-  }
-
-  private buildSalaTham(cx: number): void {
-    const base = new THREE.Mesh(
-      new THREE.BoxGeometry(11.5, 0.7, 6.2),
-      new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 })
-    );
-    base.position.set(cx, 0.35, -6.4);
-    const hall = new THREE.Mesh(
-      new THREE.BoxGeometry(9.6, 4.4, 4.8),
-      new THREE.MeshStandardMaterial({ color: 0xfefce8, roughness: 0.7 })
-    );
-    hall.position.set(cx, 2.8, -6.4);
-    const roof = new THREE.Mesh(
-      new THREE.ConeGeometry(8.2, 3.2, 4),
-      new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.65 })
-    );
-    roof.rotation.y = Math.PI / 4;
-    roof.position.set(cx, 6.5, -6.4);
-    this.outdoorGroup.add(base, hall, roof);
-    this.addSignBoard(cx, 3.3, -3.7, '#1e293b', '#facc15', '#fef3c7', 'ศาลาธรรม มช.', 'จุดหลบภัยศักดิ์สิทธิ์');
-  }
-
-  private buildLannaMuseum(cx: number): void {
-    const body = new THREE.Mesh(
-      new THREE.BoxGeometry(9.5, 4.6, 4.8),
-      new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.8 })
-    );
-    body.position.set(cx, 2.3, -6.2);
-    const roof = new THREE.Mesh(
-      new THREE.ConeGeometry(7.6, 2.6, 4),
-      new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.7 })
-    );
-    roof.rotation.y = Math.PI / 4;
-    roof.position.set(cx, 5.8, -6.2);
-    const door = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.6, 0.2), new THREE.MeshStandardMaterial({ color: 0x291509 }));
-    door.position.set(cx, 1.3, -3.75);
-    this.outdoorGroup.add(body, roof, door);
-    this.addSignBoard(cx, 3.2, -3.6, '#271a12', '#d97706', '#fef3c7', 'หอจดหมายเหตุล้านนา', 'กด [E] เข้าชมคลังเอกสาร');
-  }
-
-  private buildLannaArchway(cx: number): void {
-    const colMat = new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.85 });
-    const leftP = new THREE.Mesh(new THREE.BoxGeometry(1.1, 4.4, 1.6), colMat);
-    leftP.position.set(cx - 2.2, 2.2, -0.4);
-    const rightP = leftP.clone();
-    rightP.position.x = cx + 2.2;
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(3.8, 2.4, 4), new THREE.MeshStandardMaterial({ color: 0x5c2410 }));
-    cap.rotation.y = Math.PI / 4;
-    cap.position.set(cx, 5.4, -0.4);
-    this.outdoorGroup.add(leftP, rightP, cap);
-    this.addSignBoard(cx, 4.2, 0.55, '#450a0a', '#facc15', '#fef3c7', 'ประตูโขงคุ้มหลวง', 'เขตโบราณสถานต้องห้ามหลัง 20:00');
-  }
-
-  private buildKoomPalace(cx: number): void {
-    // Authentic Lanna Koom Reuan Kalae (คุ้มเรือนกาแล) with crossed V-horns on gable!
-    const stilts = new THREE.Mesh(new THREE.BoxGeometry(11.6, 1.5, 5.6), new THREE.MeshStandardMaterial({ color: 0x3b2314 }));
-    stilts.position.set(cx, 0.75, -6.6);
-    const body = new THREE.Mesh(new THREE.BoxGeometry(11.2, 4.0, 5.2), new THREE.MeshStandardMaterial({ color: 0x5c2d16, roughness: 0.8 }));
-    body.position.set(cx, 3.5, -6.6);
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(8.8, 3.0, 4), new THREE.MeshStandardMaterial({ color: 0x2b170b }));
-    roof.rotation.y = Math.PI / 4;
-    roof.position.set(cx, 7.0, -6.6);
-    // Kalae crossed wooden roof horns (กาแล)
-    const hornMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.5 });
-    const h1 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.9, 0.22), hornMat);
-    h1.position.set(cx - 0.35, 8.3, -6.6);
-    h1.rotation.z = -0.48;
-    const h2 = h1.clone();
-    h2.position.x = cx + 0.35;
-    h2.rotation.z = 0.48;
-    const door = new THREE.Mesh(new THREE.BoxGeometry(1.9, 2.7, 0.25), new THREE.MeshStandardMaterial({ color: 0x7f1d1d }));
-    door.position.set(cx, 2.8, -3.9);
-    this.outdoorGroup.add(stilts, body, roof, h1, h2, door);
-    this.addSignBoard(cx, 3.4, -3.6, '#450a0a', '#eab308', '#fef3c7', 'คุ้มหลวงเจ้านางบัวคำ', 'กด [E] ไขกุญแจเข้าคุ้มเก่า');
-  }
-
-  private buildWatChedi(cx: number): void {
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.35, metalness: 0.65 });
-    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
-    const base = new THREE.Mesh(new THREE.BoxGeometry(6.2, 1.4, 6.2), whiteMat);
-    base.position.set(cx, 0.7, -7.2);
-    const bell = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.4, 3.6, 12), goldMat);
-    bell.position.set(cx, 3.2, -7.2);
-    const spire = new THREE.Mesh(new THREE.ConeGeometry(1.2, 3.4, 12), goldMat);
-    spire.position.set(cx, 6.6, -7.2);
-    const hall = new THREE.Mesh(new THREE.BoxGeometry(7.2, 3.8, 4.4), whiteMat);
-    hall.position.set(cx - 4.8, 1.9, -6.4);
-    const hRoof = new THREE.Mesh(new THREE.ConeGeometry(5.6, 2.4, 4), new THREE.MeshStandardMaterial({ color: 0x991b1b }));
-    hRoof.rotation.y = Math.PI / 4;
-    hRoof.position.set(cx - 4.8, 5.0, -6.4);
-    this.outdoorGroup.add(base, bell, spire, hall, hRoof);
-    this.addSignBoard(cx - 4.8, 2.9, -3.9, '#1e293b', '#facc15', '#fef3c7', 'วัดพระธาตุเชิงดอย', 'กด [E] เข้ากราบพระครูบา');
-  }
-
-  private buildBodhiMound(cx: number): void {
-    const mound = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.6, 3.8, 1.0, 12),
-      new THREE.MeshStandardMaterial({ color: 0x3f2e21, roughness: 0.95 })
-    );
-    mound.position.set(cx, 0.5, -4.4);
-    const tree = build25DStreetTree({ scale: 1.55 });
-    tree.position.set(cx, 0.7, -5.2);
-    const lantern = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.24, 0.24, 0.65, 8),
-      new THREE.MeshBasicMaterial({ color: 0xef4444 })
-    );
-    lantern.position.set(cx, 2.6, -4.0);
-    this.outdoorGroup.add(mound, tree, lantern);
-    this.addSignBoard(cx, 2.0, -2.5, '#1c1917', '#ef4444', '#fecaca', 'เนินดินต้นโพธิ์โบราณ', 'จุดฝังร่วมขบวนเสลี่ยง');
-  }
-
-  private buildRedSongthaew(): THREE.Group {
-    const g = new THREE.Group();
-    const redMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.45 });
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.5 });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.35, 1.85), redMat);
-    body.position.set(0, 0.95, 0);
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.95, 1.75), roofMat);
-    roof.position.set(-0.6, 1.95, 0);
-    const cab = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.05, 1.7), redMat);
-    cab.position.set(1.4, 1.55, 0);
-    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111827 });
-    [
-      [-1.3, 0.36, 0.92],
-      [1.3, 0.36, 0.92],
-      [-1.3, 0.36, -0.92],
-      [1.3, 0.36, -0.92],
-    ].forEach(([wx, wy, wz]) => {
-      const w = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.26, 12), wheelMat);
-      w.rotation.x = Math.PI / 2;
-      w.position.set(wx, wy, wz);
-      g.add(w);
-    });
-    g.add(body, roof, cab);
-    return g;
-  }
-
-  private buildBicycleProp(): THREE.Group {
-    const g = new THREE.Group();
-    const mat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.5 });
-    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
-    const w1 = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.05, 8, 16), wheelMat);
-    w1.position.set(-0.55, 0.4, 0);
-    const w2 = w1.clone();
-    w2.position.x = 0.55;
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.1, 0.08), mat);
-    frame.position.set(0, 0.72, 0);
-    g.add(w1, w2, frame);
-    return g;
-  }
-
-  private buildInteriorRooms(): void {
-    const specs: Array<{ id: Exclude<Ch5RoomId, 'outside'>; wallCol: number; floorCol: number; lightCol: number; title: string }> = [
-      { id: 'dorm_room', wallCol: 0x334155, floorCol: 0x5c3a21, lightCol: 0xfef3c7, title: 'หอพัก มช. ห้อง 108' },
-      { id: 'lanna_museum', wallCol: 0x451a03, floorCol: 0x291509, lightCol: 0xfde68a, title: 'หอจดหมายเหตุล้านนา' },
-      { id: 'koom_palace', wallCol: 0x3b0d0c, floorCol: 0x2b130a, lightCol: 0xfca5a5, title: 'คุ้มหลวงเจ้านางบัวคำ' },
-      { id: 'wat_chedi', wallCol: 0x7c2d12, floorCol: 0x92400e, lightCol: 0xfef08a, title: 'พระวิหารวัดเชิงดอย' },
-    ];
-    specs.forEach((sp) => {
-      const grp = new THREE.Group();
-      grp.visible = false;
-      const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 8), new THREE.MeshStandardMaterial({ color: sp.floorCol, roughness: 0.85 }));
-      floor.rotation.x = -Math.PI / 2;
-      const wall = new THREE.Mesh(new THREE.BoxGeometry(16, 5.2, 0.4), new THREE.MeshStandardMaterial({ color: sp.wallCol, roughness: 0.8 }));
-      wall.position.set(0, 2.6, -3.5);
-      const roomLight = new THREE.PointLight(sp.lightCol, 2.2, 22);
-      roomLight.position.set(0, 4.0, 0.5);
-      const doorSign = new THREE.Mesh(
-        new THREE.PlaneGeometry(2.6, 0.9),
-        new THREE.MeshBasicMaterial({ map: makeSignTexture('#1e293b', '#e0a94c', '#fef3c7', sp.title, 'เดินซ้ายสุดเพื่อออก') })
-      );
-      doorSign.position.set(-5.2, 2.4, -3.2);
-      grp.add(floor, wall, roomLight, doorSign);
-      this.roomGroups.set(sp.id, grp);
-      this.scene.add(grp);
-    });
-  }
-
-  private makeCharSprite(kind: Ch5CharacterKind, x: number, y: number): THREE.Sprite {
-    const sp = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: this.charFrames.get(kind)![0], transparent: true })
-    );
-    sp.scale.set(1.7, 2.55, 1);
-    sp.position.set(x, y, 0.4);
-    return sp;
-  }
-
-  private addNpcSprite(id: string, kind: Ch5CharacterKind, x: number, y: number, z: number): void {
-    const sp = this.makeCharSprite(kind, x, y);
-    sp.position.z = z;
-    this.npcSprites.set(id, { sprite: sp, kind });
-    this.outdoorGroup.add(sp);
+  private enableShadowsGlobally(): void {
+    const enableSubtree = (root: THREE.Object3D, isInterior = false) => {
+      root.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          if (
+            obj === this.playerMesh ||
+            obj === this.palanquinMesh ||
+            obj === this.jaoNangMesh ||
+            obj.customDepthMaterial
+          ) {
+            return;
+          }
+          const isTransparent = Array.isArray(obj.material)
+            ? obj.material.some((m) => m.transparent)
+            : Boolean((obj.material as THREE.Material)?.transparent);
+          const isFlat =
+            obj.geometry instanceof THREE.PlaneGeometry ||
+            obj.geometry instanceof THREE.CircleGeometry;
+          const isCeilingCap = isInterior && obj.position.y >= 4.88;
+          obj.castShadow = !isFlat && !isTransparent && !isCeilingCap;
+          obj.receiveShadow = !isTransparent;
+        }
+      });
+    };
+    enableSubtree(this.outdoorGroup, false);
+    this.roomGroups.forEach((g) => enableSubtree(g, true));
+    this.skyBackdrop.castShadow = false;
+    this.flashlightBeam.castShadow = false;
   }
 
   public setZoomFactor(factor: number): void {
     this.zoomFactor = Math.max(0.7, Math.min(1.6, factor));
+  }
+
+  private surfaceHeightAt(x: number): number {
+    if (x < -18.5 || x > 34.5) return 0;
+    if (x >= -0.85 && x <= 12.85) {
+      const t = (x - 6) / 6.85;
+      return 0.64 + Math.max(0, 1 - t * t) * 0.42;
+    }
+    return 0.45;
   }
 
   public getTimePeriod(gameMinutes: number): TimePeriod {
@@ -649,103 +622,183 @@ export class NorthernWorld {
   ): void {
     this.animClock += dt;
 
-    // Room visibility
+    // Room visibility & player mesh parenting
     const isOut = currentRoom === 'outside';
     this.outdoorGroup.visible = isOut;
     this.roomGroups.forEach((g, id) => {
       g.visible = id === currentRoom;
-      if (g.visible && !g.children.includes(this.playerSprite)) {
-        g.add(this.playerSprite);
+      if (g.visible && !g.children.includes(this.playerMesh)) {
+        g.add(this.playerMesh);
       }
     });
-    if (isOut && !this.outdoorGroup.children.includes(this.playerSprite)) {
-      this.outdoorGroup.add(this.playerSprite);
+    if (isOut && !this.outdoorGroup.children.includes(this.playerMesh)) {
+      this.outdoorGroup.add(this.playerMesh);
     }
 
-    // Player animation
-    const frame = moving ? Math.floor(this.animClock * 7.5) % 4 : 0;
-    const pMat = this.playerSprite.material as THREE.SpriteMaterial;
-    pMat.map = this.charFrames.get('nuea')![frame];
-    this.playerSprite.scale.x = facing > 0 ? 1.7 : -1.7;
-    this.playerSprite.position.set(playerX, 1.48, 0.45);
+    // Surface elevation so player walks seamlessly onto the Ang Kaew pier & arched Red Bridge
+    const surfaceY = isOut ? this.surfaceHeightAt(playerX) : 0;
 
-    this.npcSprites.forEach(({ sprite }) => {
-      sprite.scale.x = playerX >= sprite.position.x ? 1.7 : -1.7;
+    // Lit player character animation, shadow map update & grounded feet (0cm air gap!)
+    const frame = moving ? Math.floor(this.animClock * 7.5) % 4 : 0;
+    const tex = this.charFrames.get('nuea')![frame];
+    const pMat = this.playerMesh.material as THREE.MeshStandardMaterial;
+    if (pMat.map !== tex) {
+      pMat.map = tex;
+      this.playerDepthMat.map = tex;
+    }
+    this.playerMesh.scale.x = facing > 0 ? 1 : -1;
+    this.playerMesh.position.set(playerX, 1.24 + surfaceY, 0.45);
+    this.playerShadow.position.set(playerX, 0.025 + surfaceY, 0.45);
+
+    this.npcMeshes.forEach(({ mesh }) => {
+      mesh.scale.x = playerX >= mesh.position.x ? 1 : -1;
     });
 
-    // Move Red Songthaew smoothly along the campus road
-    this.rothDaengX += this.rothDaengDir * 5.2 * dt;
-    if (this.rothDaengX > 42) this.rothDaengDir = -1;
-    else if (this.rothDaengX < -92) this.rothDaengDir = 1;
+    // Update living strolling students & market villagers (Ang Kaew clears out eerily after night curfew!)
+    const isNightCurfew = this.getTimePeriod(gameMinutes) === 'night';
+    this.ambientWalkers.forEach((w) => {
+      const visible = isOut && !(isNightCurfew && w.curfewHide);
+      w.mesh.visible = visible;
+      if (!visible) return;
+      if (w.speed > 0) {
+        w.x += w.dir * w.speed * dt;
+        if (w.x >= w.maxX) {
+          w.x = w.maxX;
+          w.dir = -1;
+        } else if (w.x <= w.minX) {
+          w.x = w.minX;
+          w.dir = 1;
+        }
+      }
+      const wFrame = w.speed > 0 ? Math.floor((this.animClock + w.phase) * 6.5) % 4 : 0;
+      const wTex = this.charFrames.get(w.kind)![wFrame];
+      const wMat = w.mesh.material as THREE.MeshStandardMaterial;
+      if (wMat.map !== wTex) {
+        wMat.map = wTex;
+        w.depthMat.map = wTex;
+      }
+      const wy = this.surfaceHeightAt(w.x);
+      w.mesh.scale.x = w.dir;
+      w.mesh.position.set(w.x, 1.19 + wy, w.z);
+    });
+
+    // Roaming Red Songthaew + Ang Kaew shimmer + swaying lanterns + candle flickers
+    this.rothDaengX += this.rothDaengDir * 5.0 * dt;
+    if (this.rothDaengX > -24) this.rothDaengDir = -1;
+    else if (this.rothDaengX < -95) this.rothDaengDir = 1;
     this.rothDaengMesh.position.x = this.rothDaengX;
     this.rothDaengMesh.rotation.y = this.rothDaengDir > 0 ? 0 : Math.PI;
-    this.bikeMesh.visible = !hideBikeProp;
+    this.landmarks.bikeGroup.visible = !hideBikeProp;
 
-    // Update Red Palanquin Procession (ขบวนแดง)
-    this.palanquinSprite.visible = isOut && showPalanquin;
-    if (this.palanquinSprite.visible) {
+    this.landmarks.waterTex.offset.x = (this.animClock * 0.025) % 1;
+    this.landmarks.swayingLanterns.forEach((l, idx) => {
+      l.rotation.z = Math.sin(this.animClock * 1.9 + idx * 0.8) * 0.075;
+    });
+    this.landmarks.candleFlames.forEach((f, idx) => {
+      const s = 0.88 + Math.sin(this.animClock * 11 + idx * 2.1) * 0.18;
+      f.scale.set(1, s, 1);
+    });
+    this.landmarks.doiChediGlow.intensity = 1.3 + Math.sin(this.animClock * 2.4) * 0.25;
+
+    // Red Palanquin Ghost Procession
+    this.palanquinGroup.visible = isOut && showPalanquin;
+    if (this.palanquinGroup.visible) {
       const pFrame = Math.floor(this.animClock * 5) % 4;
-      (this.palanquinSprite.material as THREE.SpriteMaterial).map = this.charFrames.get('palanquin_ghost')![pFrame];
-      this.palanquinSprite.position.x = palanquinX;
-      this.palanquinSprite.scale.x = palanquinX > playerX ? -2.95 : 2.95;
-      this.palanquinGlow.position.set(palanquinX, 1.85, 0.5);
-      this.palanquinGlow.intensity = 3.2 + Math.sin(this.animClock * 8) * 0.9;
+      const pTex = this.charFrames.get('palanquin_ghost')![pFrame];
+      (this.palanquinMesh.material as THREE.MeshStandardMaterial).map = pTex;
+      this.palanquinDepthMat.map = pTex;
+      this.palanquinGroup.position.x = palanquinX;
+      this.palanquinGroup.position.y = Math.sin(this.animClock * 4.5) * 0.05;
+      this.palanquinMesh.scale.x = palanquinX > playerX ? -1 : 1;
+      this.palanquinGlow.intensity = 3.8 + Math.sin(this.animClock * 8) * 1.1;
     } else {
       this.palanquinGlow.intensity = 0;
     }
 
-    this.jaoNangSprite.visible = isOut && showJaoNang;
-    if (this.jaoNangSprite.visible) {
-      this.jaoNangSprite.position.y = 1.45 + Math.sin(this.animClock * 2.6) * 0.1;
+    this.jaoNangMesh.visible = isOut && showJaoNang;
+    if (this.jaoNangMesh.visible) {
+      this.jaoNangMesh.position.y = 1.32 + Math.sin(this.animClock * 2.6) * 0.08;
     }
 
-    // Mist drift
+    // Drifting mist & fireflies
     this.fogMistGroup.children.forEach((m, idx) => {
-      m.position.x = -24 + ((idx * 5.2 + this.animClock * 0.65) % 62);
+      m.position.x = -24 + ((idx * 5.2 + this.animClock * 0.55) % 66);
     });
+    this.fireflyPoints.visible = isOut && (this.getTimePeriod(gameMinutes) === 'night' || this.getTimePeriod(gameMinutes) === 'evening');
+    if (this.fireflyPoints.visible) {
+      const arr = (this.fireflyPoints.geometry.attributes.position as THREE.BufferAttribute).array as Float32Array;
+      for (let i = 0; i < arr.length; i += 3) {
+        arr[i + 1] += Math.sin(this.animClock * 2.5 + i) * dt * 0.28;
+      }
+      this.fireflyPoints.geometry.attributes.position.needsUpdate = true;
+    }
 
-    // Sky & lighting cycle
+    // Dynamic Sky Gradient, Sunlight Shadows & Atmospheric Fog
     const h = (gameMinutes % 1440) / 60;
     const period = this.getTimePeriod(gameMinutes);
-    let skyHex = 0x5b8ec9;
-    let ambInt = 0.85;
-    let sunInt = 1.4;
+    const skyKey = `${isOut ? period : 'interior'}`;
+    let fogHex = 0x5b8ec9;
+    let ambInt = 0.55;
+    let sunInt = 1.65;
     if (!isOut) {
-      skyHex = 0x0b0f19;
-      ambInt = 0.72;
-      sunInt = 0.35;
+      fogHex = 0x090d16;
+      ambInt = 0.58;
+      sunInt = 0.52;
+      if (this.lastSkyPeriod !== skyKey) this.paintSkyGradient('#020617', '#090d16', '#0f172a');
     } else if (period === 'night') {
-      skyHex = 0x090d1a;
-      ambInt = this.isTouch ? 0.44 : 0.34;
-      sunInt = 0.28;
+      fogHex = 0x090f1f;
+      ambInt = this.isTouch ? 0.42 : 0.34;
+      sunInt = 0.68; // crisp moonlight directional shadows!
+      if (this.lastSkyPeriod !== skyKey) this.paintSkyGradient('#020617', '#0a1428', '#162440');
     } else if (period === 'evening') {
-      skyHex = 0x6b3b4e;
-      ambInt = 0.65;
-      sunInt = 0.95;
+      fogHex = 0x6b3248;
+      ambInt = 0.52;
+      sunInt = 1.25;
+      if (this.lastSkyPeriod !== skyKey) this.paintSkyGradient('#1e1b4b', '#7c2d12', '#f97316');
     } else if (period === 'dawn') {
-      skyHex = 0x8b6f9b;
-      ambInt = 0.62;
-      sunInt = 0.85;
+      fogHex = 0x6f5a87;
+      ambInt = 0.54;
+      sunInt = 1.08;
+      if (this.lastSkyPeriod !== skyKey) this.paintSkyGradient('#1e293b', '#6d4c7d', '#fbbf24');
+    } else {
+      if (this.lastSkyPeriod !== skyKey) this.paintSkyGradient('#1d4ed8', '#60a5fa', '#bae6fd');
     }
+    this.lastSkyPeriod = skyKey;
+
     if (weather === 'rain' || weather === 'storm') {
-      ambInt *= 0.82;
+      ambInt *= 0.85;
     }
-    this.scene.background = new THREE.Color(skyHex);
-    (this.scene.fog as THREE.FogExp2).color.setHex(skyHex);
-    (this.scene.fog as THREE.FogExp2).density = isOut ? (period === 'night' ? 0.021 : 0.011) : 0.008;
+    (this.scene.fog as THREE.FogExp2).color.setHex(fogHex);
+    (this.scene.fog as THREE.FogExp2).density = isOut ? (period === 'night' ? 0.015 : 0.0085) : 0.0055;
     this.ambientLight.intensity = ambInt;
     this.sunLight.intensity = sunInt;
 
+    // Track directional key shadow camera with playerX so every roof, character & pillar casts real shadows
+    this.sunLight.position.set(playerX + 18, 24, 18);
+    this.sunLight.target.position.set(playerX, 0, -2);
+    this.sunLight.target.updateMatrixWorld();
+
+    // Celestial Orb + Halo + Drifting Clouds
+    this.skyBackdrop.visible = isOut;
+    this.skyBackdrop.position.x = this.smoothCamX;
     this.sunMesh.visible = isOut && h >= 6 && h <= 18.2;
     this.moonMesh.visible = isOut && (h > 18.2 || h < 6);
+    this.celestialHalo.visible = isOut;
     this.starsPoints.visible = isOut && period === 'night';
     this.cloudGroup.visible = isOut;
+    this.cloudGroup.children.forEach((c, idx) => {
+      c.position.x = -125 + ((idx * 16 + this.animClock * 0.45) % 288);
+    });
+
     if (this.sunMesh.visible) {
       const ang = ((h - 6) / 12) * Math.PI;
-      this.sunMesh.position.set(playerX + Math.cos(ang) * 28, 8 + Math.sin(ang) * 18, -42);
-    }
-    if (this.moonMesh.visible) {
-      this.moonMesh.position.set(playerX - 12, 20, -40);
+      this.sunMesh.position.set(this.smoothCamX + Math.cos(ang) * 26, 9 + Math.sin(ang) * 18, -44);
+      this.celestialHalo.position.copy(this.sunMesh.position);
+      this.celestialHalo.scale.set(18, 18, 1);
+    } else if (this.moonMesh.visible) {
+      this.moonMesh.position.set(this.smoothCamX - 10, 21, -44);
+      this.celestialHalo.position.copy(this.moonMesh.position);
+      this.celestialHalo.scale.set(13, 13, 1);
     }
 
     // Rain particles
@@ -760,19 +813,30 @@ export class NorthernWorld {
       this.rainPoints.geometry.attributes.position.needsUpdate = true;
     }
 
-    // Flashlight & fill light
-    this.flashlight.position.set(playerX, 1.55, 0.85);
-    this.flashTarget.position.set(playerX + facing * 8.5, 0.9, 0.3);
-    this.flashlight.intensity = flashlightOn ? 5.2 : 0;
-    this.playerFillLight.position.set(playerX, 2.2, 2.2);
+    // Realistic SpotLight + Soft Feathered Additive Light Beam (zero hard edges!)
+    const beamY = 1.25 + surfaceY;
+    this.flashlight.position.set(playerX + facing * 0.4, beamY + 0.12, 1.75);
+    this.flashTarget.position.set(playerX + facing * 9.5, surfaceY + 0.6, -3.2);
+    this.flashlight.intensity = flashlightOn ? 8.5 : 0;
 
-    // Camera follow with zoom preset
+    this.flashlightBeam.visible = flashlightOn;
+    this.flashlightLensGlow.visible = flashlightOn;
+    if (flashlightOn) {
+      this.flashlightBeam.position.set(playerX + facing * 4.65, beamY - 0.14, 0.55);
+      this.flashlightBeam.scale.x = facing > 0 ? 1 : -1;
+      this.flashlightBeam.rotation.z = facing > 0 ? -0.05 : 0.05;
+      this.flashlightLensGlow.position.set(playerX + facing * 0.42, beamY + 0.02, 0.56);
+    }
+    this.playerFillLight.position.set(playerX, 2.1 + surfaceY, 2.3);
+
+    // Level architectural camera follow (prevents walls/pillars from tilting forward)
     this.smoothCamX += (playerX - this.smoothCamX) * Math.min(1, dt * 8);
-    const baseZ = this.zoomMode === 'ใกล้' ? 7.8 : this.zoomMode === 'กว้าง' ? 13.4 : 10.6;
+    const baseZ = this.zoomMode === 'ใกล้' ? 10.6 : this.zoomMode === 'กว้าง' ? 16.8 : 13.8;
     const zDist = baseZ / this.zoomFactor;
-    const camY = this.zoomMode === 'ใกล้' ? 2.85 : this.zoomMode === 'กว้าง' ? 4.2 : 3.45;
-    this.camera.position.set(this.smoothCamX, camY, isOut ? zDist : 8.4 / this.zoomFactor);
-    this.camera.lookAt(this.smoothCamX, 1.85, -0.8);
+    const camY = (this.zoomMode === 'ใกล้' ? 2.15 : this.zoomMode === 'กว้าง' ? 2.75 : 2.38) + surfaceY * 0.45;
+    const interiorY = 2.28;
+    this.camera.position.set(this.smoothCamX, isOut ? camY : interiorY, isOut ? zDist : 9.0 / this.zoomFactor);
+    this.camera.lookAt(this.smoothCamX, (isOut ? camY : interiorY) - 0.12, -0.5);
 
     this.renderer.render(this.scene, this.camera);
   }
@@ -782,6 +846,7 @@ export class NorthernWorld {
     window.removeEventListener('reuan-zoom-changed', this.onZoomHandler);
     window.removeEventListener('reuan-quality-changed', this.onQualityHandler);
     this.charFrames.forEach((arr) => arr.forEach((t) => t.dispose()));
+    this.skyTex.dispose();
     this.renderer.dispose();
   }
 }
