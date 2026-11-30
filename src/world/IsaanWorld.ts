@@ -488,6 +488,8 @@ export class IsaanWorld {
   };
 
   private animClock = 0;
+  private lightningTimer = 8;
+  private lightningDecay = 0;
   private zoomFactor = 1.0;
   private targetCamZ = 13.4;
 
@@ -2820,11 +2822,24 @@ export class IsaanWorld {
     fog.density =
       weather === 'storm' ? 0.016 : raining ? 0.012 : mood === 'lockdown' ? 0.015 : isNightSky ? 0.011 : 0.0068;
 
+    // Storm lightning flash when outside during thunderstorms
+    if (weather === 'storm' && !isInside) {
+      this.lightningTimer -= dt;
+      if (this.lightningTimer <= 0) {
+        this.lightningTimer = 7 + Math.random() * 10;
+        this.lightningDecay = 1;
+        const overlay = document.getElementById('lightning-overlay');
+        overlay?.classList.add('flash');
+        setTimeout(() => overlay?.classList.remove('flash'), 120);
+      }
+    }
+    this.lightningDecay = Math.max(0, this.lightningDecay - dt * 4.5);
+
     // Ensure mobile screens are brightly illuminated just like desktop!
     const mobileHemiBoost = this.isMobileDevice ? 0.24 : 0;
     const mobileSunBoost = this.isMobileDevice ? 0.18 : 0;
-    this.hemiLight.intensity = hemi + mobileHemiBoost;
-    this.sunMoonLight.intensity = sun + mobileSunBoost;
+    this.hemiLight.intensity = hemi + mobileHemiBoost + this.lightningDecay * 0.85;
+    this.sunMoonLight.intensity = sun + mobileSunBoost + this.lightningDecay * 2.2;
 
     // Update Celestial Sun/Moon Arc & Drifting Puffy 3D Clouds
     const skyX = this.camera.position.x;
@@ -2876,15 +2891,17 @@ export class IsaanWorld {
     const rMat = this.rainLines.material as THREE.LineBasicMaterial;
     rMat.opacity = THREE.MathUtils.lerp(rMat.opacity, raining ? (weather === 'storm' ? 0.52 : 0.42) : 0, dt * 3);
     if (raining) {
+      const slant = weather === 'storm' ? 4.6 : 2.2;
+      const spdY = weather === 'storm' ? 20 : 16;
       for (let i = 0; i < this.rainCount; i++) {
         const idx = i * 6;
-        this.rainPositions[idx] -= 2.2 * dt;
-        this.rainPositions[idx + 1] -= 16 * dt;
+        this.rainPositions[idx] -= slant * dt;
+        this.rainPositions[idx + 1] -= spdY * dt;
         if (this.rainPositions[idx + 1] < 0) {
           this.rainPositions[idx] = -115 + Math.random() * 245;
           this.rainPositions[idx + 1] = 17 + Math.random() * 2;
         }
-        this.rainPositions[idx + 3] = this.rainPositions[idx] - 0.15;
+        this.rainPositions[idx + 3] = this.rainPositions[idx] - slant * 0.04;
         this.rainPositions[idx + 4] = this.rainPositions[idx + 1] - 0.55;
       }
       this.rainLines.geometry.attributes.position.needsUpdate = true;

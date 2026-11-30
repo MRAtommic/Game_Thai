@@ -128,6 +128,8 @@ export class AyutthayaWorld {
   private cloudMat: THREE.MeshStandardMaterial;
   private cloudClusters: { group: THREE.Group; x: number; speed: number; baseY: number }[] = [];
   private animClock = 0;
+  private lightningTimer = 8;
+  private lightningDecay = 0;
   private zoomFactor = 1.0;
   private targetCamZ = 14.2;
 
@@ -841,9 +843,21 @@ export class AyutthayaWorld {
       cl.group.position.y = cl.baseY + Math.sin(this.animClock * 0.4 + cl.x * 0.05) * 0.25;
     });
 
-    this.hemiLight.intensity = mood === 'prosperous' && !isNight ? 0.68 : mood === 'riot' ? 0.56 : 0.48;
-    this.sunLight.intensity = weather === 'storm' ? 0.55 : isNight ? 0.48 : mood === 'prosperous' ? 2.1 : 1.05;
-    this.sunLight.color.set(isNight ? '#93c5fd' : hr >= 16.5 ? '#fdba74' : '#fff1d6');
+    if (weather === 'storm' && !isInside) {
+      this.lightningTimer -= dt;
+      if (this.lightningTimer <= 0) {
+        this.lightningTimer = 7 + Math.random() * 10;
+        this.lightningDecay = 1;
+        const overlay = document.getElementById('lightning-overlay');
+        overlay?.classList.add('flash');
+        setTimeout(() => overlay?.classList.remove('flash'), 120);
+      }
+    }
+    this.lightningDecay = Math.max(0, this.lightningDecay - dt * 4.5);
+
+    this.hemiLight.intensity = (mood === 'prosperous' && !isNight ? 0.68 : mood === 'riot' ? 0.56 : 0.48) + this.lightningDecay * 0.85;
+    this.sunLight.intensity = (weather === 'storm' ? 0.55 : isNight ? 0.48 : mood === 'prosperous' ? 2.1 : 1.05) + this.lightningDecay * 2.2;
+    this.sunLight.color.set(this.lightningDecay > 0.25 ? '#e0f2fe' : isNight ? '#93c5fd' : hr >= 16.5 ? '#fdba74' : '#fff1d6');
     this.sunLight.position.set(this.camera.position.x + (sunT - 0.5) * 26 + 10, 24, 20);
     this.sunLight.target.position.set(this.camera.position.x, 0, -2);
     this.fillLight.intensity = isNight ? 0.25 : 0.42;

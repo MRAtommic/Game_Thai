@@ -92,6 +92,8 @@ export class SchoolWorld {
   };
 
   private animClock = 0;
+  private lightningTimer = 8;
+  private lightningDecay = 0;
   private zoomFactor = 1.0;
   private targetCamZ = 13.0;
 
@@ -136,6 +138,8 @@ export class SchoolWorld {
     this.rimLight = new THREE.DirectionalLight('#93c5fd', 0.42);
     this.rimLight.position.set(14, 16, -18);
     this.scene.add(this.rimLight);
+
+    // Subtle lightning boost uses rimLight spike when storming!
 
     this.flashlight = new THREE.SpotLight('#fff0c8', 0, 18, Math.PI / 4, 0.55, 1.1);
     this.flashlightTarget = new THREE.Object3D();
@@ -1214,9 +1218,13 @@ export class SchoolWorld {
     }
 
     if (weather === 'rain' || weather === 'storm') {
-      sky.multiplyScalar(0.68);
-      zenithCol = '#1e293b';
-      horizCol = '#475569';
+      sky.multiplyScalar(weather === 'storm' ? 0.56 : 0.72);
+      zenithCol = weather === 'storm' ? '#0f172a' : '#1e293b';
+      horizCol = weather === 'storm' ? '#334155' : '#475569';
+      hInt *= 0.85;
+      sInt *= 0.65;
+    } else if (weather === 'windy') {
+      horizCol = h < 17.5 ? '#94a3b8' : horizCol;
     }
 
     // Paint dynamic multi-stop gradient Sky Canvas + Stars at night
@@ -1246,21 +1254,39 @@ export class SchoolWorld {
 
     this.scene.background = sky;
     (this.scene.fog as THREE.FogExp2).color.copy(sky);
-    (this.scene.fog as THREE.FogExp2).density = isNight ? 0.0135 : 0.0068;
-    this.hemiLight.intensity = hInt;
-    this.sunMoonLight.intensity = sInt;
-    this.sunMoonLight.color.set(sunCol);
+    (this.scene.fog as THREE.FogExp2).density =
+      weather === 'storm' ? 0.017 : weather === 'rain' ? 0.014 : weather === 'windy' ? 0.010 : isNight ? 0.013 : 0.0068;
+
+    // Storm lightning glint
+    if (weather === 'storm') {
+      this.lightningTimer -= dt;
+      if (this.lightningTimer <= 0) {
+        this.lightningTimer = 7 + Math.random() * 10;
+        this.lightningDecay = 1;
+        const overlay = document.getElementById('lightning-overlay');
+        overlay?.classList.add('flash');
+        setTimeout(() => overlay?.classList.remove('flash'), 120);
+      }
+    }
+    this.lightningDecay = Math.max(0, this.lightningDecay - dt * 4.5);
+
+    this.hemiLight.intensity = hInt + this.lightningDecay * 0.85;
+    this.sunMoonLight.intensity = sInt + this.lightningDecay * 2.2;
+    this.sunMoonLight.color.set(this.lightningDecay > 0.25 ? '#e0f2fe' : sunCol);
 
     this.lampCones.forEach((cone) => {
       (cone.material as THREE.MeshBasicMaterial).opacity = isNight ? 0.42 : h >= 16.5 || h < 7.0 ? 0.26 : 0.04;
     });
+    const windMult = weather === 'storm' ? 3.2 : weather === 'windy' ? 2.4 : weather === 'rain' ? 1.8 : 1.0;
     this.cloudMeshes.forEach((c) => {
-      c.mesh.position.x += c.speed * dt;
+      c.mesh.position.x += c.speed * windMult * dt;
       if (c.mesh.position.x > 130) c.mesh.position.x = -130;
-      (c.mesh.material as THREE.MeshBasicMaterial).opacity = isNight ? 0.14 : 0.48;
+      const cMat = c.mesh.material as THREE.MeshBasicMaterial;
+      cMat.color.set(weather === 'storm' || weather === 'rain' ? '#64748b' : '#ffffff');
+      cMat.opacity = isNight ? 0.16 : weather === 'storm' ? 0.56 : 0.48;
     });
     for (let i = 0; i < this.dustCount; i++) {
-      this.dustPos[i * 3] += Math.sin(this.animClock * 0.7 + i) * 0.18 * dt;
+      this.dustPos[i * 3] += Math.sin(this.animClock * 0.7 + i) * 0.18 * windMult * dt;
       this.dustPos[i * 3 + 1] += Math.cos(this.animClock * 1.1 + i) * 0.12 * dt;
     }
     this.dustPoints.geometry.attributes.position.needsUpdate = true;
@@ -1268,17 +1294,19 @@ export class SchoolWorld {
 
     const rMat = this.rainLines.material as THREE.LineBasicMaterial;
     const raining = weather === 'rain' || weather === 'storm';
-    rMat.opacity = THREE.MathUtils.lerp(rMat.opacity, raining ? 0.45 : 0, dt * 3);
+    rMat.opacity = THREE.MathUtils.lerp(rMat.opacity, weather === 'storm' ? 0.56 : weather === 'rain' ? 0.42 : 0, dt * 3);
     if (raining) {
+      const slant = weather === 'storm' ? 4.4 : 1.8;
+      const spdY = weather === 'storm' ? 20 : 15;
       for (let i = 0; i < this.rainCount; i++) {
         const k = i * 6;
-        this.rainPos[k] -= 1.8 * dt;
-        this.rainPos[k + 1] -= 16 * dt;
+        this.rainPos[k] -= slant * dt;
+        this.rainPos[k + 1] -= spdY * dt;
         if (this.rainPos[k + 1] < 0) {
           this.rainPos[k] = CH3_MIN_X + Math.random() * (CH3_MAX_X - CH3_MIN_X);
           this.rainPos[k + 1] = 19;
         }
-        this.rainPos[k + 3] = this.rainPos[k] + 0.08;
+        this.rainPos[k + 3] = this.rainPos[k] + slant * 0.04;
         this.rainPos[k + 4] = this.rainPos[k + 1] - 0.55;
       }
       this.rainLines.geometry.attributes.position.needsUpdate = true;

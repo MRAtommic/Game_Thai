@@ -2437,7 +2437,13 @@ export class Chapter3Engine {
     const period = this.world.getTimePeriod(this.state.gameMinutes);
     const pMap: Record<TimePeriod, string> = { dawn: 'รุ่งสาง', morning: 'เช้า', noon: 'กลางวัน', evening: 'เย็น', night: 'กลางคืน' };
     this.hudPeriod.textContent = pMap[period];
-    this.hudWeather.textContent = this.state.weather === 'rain' ? 'ฝนปรอย' : 'แดดร่มลมตก';
+    const wMap: Record<WeatherType, string> = {
+      clear: 'ฟ้าใสโรงเรียน',
+      windy: 'ลมพัด & เมฆครึ้ม',
+      rain: 'ฝนโปรยยามเย็น',
+      storm: 'พายุฝนฟ้าคะนอง',
+    };
+    this.hudWeather.textContent = wMap[this.state.weather] ?? 'แดดร่มลมตก';
     this.hudLocation.textContent = CH3_ZONE_NAMES(this.state.x, this.state.floor, this.currentRoom);
     this.hudSanityVal.textContent = `${this.state.sanity}%`;
     this.hudSanityFill.style.width = `${this.state.sanity}%`;
@@ -2548,7 +2554,23 @@ export class Chapter3Engine {
         this.lastBellHour = curH;
         this.sound.playSchoolBell();
       }
-      if (Math.floor(this.state.gameMinutes) !== prevM) this.updateHUD();
+      const hrNow = this.state.gameMinutes / 60;
+      const nextWeather: WeatherType =
+        this.ghostChase || (isNight && this.state.flags.playedRanatNight && !this.state.flags.returnedChadaCrown)
+          ? 'storm'
+          : hrNow >= 16.5 && hrNow < 19.2
+            ? 'rain'
+            : hrNow >= 13.0 && hrNow < 16.5
+              ? 'windy'
+              : hrNow >= 19.2 || hrNow < 6.0
+                ? 'windy'
+                : 'clear';
+      if (nextWeather !== this.state.weather) {
+        this.state.weather = nextWeather;
+        this.updateHUD();
+      } else if (Math.floor(this.state.gameMinutes) !== prevM) {
+        this.updateHUD();
+      }
 
       this.autoSaveTimer -= dt;
       if (this.autoSaveTimer <= 0) {
