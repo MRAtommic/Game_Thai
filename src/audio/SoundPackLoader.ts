@@ -19,7 +19,10 @@ export type SfxPackSlot =
   | 'temple_bell'
   | 'pickup'
   | 'camera_shutter'
-  | 'bicycle_bell';
+  | 'bicycle_bell'
+  | 'shotgun_blast'
+  | 'shotgun_reload'
+  | 'phee_pop_growl';
 
 export type AmbiencePackSlot = 'rain_loop' | 'wind_loop' | 'forest_night';
 export type BgmPackSlot = 'lanna_ambient' | 'lanna_temple' | 'lanna_chase' | 'isaan_village' | 'school_ambience' | 'ayutthaya_river';

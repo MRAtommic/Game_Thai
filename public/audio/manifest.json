@@ -14,7 +14,10 @@
     "temple_bell": "./audio/sfx/temple_bell.mp3",
     "pickup": "./audio/sfx/pickup.mp3",
     "camera_shutter": "./audio/sfx/camera_shutter.mp3",
-    "bicycle_bell": "./audio/sfx/bicycle_bell.mp3"
+    "bicycle_bell": "./audio/sfx/bicycle_bell.mp3",
+    "shotgun_blast": "./audio/sfx/shotgun_blast.wav",
+    "shotgun_reload": "./audio/sfx/shotgun_reload.wav",
+    "phee_pop_growl": "./audio/sfx/phee_pop_growl.wav"
   },
   "ambience": {
     "rain_loop": "./audio/ambience/rain_loop.mp3",

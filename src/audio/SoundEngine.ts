@@ -731,6 +731,7 @@ export class SoundEngine {
 
   public playShotgunBlast(): void {
     if (!this.ctx || !this.masterGain) return;
+    if (this.pack.playSfx('shotgun_blast', 0.85, 0.05)) return;
     const now = this.ctx.currentTime;
 
     // 1) Heavy 12-gauge boom + wide reverberant tail
@@ -790,6 +791,7 @@ export class SoundEngine {
 
   public playShotgunReload(): void {
     if (!this.ctx || !this.masterGain) return;
+    if (this.pack.playSfx('shotgun_reload', 0.72, 0.04)) return;
     const now = this.ctx.currentTime;
     [0, 0.12, 0.26].forEach((offset, idx) => {
       if (!this.ctx || !this.masterGain) return;
@@ -809,6 +811,7 @@ export class SoundEngine {
 
   public playPheePopGrowl(): void {
     if (!this.ctx || !this.masterGain) return;
+    if (this.pack.playSfx('phee_pop_growl', 0.88, 0.06)) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const osc2 = this.ctx.createOscillator();

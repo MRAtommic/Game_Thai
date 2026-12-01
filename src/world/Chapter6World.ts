@@ -35,6 +35,44 @@ function makeCanvasTex(
   return tex;
 }
 
+function makeNormalFromCanvas(srcTex: THREE.CanvasTexture, strength = 2.4): THREE.CanvasTexture {
+  const img = srcTex.image as HTMLCanvasElement;
+  const w = img.width;
+  const h = img.height;
+  const sCtx = img.getContext('2d')!;
+  const src = sCtx.getImageData(0, 0, w, h).data;
+  const out = document.createElement('canvas');
+  out.width = w;
+  out.height = h;
+  const oCtx = out.getContext('2d')!;
+  const dst = oCtx.createImageData(w, h);
+  const lum = (x: number, y: number) => {
+    const cx = (x + w) % w;
+    const cy = (y + h) % h;
+    const i = (cy * w + cx) * 4;
+    return (src[i] * 0.299 + src[i + 1] * 0.587 + src[i + 2] * 0.114) / 255;
+  };
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const dx = (lum(x + 1, y) - lum(x - 1, y)) * strength;
+      const dy = (lum(x, y + 1) - lum(x, y - 1)) * strength;
+      const len = Math.hypot(-dx, -dy, 1);
+      const i = (y * w + x) * 4;
+      dst.data[i] = Math.round(((-dx / len) * 0.5 + 0.5) * 255);
+      dst.data[i + 1] = Math.round(((-dy / len) * 0.5 + 0.5) * 255);
+      dst.data[i + 2] = Math.round(((1 / len) * 0.5 + 0.5) * 255);
+      dst.data[i + 3] = 255;
+    }
+  }
+  oCtx.putImageData(dst, 0, 0);
+  const nTex = new THREE.CanvasTexture(out);
+  nTex.wrapS = THREE.RepeatWrapping;
+  nTex.wrapT = THREE.RepeatWrapping;
+  nTex.repeat.copy(srcTex.repeat);
+  nTex.needsUpdate = true;
+  return nTex;
+}
+
 export class Chapter6World {
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
@@ -207,7 +245,11 @@ export class Chapter6World {
 
     const grass = new THREE.Mesh(
       new THREE.PlaneGeometry(136, 40),
-      new THREE.MeshStandardMaterial({ map: grassTex, bumpMap: grassTex, bumpScale: 0.09, roughness: 0.96 })
+      new THREE.MeshStandardMaterial({
+        map: grassTex,
+        normalMap: makeNormalFromCanvas(grassTex, 2.2),
+        roughness: 0.94,
+      })
     );
     grass.rotation.x = -Math.PI / 2;
     grass.receiveShadow = true;
@@ -233,7 +275,11 @@ export class Chapter6World {
 
     const dirtRoad = new THREE.Mesh(
       new THREE.PlaneGeometry(78, 4.4),
-      new THREE.MeshStandardMaterial({ map: dirtTex, bumpMap: dirtTex, bumpScale: 0.11, roughness: 0.92 })
+      new THREE.MeshStandardMaterial({
+        map: dirtTex,
+        normalMap: makeNormalFromCanvas(dirtTex, 2.8),
+        roughness: 0.88,
+      })
     );
     dirtRoad.rotation.x = -Math.PI / 2;
     dirtRoad.position.set(-16, 0.01, 0.35);
@@ -262,7 +308,11 @@ export class Chapter6World {
 
     const stonePath = new THREE.Mesh(
       new THREE.PlaneGeometry(36, 3.8),
-      new THREE.MeshStandardMaterial({ map: stoneTex, bumpMap: stoneTex, bumpScale: 0.12, roughness: 0.88 })
+      new THREE.MeshStandardMaterial({
+        map: stoneTex,
+        normalMap: makeNormalFromCanvas(stoneTex, 3.2),
+        roughness: 0.78,
+      })
     );
     stonePath.rotation.x = -Math.PI / 2;
     stonePath.position.set(38, 0.012, 0.35);
@@ -723,13 +773,27 @@ export class Chapter6World {
     );
     this.scene.add(this.fireflies);
 
-    // Foreground Parallax Silhouettes (z = 3.2 .. 4.1) for true 2.5D depth
+    // Foreground Parallax Silhouettes + Organic Ground Clutter (pebbles, fallen planks, leaves)
     const fgMat = new THREE.MeshStandardMaterial({ color: '#070b0a', roughness: 0.98 });
-    for (let fx = -48; fx <= 48; fx += 7.5) {
-      const blade = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.35 + (Math.abs(fx) % 2) * 0.5, 4), fgMat);
-      blade.position.set(fx, 0.65, 3.45 + (Math.abs(fx * 3) % 0.8));
-      blade.rotation.z = Math.sin(fx) * 0.18;
+    for (let fx = -48; fx <= 48; fx += 6.2) {
+      const blade = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.35 + (Math.abs(fx * 5) % 2) * 0.55, 4), fgMat);
+      blade.position.set(fx + Math.sin(fx * 2.1) * 1.4, 0.65, 3.45 + (Math.abs(fx * 3) % 0.9));
+      blade.rotation.z = Math.sin(fx * 1.7) * 0.22;
       this.scene.add(blade);
+    }
+    const rockMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.92 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: '#451a03', roughness: 0.88 });
+    for (let cx = -46; cx <= 46; cx += 3.7) {
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11 + (Math.abs(cx * 3) % 0.12), 0), rockMat);
+      rock.position.set(cx + Math.cos(cx) * 0.9, 0.05, -1.5 + Math.sin(cx * 2.3) * 3.1);
+      rock.rotation.set(cx, cx * 0.7, 0);
+      this.scene.add(rock);
+      if (Math.abs(cx * 7) % 3 > 1) {
+        const plank = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.025, 0.14), leafMat);
+        plank.position.set(cx - 0.5, 0.018, 1.6 + Math.cos(cx * 1.9) * 0.7);
+        plank.rotation.y = cx * 0.8;
+        this.scene.add(plank);
+      }
     }
 
     // Ejecting shotgun shell casing
@@ -777,6 +841,7 @@ export class Chapter6World {
     this.muzzleLight.intensity = 14.0;
     this.shootFxTimer = 0.16;
     this.shakeTimer = 0.22;
+    this.postBloom.setHorrorPulse(0.75);
 
     // Eject red shell casing
     this.shellMesh.position.set(fromX + facing * 0.25, 1.22, 0.78);
@@ -799,6 +864,10 @@ export class Chapter6World {
     this.saiSinFlash = 1.5;
   }
 
+  public triggerHorrorPulse(amount = 0.8): void {
+    this.postBloom.setHorrorPulse(amount);
+  }
+
   public resize(): void {
     this.camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
     this.camera.updateProjectionMatrix();
@@ -819,7 +888,9 @@ export class Chapter6World {
     pheePopStunned: boolean,
     isHiding = false,
     pheePopAiState: 'stalk' | 'telegraph' | 'pounce' = 'stalk',
-    insideRoom: 'outside' | 'mor_tham_house' = 'outside'
+    insideRoom: 'outside' | 'mor_tham_house' = 'outside',
+    cameraOverrideX?: number,
+    targetFov?: number
   ): void {
     this.animClock += dt;
     const isInside = insideRoom === 'mor_tham_house';
@@ -866,8 +937,12 @@ export class Chapter6World {
     const pMat = this.playerMesh.material as THREE.MeshStandardMaterial;
     pMat.map = this.frames.get('hunter')![pf];
     pMat.opacity = isHiding ? 0.55 : 1.0;
+    const breath = moving ? 1 : 1 + Math.sin(this.animClock * 2.5) * 0.014;
     this.playerMesh.position.set(worldX, isHiding ? 0.84 : 1.09, 0.65);
-    this.playerMesh.scale.set(facing, isHiding ? 0.76 : 1.0, 1);
+    this.playerMesh.scale.set(facing, (isHiding ? 0.76 : 1.0) * breath, 1);
+    if (this.shootFxTimer <= 0) {
+      this.playerMesh.rotation.z = moving ? -facing * 0.055 : 0;
+    }
     this.playerShadow.position.set(worldX, 0.025, 0.65);
 
     const recoil = this.shootFxTimer > 0 ? -facing * 0.14 : 0;
@@ -974,7 +1049,13 @@ export class Chapter6World {
       sx = (Math.random() - 0.5) * 0.26;
       sy = (Math.random() - 0.5) * 0.22;
     }
-    this.camera.position.x += (worldX + facing * 1.15 - this.camera.position.x) * Math.min(1, dt * 6);
+    const desiredCamX = cameraOverrideX !== undefined ? cameraOverrideX : worldX + facing * 1.15;
+    const desiredFov = targetFov ?? (pheePopAiState === 'telegraph' ? 38 : isHiding ? 39 : 44);
+    if (Math.abs(this.camera.fov - desiredFov) > 0.05) {
+      this.camera.fov += (desiredFov - this.camera.fov) * Math.min(1, dt * 5);
+      this.camera.updateProjectionMatrix();
+    }
+    this.camera.position.x += (desiredCamX - this.camera.position.x) * Math.min(1, dt * 5);
     this.camera.lookAt(this.camera.position.x + sx, 1.45 + sy, -0.8);
     this.postBloom.render();
   }

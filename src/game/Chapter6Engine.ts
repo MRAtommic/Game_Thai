@@ -171,6 +171,7 @@ export class Chapter6Engine {
   private dialogueDoneCb?: () => void;
   private act2Triggered = false;
   private phase2Triggered = false;
+  private introSweepTimer = 0;
 
   constructor(canvas: HTMLCanvasElement, sound: SoundEngine, onExitToMenu: () => void) {
     this.world = new Chapter6World(canvas);
@@ -206,27 +207,11 @@ export class Chapter6Engine {
     this.pheePopX = 36;
     this.act2Triggered = false;
     this.phase2Triggered = false;
+    this.introSweepTimer = 4.2;
     this.saveGame();
     this.beginPlay();
-    this.cutscene.play('phee_pop_intro', () => {
-      this.startDialogue([
-        {
-          speaker: 'หมอธรรมบุญ',
-          role: 'ผู้เฒ่าประจำหมู่บ้านบ้านดง',
-          text: 'ดีแล้วที่พ่อหนุ่มพรานอาคมเดินทางมาทันเวลาก่อนพลบค่ำ... ตั้งแต่เมื่อคืนบ้านดงของเราไม่สงบเลย ไก่ในเล้าถูกฉีกกินสดๆ แถมหมาหอนเกรียวทั้งคืน!',
-        },
-        {
-          speaker: 'หมอธรรมบุญ',
-          role: 'ผู้เฒ่าประจำหมู่บ้านบ้านดง',
-          text: 'ข้าดูดวงชะตาแล้ว "ผีปอบ" มันแฝงตัวอยู่ในร่างชาวบ้าน 1 ใน 4 คนนี้แหละ! กลางวันจงเดินไปสอบถามจับพิรุธทุกคน แล้วตรวจรอยเล็บ-ซากสัตว์-หลุมศพให้ครบ',
-        },
-        {
-          speaker: 'พรานเข้ม (คุณ)',
-          role: 'นักล่าอาคม & ปืนลูกซอง 12G',
-          text: 'เข้าใจแล้วครับพ่อหมอ! เดี๋ยวผมจะขึ้นเรือนไปอ่านตำราดูลักษณะผีปอบและเก็บกระสุนสำรองก่อน แล้วค่อยออกเดินสืบทั้งหมู่บ้านจนถึงป่าช้า!',
-        },
-      ]);
-    });
+    this.sound.playPheePopGrowl();
+    this.world.triggerHorrorPulse(0.65);
   }
 
   public continueGame(): void {
@@ -736,7 +721,30 @@ export class Chapter6Engine {
       return;
     }
 
-    if (!this.dialogueActive && !this.modalOpen) {
+    let camOverrideX: number | undefined;
+    let targetFov: number | undefined;
+    if (this.introSweepTimer > 0) {
+      this.introSweepTimer = Math.max(0, this.introSweepTimer - dt);
+      const t = 1 - this.introSweepTimer / 4.2;
+      camOverrideX = 44 - t * 68;
+      targetFov = 37;
+      if (this.introSweepTimer <= 0) {
+        this.startDialogue([
+          {
+            speaker: 'หมอธรรมบุญ',
+            role: 'ผู้เฒ่าประจำหมู่บ้านบ้านดง',
+            text: 'ดีแล้วที่พ่อหนุ่มพรานอาคมมาทันพลบค่ำ... ตั้งแต่เมื่อคืนบ้านดงไม่สงบเลย ไก่ในเล้าถูกฉีกกินสดๆ แถมหมาหอนเกรียวทั้งคืน!',
+          },
+          {
+            speaker: 'หมอธรรมบุญ',
+            role: 'ผู้เฒ่าประจำหมู่บ้านบ้านดง',
+            text: '"ผีปอบ" แฝงตัวอยู่ในร่างชาวบ้าน 1 ใน 4 คนนี้! จงเดินสอบถามจับพิรุธ ตรวจร่องรอย แล้วลองส่องไฟฉาย [F] ดูแววตาพวกมันก่อนฟ้ามืด!',
+          },
+        ]);
+      }
+    }
+
+    if (!this.dialogueActive && !this.modalOpen && this.introSweepTimer <= 0) {
       const moveL = this.codes.has('KeyA') || this.codes.has('ArrowLeft') || this.touchMoveDir === -1;
       const moveR = this.codes.has('KeyD') || this.codes.has('ArrowRight') || this.touchMoveDir === 1;
       const sprint = (this.codes.has('ShiftLeft') || this.codes.has('ShiftRight')) && this.stamina > 2;
@@ -802,8 +810,8 @@ export class Chapter6Engine {
         Math.abs(dxHost) < 9.5;
       if (litByFlashlight && !this.eyesFlared) {
         this.eyesFlared = true;
-        this.sound.playScare();
-        this.showToast(`👁️ แสงไฟฉายส่องโดนตา "${hostV.name}" วาวแสงสีแดง!!`, true);
+        this.sound.playPheePopGrowl();
+        this.world.triggerHorrorPulse(0.85);
       } else if (!litByFlashlight) {
         this.eyesFlared = false;
       }
@@ -853,7 +861,7 @@ export class Chapter6Engine {
               this.pheePopAiState = 'telegraph';
               this.pheePopAiTimer = this.phase2Triggered ? 0.5 : 0.65;
               this.sound.playPheePopGrowl();
-              this.showToast('👁️ ผีปอบหมอบเตรียมกระโจน! กด [G] ยิงสวนหรือวิ่งหนี!', true);
+              this.world.triggerHorrorPulse(0.95);
             }
           } else if (this.pheePopAiState === 'telegraph') {
             this.pheePopAiTimer -= dt;
@@ -934,7 +942,27 @@ export class Chapter6Engine {
         this.pheePopStunTimer > 0,
         this.isHiding,
         this.pheePopAiState,
-        this.insideRoom
+        this.insideRoom,
+        camOverrideX,
+        targetFov
+      );
+    } else if (this.introSweepTimer > 0) {
+      this.world.update(
+        dt,
+        this.state.x,
+        this.facing,
+        false,
+        this.state.flashlightOn,
+        19 * 60 + 30,
+        [],
+        true,
+        24,
+        false,
+        false,
+        'stalk',
+        'outside',
+        camOverrideX,
+        targetFov
       );
     }
   }
