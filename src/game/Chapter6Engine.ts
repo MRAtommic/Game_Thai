@@ -1,0 +1,642 @@
+import { SoundEngine } from '../audio/SoundEngine';
+import { CH6_MAX_X, CH6_MIN_X, Ch6VillagerRenderState, Chapter6World } from '../world/Chapter6World';
+
+const CH6_SAVE_KEY = 'reuan_chan_ch6_save_v1';
+
+type VillagerId = 'villager_a' | 'villager_b' | 'villager_c' | 'villager_d';
+
+interface VillagerInfo {
+  id: VillagerId;
+  name: string;
+  x: number;
+  facing: 1 | -1;
+  innocentLine: string;
+  suspectLine: string;
+  hintAboutMe: string;
+}
+
+const VILLAGERS: VillagerInfo[] = [
+  {
+    id: 'villager_a',
+    name: 'ป้าสาย (แม่ค้าตลาด)',
+    x: -11.5,
+    facing: 1,
+    innocentLine: 'เมื่อคืนป้าเก็บร้านไว เห็นเงาคนเดินโซเซไปทางป่าไผ่... แถมหมามันหอนเกรียวเลยลูกเอ๊ย',
+    suspectLine: 'อึก... ถามทำไมนักหนาว่าป้าไปไหน! ก็แค่... หิวน้ำเฉยๆ เก็บกระเทียมกับสายสิญจน์ไปไกลๆ เลยนะเหม็น!',
+    hintAboutMe: 'มีคนเห็น "ป้าสาย" แอบล้างคราบแดงๆ ที่มือหลังร้านตลาดตอนตีสอง',
+  },
+  {
+    id: 'villager_b',
+    name: 'ลุงมิ่ง (ชาวนา)',
+    x: -2.0,
+    facing: -1,
+    innocentLine: 'ลุงเพิ่งกลับจากนา เห็นรอยเท้าสี่ขาแถวซุ้มประตูป่าช้า... ระวังตัวไว้เด้อหล่า',
+    suspectLine: 'ข... ข้าไม่ได้ไปป่าช้าสักหน่อย! แค่เดินหลง... แล้วตานี่มันแสบแสงไฟฉายเฉยๆ อย่าส่อง!',
+    hintAboutMe: 'มีคนเห็น "ลุงมิ่ง" เดินตัวสั่นตาขวางอยู่หน้าซุ้มประตูป่าช้าตอนโพล้เพล้',
+  },
+  {
+    id: 'villager_c',
+    name: 'น้าเขียว (สัปเหร่อ)',
+    x: 24.5,
+    facing: -1,
+    innocentLine: 'น้าเฝ้าซุ้มป่าช้าอยู่ตรงนี้ทั้งวัน มีหลุมศพใหม่โดนขุดเมื่อคืน แต่น้าไม่ได้ทำแน่!',
+    suspectLine: 'เฮอะ... กลิ่นคาวเลือดเหรอ? ก็น้าอยู่ป่าช้านี่นา... ว่าแต่เนื้อสดๆ แถวนี้มันหอมดีนะว่าไหม...',
+    hintAboutMe: 'มีคนได้กลิ่นคาวเลือดคลุ้งมาจาก "น้าเขียว" แถมแกไม่ยอมเข้าใกล้วงสายสิญจน์เลย',
+  },
+  {
+    id: 'villager_d',
+    name: 'อีคำ (สาวโรงสี)',
+    x: 8.2,
+    facing: -1,
+    innocentLine: 'หนูกลัวจะตายอยู่แล้วพี่! เมื่อคืนได้ยินเสียงเคี้ยวกร้วมๆ ข้างเล้าไก่ด้วย',
+    suspectLine: 'ฮิๆ... พี่ส่องไฟฉายมาทางหนูทำไมคะ? ไม่ต้องกลัวหรอก... คืนนี้หนูแค่อยากชิมตับไก่สดๆ แค่นั้นเอง',
+    hintAboutMe: 'มีคนเห็น "อีคำ" ยืนจ้องเล้าไก่ตาไม่กะพริบแถมเงาไม่ค่อยขยับตามตัว',
+  },
+];
+
+interface Ch6SaveState {
+  gameMinutes: number;
+  x: number;
+  sanity: number;
+  flashlightOn: boolean;
+  hostId: VillagerId;
+  cluesFound: string[];
+  accusedId: VillagerId | null;
+  shotgunMag: number;
+  shotgunReserve: number;
+  holyCharms: number;
+  pheePopHp: number;
+  transformed: boolean;
+}
+
+export class Chapter6Engine {
+  private world: Chapter6World;
+  private sound: SoundEngine;
+  private onExitToMenu: () => void;
+  private ac = new AbortController();
+
+  private state: Ch6SaveState;
+  private running = false;
+  private rafId = 0;
+  private lastTime = 0;
+  private facing: 1 | -1 = 1;
+  private stamina = 100;
+  private codes = new Set<string>();
+  private modalOpen = false;
+
+  private pheePopX = 36;
+  private pheePopStunTimer = 0;
+  private pheePopAttackCd = 0;
+  private shootCooldown = 0;
+  private reloadTimer = 0;
+  private dogHowlCd = 0;
+  private eyesFlared = false;
+
+  // Shared HUD DOM
+  private hudLayer = document.getElementById('hud-top')!;
+  private hudFloor = document.getElementById('hud-floor')!;
+  private hudLocation = document.getElementById('hud-location')!;
+  private hudClock = document.getElementById('hud-clock')!;
+  private hudPeriod = document.getElementById('hud-period')!;
+  private hudWeather = document.getElementById('hud-weather')!;
+  private hudSanityVal = document.getElementById('hud-sanity-val')!;
+  private hudSanityFill = document.getElementById('hud-sanity-fill')!;
+  private hudQuest = document.getElementById('hud-quest-text')!;
+  private hudNav = document.getElementById('hud-nav-hint')!;
+  private hudExtra = document.getElementById('hud-extra-stats')!;
+  private btnFlashlight = document.getElementById('btn-flashlight')!;
+  private interactPrompt = document.getElementById('interact-prompt')!;
+  private interactLabel = document.getElementById('interact-label')!;
+  private chaseBanner = document.getElementById('chase-banner')!;
+  private toastContainer = document.getElementById('toast-container')!;
+  private modal = document.getElementById('modal-backdrop')!;
+  private modalTitle = document.getElementById('modal-title')!;
+  private modalBody = document.getElementById('modal-body')!;
+  private modalClose = document.getElementById('modal-close')!;
+  private invBar = document.getElementById('inventory-bar')!;
+  private dialogueOverlay = document.getElementById('dialogue-box')!;
+  private dSpeaker = document.getElementById('dialogue-speaker')!;
+  private dRole = document.getElementById('dialogue-role')!;
+  private dText = document.getElementById('dialogue-text')!;
+  private dNext = document.getElementById('dialogue-next')!;
+  private touchMoveDir: -1 | 0 | 1 = 0;
+  private dialogueActive = false;
+
+  constructor(canvas: HTMLCanvasElement, sound: SoundEngine, onExitToMenu: () => void) {
+    this.world = new Chapter6World(canvas);
+    this.sound = sound;
+    this.onExitToMenu = onExitToMenu;
+    this.state = this.createNewState();
+    this.bindInputs();
+  }
+
+  private createNewState(): Ch6SaveState {
+    const hosts: VillagerId[] = ['villager_a', 'villager_b', 'villager_c', 'villager_d'];
+    const hostId = hosts[Math.floor(Math.random() * hosts.length)];
+    return {
+      gameMinutes: 15 * 60 + 30,
+      x: -24,
+      sanity: 100,
+      flashlightOn: false,
+      hostId,
+      cluesFound: [],
+      accusedId: null,
+      shotgunMag: 6,
+      shotgunReserve: 24,
+      holyCharms: 3,
+      pheePopHp: 10,
+      transformed: false,
+    };
+  }
+
+  public startNewGame(): void {
+    this.sound.init();
+    this.sound.playUIClick();
+    this.state = this.createNewState();
+    this.pheePopX = 36;
+    this.saveGame();
+    this.beginPlay();
+    this.showDialogue(
+      'หมอธรรมบุญ',
+      'ผู้เฒ่าประจำหมู่บ้านบ้านดง',
+      'คืนนี้ผีปอบออกอาละวาด! กลางวันให้รีบสืบเบาะแสและคุยจับพิรุธชาวบ้าน 4 คน แล้วมาชี้ตัวที่ข้าก่อนฟ้ามืด พอค่ำมันจะกลายร่างวิ่งสี่ขา — ใช้ปืนลูกซอง [G] กับข้าวสารเสก [Q] สกัดมันให้ได้!'
+    );
+  }
+
+  public continueGame(): void {
+    this.sound.init();
+    this.sound.playUIClick();
+    try {
+      const raw = localStorage.getItem(CH6_SAVE_KEY);
+      if (raw) {
+        this.state = { ...this.createNewState(), ...(JSON.parse(raw) as Ch6SaveState) };
+      }
+    } catch {}
+    this.beginPlay();
+  }
+
+  private beginPlay(): void {
+    document.getElementById('title-screen')?.classList.add('hidden');
+    document.getElementById('ending-screen')?.classList.add('hidden');
+    this.hudLayer.classList.remove('hidden');
+    this.hudExtra.classList.remove('hidden');
+    this.hudFloor.textContent = 'บทที่ 6 • หมู่บ้านและป่าช้าบ้านดง';
+    this.invBar.innerHTML = '';
+    this.chaseBanner.classList.add('hidden');
+    this.running = true;
+    this.lastTime = performance.now();
+    this.updateHUD();
+    const tick = (t: number) => {
+      if (!this.running) return;
+      this.loop(t);
+      this.rafId = requestAnimationFrame(tick);
+    };
+    this.rafId = requestAnimationFrame(tick);
+  }
+
+  private saveGame(): void {
+    try {
+      localStorage.setItem(CH6_SAVE_KEY, JSON.stringify(this.state));
+    } catch {}
+  }
+
+  public destroy(): void {
+    this.running = false;
+    cancelAnimationFrame(this.rafId);
+    this.ac.abort();
+    this.world.dispose();
+  }
+
+  private bindInputs(): void {
+    const sig = { signal: this.ac.signal };
+    window.addEventListener('resize', () => this.world.resize(), sig);
+
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (!this.running) return;
+        this.codes.add(e.code);
+        if (e.code === 'Escape') {
+          if (this.modalOpen) this.closeModal();
+          else this.onExitToMenu();
+          return;
+        }
+        if (this.dialogueActive) {
+          if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE') {
+            e.preventDefault();
+            this.closeDialogue();
+          }
+          return;
+        }
+        if (this.modalOpen) return;
+
+        if (e.code === 'KeyE' || e.code === 'Space') {
+          e.preventDefault();
+          this.tryInteract();
+        } else if (e.code === 'KeyF') {
+          this.toggleFlashlight();
+        } else if (e.code === 'KeyG' || e.code === 'KeyJ') {
+          e.preventDefault();
+          this.shootShotgun();
+        } else if (e.code === 'KeyR') {
+          this.reloadShotgun();
+        } else if (e.code === 'KeyQ' || e.code === 'Digit1') {
+          this.useHolyCharm();
+        } else if (e.code === 'KeyT') {
+          if (!this.state.transformed && this.state.gameMinutes < 18 * 60 + 30) {
+            this.state.gameMinutes = 18 * 60 + 35;
+            this.triggerNightTransform();
+          }
+        }
+      },
+      sig
+    );
+    window.addEventListener('keyup', (e) => this.codes.delete(e.code), sig);
+
+    this.btnFlashlight.addEventListener('click', () => this.toggleFlashlight(), sig);
+    this.modalClose.addEventListener('click', () => this.closeModal(), sig);
+    this.dNext.addEventListener('click', () => this.closeDialogue(), sig);
+    document.getElementById('btn-exit-game')?.addEventListener('click', () => this.onExitToMenu(), sig);
+    document.getElementById('touch-shoot')?.addEventListener('click', () => this.shootShotgun(), sig);
+    document.getElementById('touch-interact')?.addEventListener('click', () => this.tryInteract(), sig);
+    document.getElementById('touch-left')?.addEventListener('touchstart', () => (this.touchMoveDir = -1), sig);
+    document.getElementById('touch-left')?.addEventListener('touchend', () => (this.touchMoveDir = 0), sig);
+    document.getElementById('touch-right')?.addEventListener('touchstart', () => (this.touchMoveDir = 1), sig);
+    document.getElementById('touch-right')?.addEventListener('touchend', () => (this.touchMoveDir = 0), sig);
+  }
+
+  private showDialogue(speaker: string, role: string, text: string): void {
+    this.dialogueActive = true;
+    this.dSpeaker.textContent = speaker;
+    this.dRole.textContent = role;
+    this.dText.textContent = text;
+    this.dialogueOverlay.classList.remove('hidden');
+  }
+
+  private closeDialogue(): void {
+    this.dialogueActive = false;
+    this.dialogueOverlay.classList.add('hidden');
+  }
+
+  private openModal(title: string, html: string): void {
+    this.modalOpen = true;
+    this.modalTitle.textContent = title;
+    this.modalBody.innerHTML = html;
+    this.modal.classList.remove('hidden');
+  }
+
+  private closeModal(): void {
+    this.modalOpen = false;
+    this.modal.classList.add('hidden');
+  }
+
+  private showToast(msg: string, horror = false): void {
+    const el = document.createElement('div');
+    el.className = `toast ${horror ? 'horror' : ''}`;
+    el.textContent = msg;
+    this.toastContainer.appendChild(el);
+    setTimeout(() => el.remove(), 4000);
+  }
+
+  private toggleFlashlight(): void {
+    this.sound.playSwitchClick();
+    this.state.flashlightOn = !this.state.flashlightOn;
+    this.btnFlashlight.classList.toggle('active', this.state.flashlightOn);
+  }
+
+  private getNearestAction(): { label: string; run: () => void } | null {
+    const x = this.state.x;
+    if (Math.abs(x - -38) < 2.4) {
+      return {
+        label: this.state.transformed ? 'ขอข้าวสารเสกเพิ่มในวงสายสิญจน์' : 'คุยกับหมอธรรม / ชี้ตัวผู้ต้องสงสัยผีปอบ',
+        run: () => this.interactMorTham(),
+      };
+    }
+
+    if (!this.state.transformed) {
+      for (const v of VILLAGERS) {
+        if (Math.abs(x - v.x) < 2.2) {
+          return {
+            label: `สอบถาม ${v.name}`,
+            run: () => {
+              const isHost = v.id === this.state.hostId;
+              this.showDialogue(v.name, 'ชาวบ้านบ้านดง', isHost ? v.suspectLine : v.innocentLine);
+            },
+          };
+        }
+      }
+    }
+
+    const clues = [
+      { id: 'claw_market', x: -7, label: 'ตรวจรอยเล็บและคราบเลือดข้างตลาด', desc: 'พบรอยเล็บยาว 4 นิ้วขูดบนโต๊ะไม้ พร้อมกลิ่นคาวเลือดสด!' },
+      { id: 'organs_bamboo', x: 21, label: 'ตรวจพุ่มไม้ในป่าไผ่', desc: 'พบเศษเครื่องในไก่สดๆ ถูกฉีกทิ้งไว้กลางป่าไผ่!' },
+      { id: 'grave_cemetery', x: 37, label: 'ตรวจหลุมศพถูกขุดในป่าช้า', desc: 'ดินหน้าหลุมศพถูกคุ้ยด้วยมือเปล่า รอยเท้ามุ่งกลับเข้าหมู่บ้าน!' },
+    ];
+    for (const c of clues) {
+      if (Math.abs(x - c.x) < 2.2 && !this.state.cluesFound.includes(c.id)) {
+        return {
+          label: c.label,
+          run: () => {
+            this.state.cluesFound.push(c.id);
+            this.sound.playClueChime();
+            const hostInfo = VILLAGERS.find((v) => v.id === this.state.hostId)!;
+            this.showDialogue('เบาะแสสำคัญ', 'การสืบสวน', `${c.desc}\n\n[ข้อมูลเพิ่ม]: ${hostInfo.hintAboutMe}`);
+            this.saveGame();
+          },
+        };
+      }
+    }
+    return null;
+  }
+
+  private tryInteract(): void {
+    const act = this.getNearestAction();
+    if (act) act.run();
+  }
+
+  private interactMorTham(): void {
+    if (this.state.transformed) {
+      if (this.state.holyCharms < 3) {
+        this.state.holyCharms = 3;
+        this.state.shotgunReserve += 6;
+        this.sound.playClueChime();
+        this.showToast('หมอธรรมมอบข้าวสารเสก 3 กำ และกระสุนลูกซองอาคม +6 นัด!');
+      } else {
+        this.showToast('อยู่ในวงสายสิญจน์ปลอดภัย! ออกไปล่าผีปอบด้วยลูกซอง [G] ได้เลย');
+      }
+      return;
+    }
+
+    const btns = VILLAGERS.map(
+      (v) =>
+        `<button type="button" class="menu-start-btn ch6-accuse-btn" data-vid="${v.id}" style="margin:6px 0;width:100%;text-align:left;">ชี้ตัว: ${v.name}</button>`
+    ).join('');
+    this.openModal(
+      'พิธีจับพิรุธและชี้ตัวผีปอบ',
+      `<p style="margin-bottom:10px;">เบาะแสที่พบ: <strong>${this.state.cluesFound.length}/3</strong> • หากชี้ตัวถูกต้อง หมอธรรมจะลงอาคมทำให้อ่อนแรงลง!</p>${btns}`
+    );
+    document.querySelectorAll('.ch6-accuse-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const vid = btn.getAttribute('data-vid') as VillagerId;
+        this.closeModal();
+        this.state.accusedId = vid;
+        if (vid === this.state.hostId) {
+          this.state.pheePopHp = 6;
+          this.sound.playClueChime();
+          this.showToast('✨ ชี้ตัวถูกต้อง! หมอธรรมลงอาคมลดพลังผีปอบเหลือ 6 HP!');
+        } else {
+          this.state.pheePopHp = 10;
+          this.sound.playScare();
+          this.showToast('😱 ชี้ตัวผิด! ผีปอบตัวจริงหัวเราะลั่นและกลายร่างเต็มกำลัง (10 HP)!', true);
+        }
+        this.state.gameMinutes = 18 * 60 + 35;
+        this.triggerNightTransform();
+      });
+    });
+  }
+
+  private triggerNightTransform(): void {
+    if (this.state.transformed) return;
+    this.state.transformed = true;
+    const host = VILLAGERS.find((v) => v.id === this.state.hostId)!;
+    this.pheePopX = host.x;
+    this.sound.playScare();
+    this.chaseBanner.classList.remove('hidden');
+    const cLabel = this.chaseBanner.querySelector('span:last-child');
+    if (cLabel) {
+      cLabel.textContent = `🩸 ${host.name} กลายร่างเป็นผีปอบวิ่งสี่ขา!! กด [G] ยิงลูกซอง | [R] รีโหลด | [Q] ข้าวสารเสก`;
+    }
+    this.showToast(`⚠️ ${host.name} ตาวาวแดงกลายร่างเป็น "ผีปอบ" แล้ว!!`, true);
+    this.saveGame();
+  }
+
+  private shootShotgun(): void {
+    if (this.shootCooldown > 0 || this.reloadTimer > 0 || this.dialogueActive || this.modalOpen) return;
+    if (this.state.shotgunMag <= 0) {
+      this.reloadShotgun();
+      return;
+    }
+    this.state.shotgunMag -= 1;
+    this.shootCooldown = 0.56;
+    this.sound.playShotgunBlast();
+
+    const dx = this.pheePopX - this.state.x;
+    const inFront = Math.sign(dx) === this.facing || Math.abs(dx) < 1.3;
+    if (this.state.transformed && inFront && Math.abs(dx) <= 14.5) {
+      this.world.triggerShotgunBlast(this.state.x, this.facing, this.pheePopX);
+      this.sound.playZombieHit();
+      const dmg = Math.abs(dx) <= 6.2 ? 2 : 1;
+      this.state.pheePopHp = Math.max(0, this.state.pheePopHp - dmg);
+      const push = dx >= 0 ? 1 : -1;
+      this.pheePopX = Math.max(CH6_MIN_X + 3, Math.min(CH6_MAX_X - 3, this.pheePopX + push * 4.5));
+      this.pheePopStunTimer = 0.9;
+
+      if (this.state.pheePopHp <= 0) {
+        this.victoryBanishPheePop();
+      } else {
+        this.showToast(`💥 ลูกซองเข้าเต็มอกผีปอบ! (-${dmg} HP, เหลือ ${this.state.pheePopHp})`);
+      }
+    } else {
+      this.world.triggerShotgunBlast(this.state.x, this.facing);
+    }
+    this.updateHUD();
+  }
+
+  private reloadShotgun(): void {
+    if (this.reloadTimer > 0 || this.state.shotgunMag >= 6) return;
+    if (this.state.shotgunReserve <= 0) {
+      this.showToast('กระสุนสำรองหมด! แวะรับกระสุนอาคมที่หมอธรรม (x = -38)', true);
+      return;
+    }
+    const take = Math.min(6 - this.state.shotgunMag, this.state.shotgunReserve);
+    this.state.shotgunMag += take;
+    this.state.shotgunReserve -= take;
+    this.reloadTimer = 0.7;
+    this.sound.playShotgunReload();
+    this.showToast(`🔫 รีโหลดลูกซอง ${this.state.shotgunMag}/6 (สำรอง ${this.state.shotgunReserve})`);
+    this.updateHUD();
+  }
+
+  private useHolyCharm(): void {
+    if (!this.state.transformed || this.state.holyCharms <= 0) return;
+    this.state.holyCharms -= 1;
+    this.sound.playClueChime();
+    if (Math.abs(this.pheePopX - this.state.x) < 10) {
+      this.pheePopStunTimer = 2.6;
+      this.state.pheePopHp = Math.max(0, this.state.pheePopHp - 1);
+      this.showToast(`✨ สาดข้าวสารเสกใส่ผีปอบ! มันกรีดร้องชะงัก 2.6 วินาที (เหลือ ${this.state.pheePopHp} HP)`);
+      if (this.state.pheePopHp <= 0) this.victoryBanishPheePop();
+    } else {
+      this.showToast('โปรยข้าวสารเสกคุ้มกันรอบตัว! (ผีปอบอยู่ไกลเกินระยะ)');
+    }
+    this.updateHUD();
+  }
+
+  private victoryBanishPheePop(): void {
+    this.running = false;
+    this.chaseBanner.classList.add('hidden');
+    this.sound.playClueChime();
+    localStorage.removeItem(CH6_SAVE_KEY);
+    this.openModal(
+      '🏆 ปราบผีปอบป่าช้าบ้านดงสำเร็จ!',
+      `<div style="text-align:center;line-height:1.7;">
+        <p style="color:#fbbf24;font-size:1.1rem;">เสียงกรีดร้องของผีปอบสงบลงใต้แสงจันทร์ ชาวบ้านดงปลอดภัยแล้ว!</p>
+        <p>สติคงเหลือ: <strong>${Math.round(this.state.sanity)}%</strong> • เบาะแสที่พบ: <strong>${this.state.cluesFound.length}/3</strong></p>
+        <div style="display:flex;gap:10px;justify-content:center;margin-top:16px;">
+          <button type="button" id="ch6-replay" class="menu-start-btn">เล่นใหม่ (สุ่มคนร้ายใหม่)</button>
+          <button type="button" id="ch6-exit" class="menu-link-btn">กลับหน้าหลัก</button>
+        </div>
+      </div>`
+    );
+    document.getElementById('ch6-replay')?.addEventListener('click', () => {
+      this.closeModal();
+      this.startNewGame();
+    });
+    document.getElementById('ch6-exit')?.addEventListener('click', () => {
+      this.closeModal();
+      this.onExitToMenu();
+    });
+  }
+
+  private updateHUD(): void {
+    const m = Math.floor(this.state.gameMinutes) % 1440;
+    this.hudClock.textContent = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    this.hudPeriod.textContent = m >= 18 * 60 + 30 ? 'กลางคืน' : m >= 17 * 60 + 15 ? 'โพล้เพล้' : 'บ่าย';
+    this.hudWeather.textContent = this.state.transformed ? 'ลมป่าช้า' : 'แดดอ่อน';
+    const x = this.state.x;
+    this.hudLocation.textContent =
+      x < -18 ? 'ศาลาหมอธรรม & เรือนไม้' : x < 16 ? 'ตลาดเย็นบ้านดง' : x < 30 ? 'ป่าไผ่ & ซุ้มป่าช้า' : 'ป่าช้า & เมรุเผาศพ';
+    this.hudSanityVal.textContent = `${Math.round(this.state.sanity)}%`;
+    this.hudSanityFill.style.width = `${this.state.sanity}%`;
+    this.hudSanityFill.style.background = this.state.sanity > 55 ? '#679c77' : this.state.sanity > 25 ? '#c99746' : '#b83b3b';
+
+    if (!this.state.transformed) {
+      this.hudQuest.textContent = `สืบหาผีปอบก่อนค่ำ (เบาะแส ${this.state.cluesFound.length}/3) • กด [T] เร่งเวลาค่ำ`;
+      this.hudNav.textContent = 'คุยชาวบ้าน [E] แล้วไปชี้ตัวที่หมอธรรม (ซ้ายสุด x=-38)';
+    } else {
+      const dx = this.pheePopX - this.state.x;
+      this.hudQuest.textContent = `🩸 ปราบผีปอบ! (HP: ${this.state.pheePopHp}) • กด [G] ยิงลูกซอง | [Q] ข้าวสารเสก (${this.state.holyCharms})`;
+      this.hudNav.textContent = Math.abs(dx) < 4 ? '🔥 ผีปอบอยู่ใกล้!' : dx < 0 ? '⬅️ ผีปอบอยู่ทางซ้าย' : '➡️ ผีปอบอยู่ทางขวา';
+    }
+    this.hudExtra.textContent = `🔫 ลูกซอง: ${this.state.shotgunMag}/6 (สำรอง ${this.state.shotgunReserve}) • ✨ ข้าวสารเสก: ${this.state.holyCharms} • 🏃 ${Math.round(this.stamina)}%`;
+  }
+
+  private loop(now: number): void {
+    const dt = Math.min(0.05, (now - this.lastTime) / 1000);
+    this.lastTime = now;
+
+    if (!this.dialogueActive && !this.modalOpen) {
+      const moveL = this.codes.has('KeyA') || this.codes.has('ArrowLeft') || this.touchMoveDir === -1;
+      const moveR = this.codes.has('KeyD') || this.codes.has('ArrowRight') || this.touchMoveDir === 1;
+      const sprint = (this.codes.has('ShiftLeft') || this.codes.has('ShiftRight')) && this.stamina > 2;
+      let dir = 0;
+      if (moveL) dir -= 1;
+      if (moveR) dir += 1;
+      const isMoving = dir !== 0;
+      if (isMoving) {
+        this.facing = dir > 0 ? 1 : -1;
+        const speed = sprint ? 6.6 : 4.2;
+        this.state.x = Math.max(CH6_MIN_X, Math.min(CH6_MAX_X, this.state.x + dir * speed * dt));
+        if (sprint) this.stamina = Math.max(0, this.stamina - dt * 24);
+      } else {
+        this.stamina = Math.min(100, this.stamina + dt * 18);
+      }
+
+      if (this.shootCooldown > 0) this.shootCooldown -= dt;
+      if (this.reloadTimer > 0) this.reloadTimer -= dt;
+      if (this.pheePopStunTimer > 0) this.pheePopStunTimer -= dt;
+      if (this.pheePopAttackCd > 0) this.pheePopAttackCd -= dt;
+      if (this.dogHowlCd > 0) this.dogHowlCd -= dt;
+
+      // Advance clock slowly during day
+      if (!this.state.transformed) {
+        this.state.gameMinutes += dt * 1.4;
+        if (this.state.gameMinutes >= 18 * 60 + 30) {
+          this.triggerNightTransform();
+        }
+      }
+
+      // Flashlight eye-glow check on possessed villager before night!
+      const hostV = VILLAGERS.find((v) => v.id === this.state.hostId)!;
+      const dxHost = hostV.x - this.state.x;
+      const litByFlashlight =
+        !this.state.transformed &&
+        this.state.flashlightOn &&
+        Math.sign(dxHost) === this.facing &&
+        Math.abs(dxHost) < 9.5;
+      if (litByFlashlight && !this.eyesFlared) {
+        this.eyesFlared = true;
+        this.sound.playScare();
+        this.showToast(`👁️ แสงไฟฉายส่องโดนตา "${hostV.name}" วาวแสงสีแดง!!`, true);
+      } else if (!litByFlashlight) {
+        this.eyesFlared = false;
+      }
+
+      // Phee Pop 4-legged chase AI at night
+      if (this.state.transformed) {
+        if (this.dogHowlCd <= 0) {
+          this.dogHowlCd = 13;
+          this.sound.playDogHowl();
+        }
+        const inSaiSin = Math.abs(this.state.x - -38) < 2.8;
+        if (inSaiSin && Math.abs(this.pheePopX - -38) < 4.2) {
+          this.world.triggerSaiSinFlash();
+          this.pheePopStunTimer = 1.4;
+          this.pheePopX = -31;
+          this.showToast('✨ วงสายสิญจน์ศาลาหมอธรรมส่องแสงขวางผีปอบไว้!');
+        } else if (this.pheePopStunTimer <= 0) {
+          const pDir = this.state.x >= this.pheePopX ? 1 : -1;
+          this.pheePopX += pDir * 4.35 * dt;
+          if (Math.abs(this.pheePopX - this.state.x) < 0.95 && this.pheePopAttackCd <= 0) {
+            this.pheePopAttackCd = 1.8;
+            this.state.sanity = Math.max(0, this.state.sanity - 22);
+            this.sound.playScare();
+            this.showToast('🩸 ผีปอบกระโจนขย้ำ! (-22 สติ) รีบถอยแล้วสาดลูกซอง [G]!', true);
+            if (this.state.sanity <= 0) {
+              this.running = false;
+              this.openModal(
+                '💀 สติแตกพ่ายแพ้ต่อผีปอบ',
+                `<div style="text-align:center;"><p>คุณถูกผีปอบป่าช้าบ้านดงเล่นงานจนหมดสติ...</p><button id="ch6-retry" class="menu-start-btn" style="margin-top:12px;">เริ่มล่าใหม่</button></div>`
+              );
+              document.getElementById('ch6-retry')?.addEventListener('click', () => {
+                this.closeModal();
+                this.startNewGame();
+              });
+            }
+          }
+        }
+      }
+
+      const nearest = this.getNearestAction();
+      if (nearest) {
+        this.interactPrompt.classList.remove('hidden');
+        this.interactLabel.textContent = nearest.label;
+      } else {
+        this.interactPrompt.classList.add('hidden');
+      }
+
+      this.updateHUD();
+      const villagerStates: Ch6VillagerRenderState[] = VILLAGERS.map((v) => ({
+        id: v.id,
+        x: v.x,
+        facing: this.state.x >= v.x ? 1 : -1,
+        visible: !(this.state.transformed && v.id === this.state.hostId),
+        moving: false,
+        eyesRed: v.id === this.state.hostId && litByFlashlight,
+      }));
+
+      this.world.update(
+        dt,
+        this.state.x,
+        this.facing,
+        isMoving,
+        this.state.flashlightOn,
+        this.state.gameMinutes,
+        villagerStates,
+        this.state.transformed,
+        this.pheePopX,
+        this.pheePopStunTimer > 0
+      );
+    }
+  }
+}

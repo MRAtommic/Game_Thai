@@ -4,6 +4,7 @@ import { Chapter2Engine } from './game/Chapter2Engine';
 import { Chapter3Engine } from './game/Chapter3Engine';
 import { Chapter4Engine } from './game/Chapter4Engine';
 import { Chapter5Engine } from './game/Chapter5Engine';
+import { Chapter6Engine } from './game/Chapter6Engine';
 import { GameEngine } from './game/GameEngine';
 import { mountGhostPreviewGallery } from './ui/GhostPreviewGallery';
 import { bindSettingsMenu } from './ui/SettingsMenu';
@@ -19,6 +20,7 @@ let ch2: Chapter2Engine | null = null;
 let ch3: Chapter3Engine | null = null;
 let ch4: Chapter4Engine | null = null;
 let ch5: Chapter5Engine | null = null;
+let ch6: Chapter6Engine | null = null;
 let deferredInstallPrompt: BeforeInstallPromptEvent | null = null;
 
 const isCoarseTouch = () =>
@@ -71,6 +73,8 @@ function teardownActiveEngines(): void {
   ch4 = null;
   ch5?.destroy();
   ch5 = null;
+  ch6?.destroy();
+  ch6 = null;
 }
 
 function exitToMainMenu(): void {
@@ -159,6 +163,17 @@ function launchChapter5(continueSave: boolean): void {
   }
 }
 
+function launchChapter6(continueSave: boolean): void {
+  try {
+    sessionStorage.removeItem('reuan_chan_active_session');
+  } catch {}
+  teardownActiveEngines();
+  const canvas = replaceFreshCanvas();
+  ch6 = new Chapter6Engine(canvas, sharedSound, exitToMainMenu);
+  if (continueSave) ch6.continueGame();
+  else ch6.startNewGame();
+}
+
 const btnStart = document.getElementById('btn-start-game')!;
 const btnContinue = document.getElementById('btn-continue-game')!;
 document.getElementById('btn-start-krasue-hunt')?.addEventListener('click', () => launchKrasueHunt());
@@ -171,6 +186,8 @@ const btnStartCh4 = document.getElementById('btn-start-ch4')!;
 const btnContinueCh4 = document.getElementById('btn-continue-ch4')!;
 const btnStartCh5 = document.getElementById('btn-start-ch5')!;
 const btnContinueCh5 = document.getElementById('btn-continue-ch5')!;
+const btnStartCh6 = document.getElementById('btn-start-ch6')!;
+const btnContinueCh6 = document.getElementById('btn-continue-ch6')!;
 const btnInstallApp = document.getElementById('btn-install-app')!;
 const iosInstallHint = document.getElementById('ios-install-hint')!;
 const btnLockLandscape = document.getElementById('btn-lock-landscape');
@@ -181,11 +198,13 @@ function syncTitleButtons(): void {
   const hasCh3 = Boolean(localStorage.getItem('reuan_chan_ch3_save_v1'));
   const hasCh4 = Boolean(localStorage.getItem('reuan_chan_ch4_save_v1'));
   const hasCh5 = Boolean(localStorage.getItem('reuan_chan_ch5_save_v1'));
+  const hasCh6 = Boolean(localStorage.getItem('reuan_chan_ch6_save_v1'));
   btnContinue.classList.toggle('hidden', !hasCh1);
   btnContinueCh2.classList.toggle('hidden', !hasCh2);
   btnContinueCh3.classList.toggle('hidden', !hasCh3);
   btnContinueCh4.classList.toggle('hidden', !hasCh4);
   btnContinueCh5.classList.toggle('hidden', !hasCh5);
+  btnContinueCh6.classList.toggle('hidden', !hasCh6);
 }
 syncTitleButtons();
 
@@ -260,6 +279,14 @@ btnStartCh5.addEventListener('click', () => {
 btnContinueCh5.addEventListener('click', () => {
   void tryEnterLandscapeMode();
   launchChapter5(true);
+});
+btnStartCh6.addEventListener('click', () => {
+  void tryEnterLandscapeMode();
+  launchChapter6(false);
+});
+btnContinueCh6.addEventListener('click', () => {
+  void tryEnterLandscapeMode();
+  launchChapter6(true);
 });
 
 bindVoiceToggleButton();

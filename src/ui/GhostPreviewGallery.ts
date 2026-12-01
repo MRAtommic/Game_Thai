@@ -3,6 +3,7 @@ import { drawCh2CharacterCanvas } from '../art/Chapter2Sprites';
 import { drawCh3CharacterCanvas } from '../art/Chapter3Sprites';
 import { drawCh4CharacterCanvas } from '../art/Chapter4Sprites';
 import { drawCh5CharacterCanvas } from '../art/Chapter5Sprites';
+import { drawCh6CharacterCanvas } from '../art/Chapter6Sprites';
 import { drawCharacterCanvas } from '../art/SpriteFactory';
 import { SoundEngine } from '../audio/SoundEngine';
 import { createNorthernPalanquinAssembly } from '../world/NorthernPalanquin';
@@ -120,6 +121,13 @@ const GHOST_ENTRIES: GhostEntry[] = [
     name: 'ผีเจ้านางบัวคำ',
     note: 'วิญญาณเจ้านางในเสลี่ยง — ตากลวงน้ำตาเลือดและปิ่นหยก',
     drawFrame: (f) => drawCh5CharacterCanvas('jao_nang', f),
+  },
+  {
+    id: 'phee_pop',
+    chapter: 'บทที่ 6',
+    name: 'ผีปอบป่าช้าบ้านดง',
+    note: 'แฝงตัวในหมู่บ้าน ตาวาวแดงเมื่อไฟฉายส่อง กลายร่างวิ่งสี่ขาไล่ขย้ำยามค่ำ',
+    drawFrame: (f) => drawCh6CharacterCanvas('phee_pop', f),
   },
 ];
 
