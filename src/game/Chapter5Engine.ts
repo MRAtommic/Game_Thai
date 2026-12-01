@@ -1859,9 +1859,15 @@ export class Chapter5Engine {
   }
 
   private showToast(msg: string, horror = false): void {
+    const text = formatDialectText(msg, 'lanna');
+    const existing = Array.from(this.toastContainer.children).find((c) => c.textContent === text);
+    if (existing) return;
+    while (this.toastContainer.children.length >= 3) {
+      this.toastContainer.firstElementChild?.remove();
+    }
     const el = document.createElement('div');
     el.className = `toast ${horror ? 'horror' : ''}`;
-    el.textContent = formatDialectText(msg, 'lanna');
+    el.textContent = text;
     this.toastContainer.appendChild(el);
     setTimeout(() => el.remove(), 4200);
   }
@@ -1959,7 +1965,9 @@ export class Chapter5Engine {
         }
         if (Math.abs(this.palanquinX - this.state.x) < 2.2) {
           this.adjustSanity(-16 * dt);
-          this.showToast('ไอเย็นจากขบวนเสลี่ยงแดงแผ่ซ่าน! รีบหลบหลังเสา/สะพานแล้วกด [E]!', true);
+          if (this.drumTimer > 2.35) {
+            this.showToast('ไอเย็นจากขบวนเสลี่ยงแดงแผ่ซ่าน! รีบหลบหลังเสา/สะพานแล้วกด [E]!', true);
+          }
         }
       }
     }
