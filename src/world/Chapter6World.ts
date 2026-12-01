@@ -485,7 +485,7 @@ export class Chapter6World {
       cord.position.set(sx, 2.5, -2.05);
       const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), new THREE.MeshBasicMaterial({ color: '#fef08a' }));
       bulb.position.set(sx, 2.25, -2.05);
-      this.scene.add(counter, crate, basket, jar, cord, bulb);
+      this.scene.add(cord, bulb);
 
       const l = new THREE.PointLight('#fbbf24', 5.8, 12, 1.35);
       l.position.set(sx, 2.15, -1.8);

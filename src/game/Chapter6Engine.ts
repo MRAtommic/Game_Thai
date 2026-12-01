@@ -285,7 +285,7 @@ export class Chapter6Engine {
     this.dRole.textContent = role;
     this.dText.textContent = text;
     this.dialogueOverlay.classList.remove('hidden');
-    void speakDialogueLine(speaker, text);
+    speakDialogueLine(speaker, role, text);
   }
 
   private closeDialogue(): void {
