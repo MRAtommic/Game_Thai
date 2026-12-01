@@ -139,6 +139,9 @@ export class Chapter2Engine {
   private krasueChase = false;
   private krasueChaseTimer = 0;
   private krasueCooldown = 0;
+  private krasueHitsRemaining = 3;
+  private krasueStunTimer = 0;
+  private shootCooldown = 0;
 
   private activeDialogue: DialogueLine[] = [];
   private dialogueIndex = 0;
@@ -296,9 +299,14 @@ export class Chapter2Engine {
     }
     this.touchPhoto?.classList.add('hidden');
     this.chaseBanner.querySelector('span:last-child')!.textContent =
-      'ผีกระสือกำลังลอยไล่ตามมา! รีบวิ่งหนีเข้า "วงสายสิญจน์ลานวัด" ที่หลบตุ่มมังกร หรือขึ้นบ้านไม้ยกสูง';
+      'ผีกระสือกำลังลอยไล่ตามมา! กด [G] ยิงสกัด หรือรีบหนีเข้า "วงสายสิญจน์ลานวัด"';
 
     const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth <= 900;
+    const touchShootBtn = document.getElementById('touch-shoot');
+    if (touchShootBtn) {
+      touchShootBtn.textContent = '🔫 ยิง [G]';
+      touchShootBtn.classList.toggle('hidden', !isTouch);
+    }
     if (isTouch) {
       this.mobileControls.classList.remove('hidden');
       this.touchFlashlight.classList.remove('hidden'); // ไฟฉายแสดงตลอดในโหมดสัมผัส
@@ -412,6 +420,9 @@ export class Chapter2Engine {
           this.tryInteract();
         } else if (code === 'KeyF') {
           this.toggleFlashlight();
+        } else if (code === 'KeyG' || code === 'KeyJ') {
+          e.preventDefault();
+          this.shootKrasue();
         } else if (code === 'KeyC') {
           e.preventDefault();
           this.takeEvidencePhoto();
@@ -535,6 +546,10 @@ export class Chapter2Engine {
     this.touchPhoto?.addEventListener('click', () => {
       this.sound.init();
       this.takeEvidencePhoto();
+    }, sig);
+    document.getElementById('touch-shoot')?.addEventListener('click', () => {
+      this.sound.init();
+      this.shootKrasue();
     }, sig);
     this.interactPrompt.addEventListener('click', () => {
       this.sound.init();
@@ -2007,6 +2022,42 @@ export class Chapter2Engine {
     this.showToast(msg, true);
   }
 
+  private shootKrasue(): void {
+    if (this.shootCooldown > 0 || this.modalOpen || this.activeDialogue.length > 0 || this.cutscene.isPlaying()) return;
+    if (this.currentRoom !== 'outside') {
+      this.showToast('ยิงปืนแก๊ปได้เฉพาะตอนอยู่กลางแจ้งด้านนอกเท่านั้น!');
+      return;
+    }
+    this.shootCooldown = 0.42;
+    this.sound.playGunshot();
+
+    const krasueVisible = this.krasueChase || this.krasueShowTimer > 0;
+    const dx = this.krasueX - this.state.x;
+    const inFront = Math.sign(dx) === this.facing || Math.abs(dx) < 1.25;
+    if (krasueVisible && inFront && Math.abs(dx) <= 15.0) {
+      this.world.triggerShootBeam(this.state.x, this.krasueX);
+      this.sound.playZombieHit();
+      this.krasueHitsRemaining = Math.max(0, this.krasueHitsRemaining - 1);
+      const pushDir = dx >= 0 ? 1 : -1;
+      this.krasueX += pushDir * 3.8;
+      this.krasueStunTimer = 0.9;
+
+      if (this.krasueHitsRemaining <= 0 || Math.abs(this.krasueX - this.state.x) > 15.5) {
+        this.krasueChase = false;
+        this.krasueShowTimer = 0;
+        this.krasueCooldown = 18;
+        this.chaseBanner.classList.add('hidden');
+        this.adjustSanity(12);
+        this.sound.playClueChime();
+        this.showToast('✨ ยิงสกัดผีกระสือกระเจิงหายไปในความมืดแล้ว! (+12 สติ)');
+      } else {
+        this.showToast(`💥 ยิงสกัดกระสือโดนเต็มๆ! มันร้องกรี๊ดชะงักถอยไป (ยิงอีก ${this.krasueHitsRemaining} นัดเพื่อขับไล่)`);
+      }
+    } else {
+      this.world.triggerShootBeam(this.state.x, this.state.x + this.facing * 10.5);
+    }
+  }
+
   private toggleFlashlight(): void {
     this.sound.init();
     this.sound.playSwitchClick();
@@ -3136,6 +3187,8 @@ export class Chapter2Engine {
         this.sound.playDogHowl();
       }
 
+      if (this.shootCooldown > 0) this.shootCooldown -= dt;
+      if (this.krasueStunTimer > 0) this.krasueStunTimer -= dt;
       if (this.krasueCooldown > 0) this.krasueCooldown -= dt;
       if (this.krasueShowTimer > 0 && !this.krasueChase) this.krasueShowTimer -= dt;
 
@@ -3168,7 +3221,9 @@ export class Chapter2Engine {
         } else {
           this.krasueChaseTimer -= dt;
           const dir = this.state.x >= this.krasueX ? 1 : -1;
-          this.krasueX += dir * 3.1 * dt;
+          if (this.krasueStunTimer <= 0) {
+            this.krasueX += dir * 3.1 * dt;
+          }
           this.krasueShowTimer = 1.0;
           if (Math.abs(this.krasueX - this.state.x) < 0.85) {
             this.krasueChase = false;
@@ -3196,15 +3251,17 @@ export class Chapter2Engine {
         this.sound.playScare();
         this.krasueChase = true;
         this.krasueChaseTimer = 12;
+        this.krasueHitsRemaining = this.state.inventory.includes('holy_knife') ? 2 : 3;
+        this.krasueStunTimer = 0;
         const cLabel = this.chaseBanner.querySelector('span:last-child');
         if (cLabel) {
           cLabel.textContent = formatDialectText(
-            '🔥 ดวงไฟผีกระสือกำลังไล่ตามมา! ฮีบหนีเข้าวงสายสิญจน์ลานวัด หรือกลับขึ้นเฮือนไม้!',
+            '🔥 ดวงไฟผีกระสือกำลังไล่ตามมา! กด [G] ยิงสกัด หรือฮีบหนีเข้าวงสายสิญจน์ลานวัด!',
             'isaan'
           );
         }
         this.chaseBanner.classList.remove('hidden');
-        this.showToast('แสงไฟฉายส่องโดนผีกระสือกลางทุ่ง! มันหันหัวพุ่งตรงเข้ามาหาคุณแล้ว!', true);
+        this.showToast('แสงไฟฉายส่องโดนผีกระสือกลางทุ่ง! กด [G] ยิงสกัด หรือรีบหนีเข้าวงสายสิญจน์!', true);
       }
 
       const nearest = canMove ? this.getNearestInteractable() : null;

@@ -420,6 +420,10 @@ export class IsaanWorld {
   private yaiSaiMesh: THREE.Mesh;
   private krasueMesh: THREE.Mesh;
   private krasueLight: THREE.PointLight;
+  private shootBeamMesh: THREE.Mesh;
+  private shootBeamMat: THREE.MeshBasicMaterial;
+  private shootFlashLight: THREE.PointLight;
+  private shootFxTimer = 0;
   private placedThornsMesh: THREE.Group;
 
   // Sacred Thai Sai Sin Protective Ring (ลานวัดป่า)
@@ -729,6 +733,13 @@ export class IsaanWorld {
 
     this.krasueLight = new THREE.PointLight('#a3e635', 0, 8.5, 1.3);
     this.scene.add(this.krasueLight);
+
+    // Sacred pellet / cap-gun tracer beam & muzzle flash for repelling Krasue
+    this.shootBeamMat = new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0, depthWrite: false });
+    this.shootBeamMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 0.08, 0.08), this.shootBeamMat);
+    this.shootBeamMesh.visible = false;
+    this.shootFlashLight = new THREE.PointLight('#facc15', 0, 9, 1.5);
+    this.scene.add(this.shootBeamMesh, this.shootFlashLight);
 
     // Rain particles spanning expanded -115 .. +130 world
     this.rainPositions = new Float32Array(this.rainCount * 6);
@@ -2553,6 +2564,17 @@ export class IsaanWorld {
     return 'night';
   }
 
+  public triggerShootBeam(fromX: number, toX: number): void {
+    const len = Math.max(0.5, Math.abs(toX - fromX));
+    this.shootBeamMesh.scale.set(len, 1, 1);
+    this.shootBeamMesh.position.set((fromX + toX) * 0.5, 1.45, 0.25);
+    this.shootBeamMesh.visible = true;
+    this.shootBeamMat.opacity = 0.95;
+    this.shootFlashLight.position.set(fromX, 1.5, 0.5);
+    this.shootFlashLight.intensity = 6.0;
+    this.shootFxTimer = 0.14;
+  }
+
   public triggerSaiSinFlash(): void {
     this.saiSinFlash = 1.6;
   }
@@ -2578,6 +2600,13 @@ export class IsaanWorld {
     showBaiSri = false
   ): void {
     this.animClock += dt;
+    if (this.shootFxTimer > 0) {
+      this.shootFxTimer = Math.max(0, this.shootFxTimer - dt);
+      const t = this.shootFxTimer / 0.14;
+      this.shootBeamMat.opacity = t * 0.95;
+      this.shootFlashLight.intensity = t * 6.0;
+      if (this.shootFxTimer <= 0) this.shootBeamMesh.visible = false;
+    }
     const isInside = currentRoom !== 'outside';
     this.baiSriGroup.visible = showBaiSri && currentRoom === 'stilt_house';
 
