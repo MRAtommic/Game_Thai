@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { PostBloomRenderer } from './PostBloom';
-import { animateHuman3DRig, create3DHumanRig, Human3DRig } from './Character3DRig';
 import { Ch4CharacterKind, drawCh4CharacterCanvas } from '../art/Chapter4Sprites';
 import { WeatherType } from '../types';
 import { getQualityPreset } from '../ui/SettingsMenu';
@@ -313,11 +312,9 @@ export class AyutthayaWorld {
     const shadowTex = this.createShadowTex();
     this.playerMesh = this.makeSpriteMesh(this.charFrames.man[0], 1.5, 2.2);
     this.playerMesh.position.set(-84, 0.95, 0.85);
-    this.playerRig = create3DHumanRig({ skin: '#c98e62', shirt: '#78350f', pants: '#451a03', hair: '#09090b', sash: '#b45309' });
-    this.playerRig.root.position.set(-84, 0, 0.85);
     this.playerShadow = this.makeShadow(shadowTex);
     this.playerShadow.position.set(-84, 0.02, 0.85);
-    this.scene.add(this.playerMesh, this.playerRig.root, this.playerShadow);
+    this.scene.add(this.playerMesh, this.playerShadow);
 
     // Visible 3D held flaming resin torch (ไต้ไฟถือในมือ) & optional held Ayutthaya steel sword!
     this.playerTorchGroup = new THREE.Group();
@@ -883,11 +880,6 @@ export class AyutthayaWorld {
     const pMat = this.playerMesh.material as THREE.MeshStandardMaterial;
     pMat.map = this.charFrames.man[frame];
     this.playerMesh.scale.x = playerFacing;
-    const onMount = isRowing || isRidingHorse;
-    this.playerMesh.visible = onMount;
-    this.playerRig.root.visible = !onMount;
-    this.playerRig.root.position.set(playerX, 0, playerZ);
-    animateHuman3DRig(this.playerRig, this.animClock, isMoving, playerFacing, false, 0, false);
 
     // Player's controllable wooden rowing boat with sweeping oars & chestnut horse
     this.playerBoat.group.visible = isRowing;
@@ -1208,7 +1200,6 @@ export class AyutthayaWorld {
   };
 
   private postBloom?: PostBloomRenderer;
-  private playerRig!: Human3DRig;
 
   public resize(): void {
     this.updateCameraFraming(true);
