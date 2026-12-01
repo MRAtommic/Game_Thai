@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Ch6CharKind, createCh6CharacterTexture } from '../art/Chapter6Sprites';
+import { getQualityPreset } from '../ui/SettingsMenu';
 import { build25DBananaClump, build25DStreetTree } from './NatureModels';
 import { PostBloomRenderer } from './PostBloom';
 
@@ -130,12 +131,14 @@ export class Chapter6World {
     this.camera.position.set(0, 3.05, 10.6);
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    const qp = getQualityPreset();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qp.maxDpr));
+    this.renderer.shadowMap.enabled = qp.shadows;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
+    window.addEventListener('reuan-quality-changed', this.applyQuality);
 
     this.scene.add(this.exteriorGroup, this.morThamRoomGroup);
     this.morThamRoomGroup.visible = false;
@@ -1135,7 +1138,14 @@ export class Chapter6World {
     this.postBloom.render();
   }
 
+  private applyQuality = (): void => {
+    const qp = getQualityPreset();
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qp.maxDpr));
+    this.renderer.shadowMap.enabled = qp.shadows;
+  };
+
   public dispose(): void {
+    window.removeEventListener('reuan-quality-changed', this.applyQuality);
     this.postBloom.dispose();
     this.renderer.dispose();
   }

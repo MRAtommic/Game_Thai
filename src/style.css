@@ -936,7 +936,7 @@ body,
   z-index: 60;
   background: radial-gradient(circle at 72% 38%, #1c0b0e 0%, #07080d 55%, #030407 100%);
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   padding: 28px 36px;
   text-align: left;
@@ -954,6 +954,7 @@ body,
 
 .title-layout {
   position: relative;
+  margin: auto 0;
   width: 100%;
   max-width: 1040px;
   display: grid;

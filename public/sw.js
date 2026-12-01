@@ -1,4 +1,4 @@
-const CACHE_NAME = 'reuan-chan-v2';
+const CACHE_NAME = 'reuan-chan-v3';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

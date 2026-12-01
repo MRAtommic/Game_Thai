@@ -231,7 +231,8 @@ export class Chapter6Engine {
     document.getElementById('ending-screen')?.classList.add('hidden');
     this.hudLayer.classList.remove('hidden');
     this.hudExtra?.classList.remove('hidden');
-    this.invBar.innerHTML = '';
+    this.invBar.classList.remove('hidden');
+    this.renderActionBar();
     this.chaseBanner.classList.add('hidden');
     const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth <= 900;
     const tShoot = document.getElementById('touch-shoot');
@@ -314,6 +315,14 @@ export class Chapter6Engine {
       sig
     );
     window.addEventListener('keyup', (e) => this.codes.delete(e.code), sig);
+    window.addEventListener(
+      'blur',
+      () => {
+        this.codes.clear();
+        this.touchMoveDir = 0;
+      },
+      sig
+    );
 
     this.btnFlashlight.addEventListener('click', () => this.toggleFlashlight(), sig);
     this.modalClose.addEventListener('click', () => this.closeModal(), sig);
@@ -739,6 +748,25 @@ export class Chapter6Engine {
     if (this.hudExtra) {
       this.hudExtra.textContent = `🔫 ลูกซอง: ${this.state.shotgunMag}/6 (สำรอง ${this.state.shotgunReserve}) • ✨ ข้าวสารเสก: ${this.state.holyCharms} • 🏃 ${Math.round(this.stamina)}%`;
     }
+    this.renderActionBar();
+  }
+
+  private lastActionSig = '';
+  private renderActionBar(): void {
+    if (!this.invBar) return;
+    const sig = `${this.state.shotgunMag}_${this.state.shotgunReserve}_${this.state.holyCharms}_${this.state.flashlightOn}`;
+    if (sig === this.lastActionSig) return;
+    this.lastActionSig = sig;
+    this.invBar.innerHTML = `
+      <button type="button" class="inv-slot" id="ch6-slot-shoot">🔫 ลูกซอง ${this.state.shotgunMag}/6 [G]</button>
+      <button type="button" class="inv-slot" id="ch6-slot-reload">🔄 รีโหลด (${this.state.shotgunReserve}) [R]</button>
+      <button type="button" class="inv-slot" id="ch6-slot-charm">✨ ข้าวสารเสก (${this.state.holyCharms}) [Q]</button>
+      <button type="button" class="inv-slot ${this.state.flashlightOn ? 'active' : ''}" id="ch6-slot-torch">🔦 ไฟฉาย [F]</button>
+    `;
+    document.getElementById('ch6-slot-shoot')?.addEventListener('click', () => this.shootShotgun());
+    document.getElementById('ch6-slot-reload')?.addEventListener('click', () => this.reloadShotgun());
+    document.getElementById('ch6-slot-charm')?.addEventListener('click', () => this.useHolyCharm());
+    document.getElementById('ch6-slot-torch')?.addEventListener('click', () => this.toggleFlashlight());
   }
 
   private loop(now: number): void {

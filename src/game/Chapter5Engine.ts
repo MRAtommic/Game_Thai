@@ -380,6 +380,7 @@ export class Chapter5Engine {
       sig
     );
     window.addEventListener('keyup', (e) => this.codes.delete(e.code), sig);
+    window.addEventListener('blur', () => { this.codes.clear(); this.touchMoveDir = 0; }, sig);
 
     const bindHold = (el: HTMLElement, dir: -1 | 1) => {
       el.addEventListener('pointerdown', (e) => { e.preventDefault(); this.touchMoveDir = dir; }, sig);
