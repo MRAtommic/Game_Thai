@@ -66,8 +66,18 @@ export function createNorthernPalanquinAssembly(): PalanquinAssembly {
     cabin.add(curtain);
   });
 
-  // Detailed spectral Jao Nang Bua Kham seated inside the dark crimson cabin
+  // Royal crimson & gold seat cushion + folded seated Phasin skirt on cabin floor
+  const seatCushion = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.12, 0.72), lacquerMat);
+  seatCushion.position.set(0, 1.59, -0.04);
+  const seatedSkirt = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.44, 0.28, 8), bloodMat);
+  seatedSkirt.scale.set(1.25, 1, 0.85);
+  seatedSkirt.position.set(0, 1.76, -0.04);
+  cabin.add(seatCushion, seatedSkirt);
+
+  // Detailed spectral Jao Nang Bua Kham SEATED inside the dark crimson cabin (upper torso from waist up)
   const jaoTex = createCh5CharacterTexture('jao_nang', 0);
+  jaoTex.repeat.set(1, 0.62);
+  jaoTex.offset.set(0, 0.38);
   const jaoMat = new THREE.MeshStandardMaterial({
     map: jaoTex,
     transparent: true,
@@ -75,10 +85,10 @@ export function createNorthernPalanquinAssembly(): PalanquinAssembly {
     roughness: 0.75,
     side: THREE.DoubleSide,
   });
-  const jaoMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.72), jaoMat);
-  jaoMesh.position.set(0, 2.26, -0.05);
-  const cabinInnerLight = new THREE.PointLight('#fca5a5', 1.5, 3.2);
-  cabinInnerLight.position.set(0, 2.55, 0.45);
+  const jaoMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 1.06), jaoMat);
+  jaoMesh.position.set(0, 2.24, -0.05);
+  const cabinInnerLight = new THREE.PointLight('#fca5a5', 1.45, 3.2);
+  cabinInnerLight.position.set(0, 2.45, 0.45);
   cabin.add(jaoMesh, cabinInnerLight);
 
   // 2-tier Lanna castle roof + tarnished gold Chofa finial

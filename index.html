@@ -317,33 +317,78 @@
       <section id="title-screen">
         <div class="title-bg-glow"></div>
         <div class="title-content">
-          <div class="title-tag">2.5D THAI SUPERNATURAL MYSTERY</div>
-          <h1 class="title-main">หอพักเรือนจันทร์</h1>
-          <p class="title-sub">คืนสืบหลอนห้อง 304</p>
-          <p class="title-desc">
-            หอพักเก่า 3 ชั้นท้ายซอยเปลี่ยว ค่าเช่าถูกผิดปกติ...<br />
-            กับกฎข้อห้ามแปลกประหลาดที่แปะไว้หลังประตูห้อง<br />
-            เอาตัวรอดผ่านคืนฝนตก และค้นหาว่าเกิดอะไรขึ้นกับผู้เช่าห้อง 304
-          </p>
-          <div class="title-buttons">
-            <button id="btn-start-game" class="primary-btn">เริ่ม Chapter 1: หอพักเรือนจันทร์</button>
-            <button id="btn-continue-game" class="secondary-btn hidden">เล่นต่อ Chapter 1</button>
-            <button id="btn-start-ch2" class="secondary-btn">เริ่ม Chapter 2: บ้านทุ่งผีกระสือ (อีสาน)</button>
-            <button id="btn-continue-ch2" class="secondary-btn hidden">เล่นต่อ Chapter 2</button>
-            <button id="btn-start-ch3" class="secondary-btn">เริ่ม Chapter 3: โรงเรียนผีนางรำ</button>
-            <button id="btn-continue-ch3" class="secondary-btn hidden">เล่นต่อ Chapter 3</button>
-            <button id="btn-start-ch4" class="secondary-btn">เริ่ม Chapter 4: ผีห่าอโยธยา</button>
-            <button id="btn-continue-ch4" class="secondary-btn hidden">เล่นต่อ Chapter 4</button>
-            <button id="btn-start-ch5" class="primary-btn">เริ่ม Chapter 5: ขบวนผีเสลี่ยง (ภาคเหนือ)</button>
-            <button id="btn-continue-ch5" class="secondary-btn hidden">เล่นต่อ Chapter 5</button>
+          <header class="title-hero">
+            <span class="title-tag">2.5D THAI SUPERNATURAL MYSTERY</span>
+            <h1 class="title-main">หอพักเรือนจันทร์</h1>
+            <p class="title-sub">คืนสืบหลอนข้าม ๕ ตำนานไทย</p>
+            <p class="title-desc">
+              เลือกบทที่ต้องการสืบสวน — ตั้งแต่หอพักร้างห้อง 304 บ้านทุ่งผีกระสือ โรงเรียนผีนางรำ กรุงอโยธยา จนถึงขบวนผีเสลี่ยงล้านนา
+            </p>
+          </header>
+
+          <div class="chapter-grid">
+            <article class="chapter-card">
+              <div class="chapter-meta">บทที่ 1 • หอพักท้ายซอย</div>
+              <h2 class="chapter-title">หอพักเรือนจันทร์</h2>
+              <p class="chapter-hook">เอาตัวรอดคืนฝนตกและไขปริศนาผู้เช่าห้อง 304</p>
+              <div class="chapter-actions">
+                <button id="btn-start-game" class="primary-btn">เริ่มเล่น</button>
+                <button id="btn-continue-game" class="secondary-btn hidden">เล่นต่อ</button>
+              </div>
+            </article>
+
+            <article class="chapter-card">
+              <div class="chapter-meta">บทที่ 2 • หมู่บ้านอีสาน</div>
+              <h2 class="chapter-title">บ้านทุ่งผีกระสือ</h2>
+              <p class="chapter-hook">สืบตำนานสืบสายทายาทและยิงสกัดกระสือกลางทุ่ง</p>
+              <div class="chapter-actions">
+                <button id="btn-start-ch2" class="primary-btn">เริ่มเล่น</button>
+                <button id="btn-continue-ch2" class="secondary-btn hidden">เล่นต่อ</button>
+              </div>
+            </article>
+
+            <article class="chapter-card">
+              <div class="chapter-meta">บทที่ 3 • โรงเรียนเก่า</div>
+              <h2 class="chapter-title">โรงเรียนผีนางรำ</h2>
+              <p class="chapter-hook">ความลับห้องดนตรีไทยชั้น 3 และเสียงระนาดยามวิกาล</p>
+              <div class="chapter-actions">
+                <button id="btn-start-ch3" class="primary-btn">เริ่มเล่น</button>
+                <button id="btn-continue-ch3" class="secondary-btn hidden">เล่นต่อ</button>
+              </div>
+            </article>
+
+            <article class="chapter-card">
+              <div class="chapter-meta">บทที่ 4 • ยุคกรุงศรีฯ</div>
+              <h2 class="chapter-title">ผีห่าอโยธยา</h2>
+              <p class="chapter-hook">พายเรือสืบสำเภาอาถรรพ์และกู้วิกฤตประตูผี</p>
+              <div class="chapter-actions">
+                <button id="btn-start-ch4" class="primary-btn">เริ่มเล่น</button>
+                <button id="btn-continue-ch4" class="secondary-btn hidden">เล่นต่อ</button>
+              </div>
+            </article>
+
+            <article class="chapter-card chapter-card-featured">
+              <div class="chapter-meta">บทที่ 5 • เชียงใหม่ – ดอยสุเทพ</div>
+              <h2 class="chapter-title">ขบวนผีเสลี่ยง</h2>
+              <p class="chapter-hook">ตำนานคนแบกที่ 4 สะพานแดงอ่างแก้ว และวัดป่าบนดอย</p>
+              <div class="chapter-actions">
+                <button id="btn-start-ch5" class="primary-btn">เริ่มเล่น</button>
+                <button id="btn-continue-ch5" class="secondary-btn hidden">เล่นต่อ</button>
+              </div>
+            </article>
+          </div>
+
+          <div class="title-utility-bar">
+            <button id="btn-open-bestiary" class="secondary-btn" type="button">👁️ สารานุกรมหน้าตาผีจริง (6 ตน)</button>
             <button id="btn-install-app" class="secondary-btn install-app-btn hidden" type="button">📲 ติดตั้งเป็นแอปบนมือถือ</button>
           </div>
+
           <p id="ios-install-hint" class="ios-install-hint hidden">
             <strong>iPhone / iPad:</strong> แตะปุ่ม <strong>แชร์ (⬆️)</strong> ด้านล่าง แล้วเลือก <strong>"เพิ่มไปยังหน้าจอโฮม"</strong> เพื่อเล่นแบบแอปเต็มจอ
           </p>
           <div class="title-controls-info">
-            <span><strong>PC:</strong> W/A/S/D เดิน • E สำรวจ/ลงเรือ • F ฟันดาบ • G หน้าไม้ • H ขี่ม้า • B ลงเรือ • Q ใช้ยา</span>
-            <span><strong>มือถือ:</strong> เล่นในแนวนอนเต็มจอ • ปุ่มซ้ายเดิน • ปุ่มขวาสำรวจ/ฟันดาบ/ยิงธนู/พายเรือ • ช่องไอเทมด้านล่าง</span>
+            <span><strong>PC:</strong> W/A/S/D เดิน • E สำรวจ • F ไฟฉาย • G ยิงสกัด/หน้าไม้ • C ถ่ายรูป • B จักรยาน/เรือ • Q ใช้ยา</span>
+            <span><strong>มือถือ:</strong> เล่นแนวนอนเต็มจอ • ปุ่มซ้ายเดิน • ปุ่มขวาสำรวจ/ยิง/ถ่ายรูป • ช่องไอเทมด้านล่าง</span>
           </div>
         </div>
       </section>

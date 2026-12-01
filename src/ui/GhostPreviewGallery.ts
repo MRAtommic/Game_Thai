@@ -124,23 +124,22 @@ const GHOST_ENTRIES: GhostEntry[] = [
 ];
 
 export function mountGhostPreviewGallery(sound: SoundEngine): void {
-  const titleContent = document.querySelector('#title-screen .title-content');
-  if (!titleContent || document.getElementById('ghost-preview-panel')) return;
+  const btn = document.getElementById('btn-open-bestiary');
+  if (!btn || btn.dataset.boundBestiary) return;
+  btn.dataset.boundBestiary = '1';
+  btn.addEventListener('click', () => openBestiaryModal(sound));
+}
 
-  const panel = document.createElement('div');
-  panel.id = 'ghost-preview-panel';
-  panel.className = 'ghost-preview-panel';
-  panel.innerHTML = `
-    <div class="ghost-preview-header">
-      <span>👁️ สารานุกรมหน้าตาผีจริงจากในเกม (คลิกเพื่อซูมดูรายละเอียด &amp; ทดลองเสียง)</span>
-      <button id="btn-toggle-ghost-anim" type="button" class="secondary-btn ghost-mini-btn">⏸️ หยุดขยับ</button>
-    </div>
-    <div class="ghost-preview-grid" id="ghost-preview-grid"></div>
-  `;
+function openBestiaryModal(sound: SoundEngine): void {
+  const modalBackdrop = document.getElementById('modal-backdrop');
+  const modalTitle = document.getElementById('modal-title');
+  const modalBody = document.getElementById('modal-body');
+  const modalClose = document.getElementById('modal-close');
+  if (!modalBackdrop || !modalTitle || !modalBody) return;
 
-  const controlsInfo = titleContent.querySelector('.title-controls-info');
-  if (controlsInfo) titleContent.insertBefore(panel, controlsInfo);
-  else titleContent.appendChild(panel);
+  modalTitle.textContent = '👁️ สารานุกรมหน้าตาผีจริงจากในเกม (คลิกเพื่อซูมดูรายละเอียด)';
+  modalBody.innerHTML = `<div class="ghost-preview-grid" id="ghost-preview-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:10px"></div>`;
+  modalBackdrop.classList.remove('hidden');
 
   const grid = document.getElementById('ghost-preview-grid')!;
   const canvases: Array<{ entry: GhostEntry; canvas: HTMLCanvasElement }> = [];
@@ -160,7 +159,6 @@ export function mountGhostPreviewGallery(sound: SoundEngine): void {
     grid.appendChild(card);
   });
 
-  let animOn = true;
   let frame = 0;
   const drawAll = () => {
     canvases.forEach(({ entry, canvas }) => {
@@ -175,18 +173,27 @@ export function mountGhostPreviewGallery(sound: SoundEngine): void {
   };
   drawAll();
 
-  const toggleBtn = document.getElementById('btn-toggle-ghost-anim')!;
-  toggleBtn.addEventListener('click', () => {
-    animOn = !animOn;
-    toggleBtn.textContent = animOn ? '⏸️ หยุดขยับ' : '▶️ เล่นแอนิเมชัน';
-  });
-
-  window.setInterval(() => {
-    const titleVisible = !document.getElementById('title-screen')?.classList.contains('hidden');
-    if (!titleVisible || !animOn) return;
+  const timer = window.setInterval(() => {
+    if (modalBackdrop.classList.contains('hidden')) {
+      window.clearInterval(timer);
+      return;
+    }
     frame = (frame + 1) % 4;
     drawAll();
   }, 260);
+
+  const cleanup = () => {
+    window.clearInterval(timer);
+    modalBackdrop.classList.add('hidden');
+  };
+  modalClose?.addEventListener('click', cleanup, { once: true });
+  modalBackdrop.addEventListener(
+    'click',
+    (e) => {
+      if (e.target === modalBackdrop) cleanup();
+    },
+    { once: true }
+  );
 }
 
 function openGhostInspector(entry: GhostEntry, sound: SoundEngine): void {
