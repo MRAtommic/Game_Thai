@@ -123,6 +123,9 @@ export class NorthernWorld {
   private playerFillLight!: THREE.PointLight;
   private ambientLight!: THREE.AmbientLight;
   private hemiLight!: THREE.HemisphereLight;
+  private horrorBanners: THREE.Mesh[] = [];
+  private horrorShrineLights: THREE.PointLight[] = [];
+  private spiritWisps: Array<{ sprite: THREE.Sprite; baseX: number; baseY: number; phase: number }> = [];
   private sunLight!: THREE.DirectionalLight;
   private fillLight!: THREE.DirectionalLight;
 
@@ -350,6 +353,7 @@ export class NorthernWorld {
 
   private buildWorldContents(): void {
     this.landmarks = buildNorthernLandmarks(this.outdoorGroup);
+    this.buildNorthernHorrorProps();
     this.roomGroups = buildNorthernInteriors();
     this.roomGroups.forEach((grp) => {
       grp.visible = false;
@@ -490,6 +494,97 @@ export class NorthernWorld {
     this.jaoNangMesh.position.set(128, 1.32, -1.3);
     this.jaoNangMesh.visible = false;
     this.outdoorGroup.add(this.jaoNangMesh);
+  }
+
+  private buildNorthernHorrorProps(): void {
+    const woodMat = new THREE.MeshStandardMaterial({ color: '#1f1612', roughness: 0.95 });
+    const boneMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.75 });
+    const bloodMat = new THREE.MeshStandardMaterial({ color: '#450a0a', roughness: 0.5 });
+
+    // 1. Haunted Lanna Tung funeral banners (ตุงผี / ตุงไส้หมู) swaying along the execution path
+    const bannerXs = [-14, 2, 18, 66, 98, 122];
+    bannerXs.forEach((bx, idx) => {
+      const sy = getNorthernSurfaceY(bx);
+      const bz = idx % 2 === 0 ? -3.1 : -2.6;
+      const g = new THREE.Group();
+      g.position.set(bx, sy, bz);
+
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 3.6, 6), woodMat);
+      pole.position.y = 1.8;
+      pole.rotation.z = (idx % 2 === 0 ? 1 : -1) * 0.06;
+      g.add(pole);
+
+      const clothMat = new THREE.MeshStandardMaterial({
+        color: idx % 2 === 0 ? '#cbd5e1' : '#7f1d1d',
+        roughness: 0.9,
+        side: THREE.DoubleSide,
+      });
+      const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 2.2), clothMat);
+      cloth.position.set(0.14, 2.35, 0);
+      g.add(cloth);
+      this.horrorBanners.push(cloth);
+
+      this.outdoorGroup.add(g);
+    });
+
+    // 2. Weathered roadside spirit shrines & old execution posts (ศาลเพียงตา / เสาหลักประหาร)
+    const shrineXs = [-4, 15, 72, 114];
+    shrineXs.forEach((sx, idx) => {
+      const sy = getNorthernSurfaceY(sx);
+      const g = new THREE.Group();
+      g.position.set(sx, sy, -2.9);
+
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.35, 6), woodMat);
+      post.position.y = 0.67;
+      g.add(post);
+
+      const tray = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 0.45), woodMat);
+      tray.position.y = 1.35;
+      g.add(tray);
+
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.35, 4), woodMat);
+      roof.position.y = 1.78;
+      roof.rotation.y = Math.PI / 4;
+      g.add(roof);
+
+      // Dried bloodstain & weathered skull/offering
+      const stain = new THREE.Mesh(new THREE.CircleGeometry(0.24, 10), bloodMat);
+      stain.rotation.x = -Math.PI / 2;
+      stain.position.set(0, 0.02, 0.25);
+      g.add(stain);
+
+      const skull = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), boneMat);
+      skull.position.set(0.12, 1.46, 0.05);
+      g.add(skull);
+
+      const candle = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.025, 0.025, 0.14, 6),
+        new THREE.MeshBasicMaterial({ color: '#fca5a5' })
+      );
+      candle.position.set(-0.1, 1.46, 0.06);
+      g.add(candle);
+
+      const light = new THREE.PointLight(idx % 2 === 0 ? 0xdc2626 : 0xf97316, 0, 7);
+      light.position.set(-0.1, 1.6, 0.25);
+      g.add(light);
+      this.horrorShrineLights.push(light);
+
+      this.outdoorGroup.add(g);
+    });
+
+    // 3. Eerie night will-o'-the-wisp spirit orbs (ดวงไฟผี) drifting in pine woods
+    const wispTex = makeGlowHaloTexture('rgba(163, 230, 53, 0.72)', 'rgba(220, 38, 38, 0.12)');
+    [-18, -2, 12, 34, 68, 94, 126, 152].forEach((wx, i) => {
+      const sp = new THREE.Sprite(
+        new THREE.SpriteMaterial({ map: wispTex, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      const wy = getNorthernSurfaceY(wx) + 1.4 + (i % 3) * 0.6;
+      sp.position.set(wx, wy, -4.8 - (i % 2) * 1.4);
+      sp.scale.set(0.95, 0.95, 1);
+      sp.visible = false;
+      this.outdoorGroup.add(sp);
+      this.spiritWisps.push({ sprite: sp, baseX: wx, baseY: wy, phase: i * 1.3 });
+    });
   }
 
   private buildRoamingSongthaew(): THREE.Group {
@@ -760,6 +855,21 @@ export class NorthernWorld {
 
     // Drifting highland mist over Ang Kaew (thicker at dawn/morning & rain/storm!)
     const periodNow = this.getTimePeriod(gameMinutes);
+    this.horrorBanners.forEach((b, idx) => {
+      b.rotation.z = Math.sin(this.animClock * 2.4 + idx) * 0.14;
+      b.rotation.y = Math.sin(this.animClock * 1.7 + idx) * 0.18;
+    });
+    const isDarkHorror = isOut && (periodNow === 'night' || periodNow === 'evening' || showPalanquin);
+    this.horrorShrineLights.forEach((l, idx) => {
+      l.intensity = isDarkHorror ? 1.1 + Math.sin(this.animClock * 13 + idx * 2.3) * 0.45 : 0;
+    });
+    this.spiritWisps.forEach((w) => {
+      w.sprite.visible = isOut && periodNow === 'night';
+      if (w.sprite.visible) {
+        w.sprite.position.x = w.baseX + Math.sin(this.animClock * 0.7 + w.phase) * 1.4;
+        w.sprite.position.y = w.baseY + Math.sin(this.animClock * 1.6 + w.phase) * 0.45;
+      }
+    });
     const mistOpacity =
       !isOut
         ? 0

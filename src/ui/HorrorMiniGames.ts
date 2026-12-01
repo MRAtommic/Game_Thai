@@ -217,21 +217,22 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
     modalTitle.textContent = opts.title ?? '🤐 กลั้นหายใจซ่อนตัว!';
     modalBody.innerHTML = `
       <div class="mg-wrap">
-        <p class="mg-desc">${opts.subtitle ?? 'กด <strong>[Space]</strong> หรือ <strong>แตะค้าง</strong> เพื่อกลั้นหายใจตอนผีหยุดฟังหน้าจุดซ่อน — ปล่อยมือตอนปลอดภัยเพื่อสูดอากาศ!'}</p>
+        <p class="mg-desc">${opts.subtitle ?? 'กด <strong>[Space]</strong> หรือ <strong>แตะค้างที่ปุ่ม</strong> เฉพาะตอนผีเข้ามาใกล้ — ปล่อยมือตอนปลอดภัยเพื่อสูดอากาศ!'}</p>
         <div class="mg-stats">
-          <span id="hmg-bh-time">รอดชีวิตใน: 10.5 วิ</span>
+          <span id="hmg-bh-time">รอดชีวิตใน: 7.5 วิ</span>
           <span id="hmg-bh-oxy">อากาศ: 100%</span>
         </div>
         <div id="hmg-bh-state" class="hmg-danger-banner safe">👂 ยังไม่ได้ยินเสียงใกล้ตัว... หายใจได้</div>
         <div class="hmg-oxy-track"><div id="hmg-bh-oxy-fill" class="hmg-oxy-fill"></div></div>
-        <button id="hmg-bh-hold" type="button" class="primary-btn mg-action-btn">🤐 กดค้างเพื่อกลั้นหายใจ! [Space]</button>
+        <button id="hmg-bh-hold" type="button" class="primary-btn mg-action-btn" style="touch-action:none;user-select:none;-webkit-user-select:none">🤐 กดค้างเพื่อกลั้นหายใจ! [Space]</button>
       </div>
     `;
 
     let holding = false;
     let oxygen = 100;
-    let timeLeft = 10.5;
+    let timeLeft = 7.5;
     let exposure = 0;
+    let suffocateTimer = 0;
     let elapsed = 0;
     let last = performance.now();
 
@@ -247,15 +248,32 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
       holdBtn.textContent = v ? '🤐 กำลังกลั้นหายใจ... (ปล่อยเพื่อสูดอากาศ)' : '🤐 กดค้างเพื่อกลั้นหายใจ! [Space]';
     };
 
-    holdBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); setHold(true); }, { signal: ac.signal });
+    holdBtn.addEventListener('contextmenu', (e) => e.preventDefault(), { signal: ac.signal });
+    holdBtn.addEventListener(
+      'pointerdown',
+      (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        try {
+          holdBtn.setPointerCapture(e.pointerId);
+        } catch {
+          // Ignore if pointer capture unsupported
+        }
+        setHold(true);
+      },
+      { signal: ac.signal }
+    );
+    holdBtn.addEventListener('pointerup', () => setHold(false), { signal: ac.signal });
+    holdBtn.addEventListener('pointercancel', () => setHold(false), { signal: ac.signal });
     window.addEventListener('pointerup', () => setHold(false), { signal: ac.signal });
-    window.addEventListener('pointercancel', () => setHold(false), { signal: ac.signal });
+    window.addEventListener('blur', () => setHold(false), { signal: ac.signal });
     window.addEventListener(
       'keydown',
       (e) => {
-        if (e.code === 'Space') {
+        if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyW' || e.code === 'ArrowUp') {
           e.preventDefault();
-          if (!e.repeat) setHold(true);
+          if (document.activeElement === holdBtn) holdBtn.blur();
+          setHold(true);
         }
       },
       { signal: ac.signal }
@@ -263,7 +281,9 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
     window.addEventListener(
       'keyup',
       (e) => {
-        if (e.code === 'Space') setHold(false);
+        if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyW' || e.code === 'ArrowUp') {
+          setHold(false);
+        }
       },
       { signal: ac.signal }
     );
@@ -275,24 +295,24 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
       elapsed += dt;
       timeLeft = Math.max(0, timeLeft - dt);
 
-      // Ghost passes closely at 1.4-4.2s and 5.8-8.8s
-      const danger = (elapsed >= 1.4 && elapsed <= 4.1) || (elapsed >= 5.7 && elapsed <= 8.9);
-      const approaching = !danger && ((elapsed >= 0.6 && elapsed < 1.4) || (elapsed >= 4.9 && elapsed < 5.7));
+      // Two fair, clearly telegraphed ghost passes: 1.6-3.3s and 5.1-6.8s
+      const danger = (elapsed >= 1.6 && elapsed <= 3.3) || (elapsed >= 5.1 && elapsed <= 6.8);
+      const approaching = !danger && ((elapsed >= 0.65 && elapsed < 1.6) || (elapsed >= 4.15 && elapsed < 5.1));
 
       if (holding) {
-        oxygen = Math.max(0, oxygen - 24 * dt);
+        oxygen = Math.max(0, oxygen - 16 * dt);
       } else {
-        oxygen = Math.min(100, oxygen + 36 * dt);
+        oxygen = Math.min(100, oxygen + 52 * dt);
       }
 
       if (danger) {
         stateEl.className = 'hmg-danger-banner danger';
         stateEl.textContent = holding
           ? '👁️ ผีกำลังหยุดยืนชิดจุดซ่อน! นิ่งไว้...'
-          : '⚠️ อย่าหายใจแรง!! กดกลั้นหายใจเดี๋ยวนี้!';
+          : '⚠️ อย่าหายใจแรง!! กดค้างกลั้นหายใจเดี๋ยวนี้!';
         if (!holding) {
           exposure += dt;
-          if (exposure > 0.72) {
+          if (exposure > 1.35) {
             sound.playScare();
             stateEl.textContent = '💀 มันได้ยินเสียงลมหายใจของคุณแล้ว!!';
             if (onFail) finishFail(420);
@@ -300,24 +320,30 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
             return;
           }
         } else {
-          exposure = Math.max(0, exposure - dt * 0.5);
+          exposure = Math.max(0, exposure - dt * 1.2);
         }
       } else if (approaching) {
         stateEl.className = 'hmg-danger-banner warn';
         stateEl.textContent = '👣 เสียงฝีเท้าเย็นเยียบกำลังใกล้เข้ามา... เตรียมกลั้นหายใจ!';
+        exposure = Math.max(0, exposure - dt * 0.8);
       } else {
         stateEl.className = 'hmg-danger-banner safe';
         stateEl.textContent = '💨 เงียบลงแล้ว — ปล่อยปุ่มเพื่อรีบสูดอากาศ!';
         exposure = 0;
       }
 
-      if (oxygen <= 1) {
-        sound.playScare();
-        stateEl.className = 'hmg-danger-banner danger';
-        stateEl.textContent = '😵 ขาดอากาศหายใจจนสำลักเสียงดัง!!';
-        if (onFail) finishFail(450);
-        else finishSuccess(450);
-        return;
+      if (oxygen <= 0.5) {
+        suffocateTimer += dt;
+        if (suffocateTimer > 0.4) {
+          sound.playScare();
+          stateEl.className = 'hmg-danger-banner danger';
+          stateEl.textContent = '😵 ขาดอากาศหายใจจนสำลักเสียงดัง!!';
+          if (onFail) finishFail(450);
+          else finishSuccess(450);
+          return;
+        }
+      } else {
+        suffocateTimer = 0;
       }
 
       timeEl.textContent = `รอดชีวิตใน: ${timeLeft.toFixed(1)} วิ`;

@@ -122,67 +122,146 @@ export function drawCh5CharacterCanvas(
   const cx = w / 2;
 
   if (kind === 'palanquin_ghost') {
-    // ขบวนเสลี่ยงผีแดง — 4-frame eerie swaying crimson palace litter borne by headless retainers
-    const sway = Math.sin((frame / 4) * Math.PI * 2) * 5;
-    const aura = ctx.createRadialGradient(cx, 196, 18, cx, 196, 154);
-    aura.addColorStop(0, 'rgba(220, 38, 38, 0.48)');
-    aura.addColorStop(0.55, 'rgba(127, 29, 29, 0.22)');
+    // ขบวนเสลี่ยงผีแดง — 4-frame terrifying swaying crimson funeral litter borne by decapitated corpse retainers
+    const sway = Math.sin((frame / 4) * Math.PI * 2) * 6;
+    const aura = ctx.createRadialGradient(cx, 194, 16, cx, 194, 158);
+    aura.addColorStop(0, 'rgba(185, 28, 28, 0.56)');
+    aura.addColorStop(0.5, 'rgba(69, 10, 10, 0.32)');
     aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = aura;
     ctx.fillRect(0, 0, w, h);
 
-    // 2 headless bearers planted firmly at ground y = 382
+    // Spectral trailing mist wisps around the bearers' feet
+    for (let i = 0; i < 6; i++) {
+      const mx = 36 + i * 48 + Math.sin(frame * 1.4 + i) * 7;
+      const mg = ctx.createRadialGradient(mx, 366, 4, mx, 366, 28);
+      mg.addColorStop(0, 'rgba(127, 29, 29, 0.45)');
+      mg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = mg;
+      ctx.beginPath();
+      ctx.arc(mx, 366, 28, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 2 decapitated corpse bearers with ragged shrouds & exposed cervical bone
     [54, 266].forEach((bx, idx) => {
-      const legOff = idx === 0 ? stride * 0.75 : -stride * 0.75;
-      rRect(ctx, bx - 16 + legOff, 276, 15, 96, 5, '#170a0d', '#090305');
-      rRect(ctx, bx + 2 - legOff, 276, 15, 96, 5, '#241016', '#090305');
-      // Foot bindings touching y = 382
-      rRect(ctx, bx - 19 + legOff, 368, 22, 14, 5, '#2c1519', '#090305');
-      rRect(ctx, bx + legOff * -1, 368, 22, 14, 5, '#2c1519', '#090305');
+      const legOff = idx === 0 ? stride * 0.8 : -stride * 0.8;
+      // Skeletal/ashen legs wrapped in tattered dark burial cloth
+      rRect(ctx, bx - 15 + legOff, 276, 13, 96, 4, '#1a1114', '#050203');
+      rRect(ctx, bx + 3 - legOff, 276, 13, 96, 4, '#24171b', '#050203');
+      rRect(ctx, bx - 18 + legOff, 368, 21, 14, 4, '#3a2a2d', '#090305');
+      rRect(ctx, bx + legOff * -1, 368, 21, 14, 4, '#3a2a2d', '#090305');
 
-      const coatG = ctx.createLinearGradient(bx - 24, 152, bx + 24, 282);
-      coatG.addColorStop(0, '#7f1d1d');
-      coatG.addColorStop(1, '#3b0712');
-      rRect(ctx, bx - 24, 154 + sway, 48, 126, 10, coatG, '#140407', 3);
+      // Hunched tattered burial coat with jagged hem
+      const coatG = ctx.createLinearGradient(bx - 24, 150, bx + 24, 290);
+      coatG.addColorStop(0, '#5c1419');
+      coatG.addColorStop(0.7, '#29070d');
+      coatG.addColorStop(1, 'rgba(18, 4, 7, 0.2)');
+      ctx.fillStyle = coatG;
+      ctx.beginPath();
+      ctx.moveTo(bx - 24, 156 + sway);
+      ctx.lineTo(bx + 24, 156 + sway);
+      ctx.lineTo(bx + 28, 284 + sway);
+      ctx.lineTo(bx + 14, 272 + sway);
+      ctx.lineTo(bx + 2, 292 + sway);
+      ctx.lineTo(bx - 12, 274 + sway);
+      ctx.lineTo(bx - 26, 288 + sway);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#0f0305';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
 
-      // Severed neck stump with dripping dark crimson
+      // Exposed pale rib/spine hints & dark bloodstains on chest
+      ctx.strokeStyle = 'rgba(203, 213, 225, 0.28)';
+      ctx.lineWidth = 2;
+      for (let r = 0; r < 3; r++) {
+        ctx.beginPath();
+        ctx.moveTo(bx - 12, 184 + r * 11 + sway);
+        ctx.quadraticCurveTo(bx, 189 + r * 11 + sway, bx + 12, 184 + r * 11 + sway);
+        ctx.stroke();
+      }
+
+      // Jagged severed neck stump + exposed pale spine bone + dripping blood
+      ctx.fillStyle = '#450a0a';
+      ctx.beginPath();
+      ctx.ellipse(bx, 152 + sway, 18, 7.5, 0, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = '#991b1b';
       ctx.beginPath();
-      ctx.ellipse(bx, 152 + sway, 17, 7, 0, 0, Math.PI * 2);
+      ctx.ellipse(bx, 151 + sway, 13, 5, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#ef4444';
-      ctx.fillRect(bx - 6, 154 + sway, 4, 20);
-      ctx.fillRect(bx + 3, 154 + sway, 4, 26);
+      ctx.fillStyle = '#e2e8f0'; // Exposed vertebra bone
+      ctx.beginPath();
+      ctx.ellipse(bx, 149 + sway, 5.5, 3.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Dripping crimson streaks
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(bx - 9, 154 + sway, 3, 24);
+      ctx.fillRect(bx - 1, 155 + sway, 3.5, 32);
+      ctx.fillRect(bx + 6, 153 + sway, 3, 19);
 
-      // Gripping hand raised onto pole
-      rRect(ctx, bx - 8, 214 + sway, 16, 22, 6, '#5c3c3c', '#1c0f0f');
+      // Pale corpse clawed hand gripping the carrying pole
+      rRect(ctx, bx - 9, 213 + sway, 18, 22, 5, '#94a3b8', '#1e293b', 2);
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.6;
+      for (let f = -5; f <= 5; f += 5) {
+        ctx.beginPath();
+        ctx.moveTo(bx + f, 226 + sway);
+        ctx.lineTo(bx + f, 236 + sway);
+        ctx.stroke();
+      }
     });
 
-    // Twin lacquered teak carrying poles
-    rRect(ctx, 18, 218 + sway, 284, 13, 5, '#451a03', '#1c0a00', 2.5);
+    // Twin cracked blood-stained teak carrying poles
+    rRect(ctx, 14, 218 + sway, 292, 13, 5, '#3b1506', '#140501', 2.5);
 
-    // Ornate Lanna crimson & gold palanquin pavilion
+    // Ancient rotted crimson & tarnished gold palanquin pavilion
     const boxG = ctx.createLinearGradient(88, 110, 232, 226);
-    boxG.addColorStop(0, '#991b1b');
-    boxG.addColorStop(1, '#450a0a');
-    rRect(ctx, 88, 116 + sway, 144, 108, 8, boxG, '#eab308', 4);
+    boxG.addColorStop(0, '#6b1218');
+    boxG.addColorStop(0.6, '#3b0712');
+    boxG.addColorStop(1, '#1c0408');
+    rRect(ctx, 88, 116 + sway, 144, 108, 6, boxG, '#a16207', 3.5);
 
-    // Two-tier Lanna gable roof with gold Chofa finials
-    ctx.fillStyle = '#3b0712';
+    // Tattered swaying funeral strips hanging from eaves
+    [-58, -38, 38, 58].forEach((dx, i) => {
+      const flutter = Math.sin(frame * 1.6 + i) * 4;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(127, 29, 29, 0.85)' : 'rgba(226, 232, 240, 0.45)';
+      ctx.beginPath();
+      ctx.moveTo(cx + dx - 4, 118 + sway);
+      ctx.lineTo(cx + dx + 4, 118 + sway);
+      ctx.lineTo(cx + dx + flutter, 154 + sway);
+      ctx.closePath();
+      ctx.fill();
+    });
+
+    // Two-tier Lanna gable roof with sharp tarnished gold Chofa finials
+    ctx.fillStyle = '#24050a';
     ctx.beginPath();
-    ctx.moveTo(68, 118 + sway);
-    ctx.lineTo(160, 52 + sway);
-    ctx.lineTo(252, 118 + sway);
+    ctx.moveTo(64, 118 + sway);
+    ctx.lineTo(160, 46 + sway);
+    ctx.lineTo(256, 118 + sway);
     ctx.closePath();
     ctx.fill();
-    ctx.strokeStyle = '#facc15';
-    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#ca8a04';
+    ctx.lineWidth = 3.5;
     ctx.stroke();
 
-    // Parted crimson silk curtains revealing golden crown & shadow inside
-    rRect(ctx, 124, 132 + sway, 72, 84, 5, '#120306', '#ca8a04', 2);
-    rRect(ctx, 138, 152 + sway, 44, 62, 8, '#7f1d1d');
-    rRect(ctx, 146, 142 + sway, 28, 14, 3, '#facc15');
+    // Pitch-black interior + pale clawed hands gripping curtains + glowing crimson eyes staring out!
+    rRect(ctx, 122, 130 + sway, 76, 86, 4, '#050102', '#78350f', 2);
+    // Ghostly silhouette & glowing ruby eyes peering from the dark
+    ctx.fillStyle = '#ef4444';
+    ctx.shadowColor = '#ef4444';
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.arc(151, 160 + sway, 3.2, 0, Math.PI * 2);
+    ctx.arc(169, 160 + sway, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    // Pale skeletal fingers clutching the frame
+    ctx.fillStyle = '#cbd5e1';
+    rRect(ctx, 119, 174 + sway, 10, 14, 3, '#cbd5e1', '#1e293b', 1.5);
+    rRect(ctx, 191, 174 + sway, 10, 14, 3, '#cbd5e1', '#1e293b', 1.5);
     return canvas;
   }
 
@@ -574,40 +653,104 @@ export function drawCh5CharacterCanvas(
     return canvas;
   }
 
-  // 'jao_nang': Spirit of Jao Nang Bua Kham — ghostly crimson & gold Lanna royal attire, glowing ruby eyes
+  // 'jao_nang': Terrifying spectral apparition of Jao Nang Bua Kham — sunken hollow eyes, blood tears, tattered royal silk dissolving into mist
+  const ghostAura = ctx.createRadialGradient(cx, 180 + bob, 14, cx, 195 + bob, 110);
+  ghostAura.addColorStop(0, 'rgba(185, 28, 28, 0.38)');
+  ghostAura.addColorStop(0.6, 'rgba(15, 23, 42, 0.22)');
+  ghostAura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = ghostAura;
+  ctx.fillRect(0, 0, w, h);
+
+  // Tattered spectral royal skirt dissolving into jagged wisps
   const ghostBodyG = ctx.createLinearGradient(72, 130, 152, 376);
-  ghostBodyG.addColorStop(0, '#991b1b');
-  ghostBodyG.addColorStop(0.65, '#450a0a');
-  ghostBodyG.addColorStop(1, 'rgba(69, 10, 10, 0.25)');
-  rRect(ctx, 74, 222 + bob, 76, 156, 10, ghostBodyG, '#7f1d1d', 2.5);
-  rRect(ctx, 74, 336 + bob, 76, 16, 2, '#facc15');
-  rRect(ctx, 68, 134 + bob, 88, 94, 14, '#991b1b', '#450a0a', 3);
-  ctx.strokeStyle = '#fde047';
-  ctx.lineWidth = 7;
+  ghostBodyG.addColorStop(0, '#6b1218');
+  ghostBodyG.addColorStop(0.55, '#2b060a');
+  ghostBodyG.addColorStop(1, 'rgba(15, 3, 5, 0)');
+  ctx.fillStyle = ghostBodyG;
   ctx.beginPath();
-  ctx.moveTo(74, 138 + bob);
+  ctx.moveTo(74, 222 + bob);
+  ctx.lineTo(150, 222 + bob);
+  ctx.lineTo(158, 372 + bob);
+  ctx.lineTo(138, 344 + bob);
+  ctx.lineTo(122, 378 + bob);
+  ctx.lineTo(108, 342 + bob);
+  ctx.lineTo(90, 376 + bob);
+  ctx.lineTo(68, 348 + bob);
+  ctx.closePath();
+  ctx.fill();
+
+  // Blood-stained upper bodice & tarnished gold Sabai sash
+  rRect(ctx, 70, 134 + bob, 84, 92, 12, '#5c1016', '#1a0407', 2.5);
+  ctx.strokeStyle = 'rgba(202, 138, 4, 0.72)';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(75, 138 + bob);
   ctx.lineTo(148, 222 + bob);
   ctx.stroke();
 
-  rRect(ctx, 72, 50 + bob, 80, 116, 26, '#09090b');
-  drawShadedHead(ctx, cx, 84 + bob, 31, '#e2e8f0', '#94a3b8', '#ef4444');
-  // Front forehead hair crown + traditional Lanna middle parting before bun & jade hairpin
+  // Long pale clawed arms reaching slightly forward
+  ctx.fillStyle = '#94a3b8';
+  rRect(ctx, 52, 148 + bob, 16, 78, 6, '#94a3b8', '#0f172a', 2);
+  rRect(ctx, 156, 148 + bob, 16, 78, 6, '#94a3b8', '#0f172a', 2);
+
+  // Wild tangled long black hair draping over shoulders
   ctx.fillStyle = '#09090b';
   ctx.beginPath();
-  ctx.moveTo(cx - 31, 74 + bob);
-  ctx.quadraticCurveTo(cx - 8, 56 + bob, cx, 67 + bob);
-  ctx.quadraticCurveTo(cx + 8, 56 + bob, cx + 31, 74 + bob);
-  ctx.lineTo(cx + 30, 52 + bob);
-  ctx.lineTo(cx - 30, 52 + bob);
+  ctx.moveTo(cx - 42, 66 + bob);
+  ctx.quadraticCurveTo(cx, 32 + bob, cx + 42, 66 + bob);
+  ctx.lineTo(cx + 46, 178 + bob);
+  ctx.lineTo(cx + 30, 162 + bob);
+  ctx.lineTo(cx - 30, 162 + bob);
+  ctx.lineTo(cx - 46, 178 + bob);
   ctx.closePath();
   ctx.fill();
-  // Hair bun + gold jade hairpin glowing above her head
+
+  // Ashen-pale corpse head with sunken eye sockets, pinpoint glowing ruby pupils & dark blood tears
+  const faceG = ctx.createRadialGradient(cx, 82 + bob, 6, cx, 84 + bob, 32);
+  faceG.addColorStop(0, '#cbd5e1');
+  faceG.addColorStop(1, '#475569');
+  ctx.fillStyle = faceG;
+  ctx.beginPath();
+  ctx.arc(cx, 84 + bob, 30, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#09090b';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  // Hollow black eye sockets + blood tear streaks + glowing pinpoint eyes
+  [-11, 11].forEach((ex) => {
+    ctx.fillStyle = '#020617';
+    ctx.beginPath();
+    ctx.ellipse(cx + ex, 82 + bob, 6.5, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#7f1d1d';
+    ctx.fillRect(cx + ex - 1.5, 86 + bob, 3, 14);
+    ctx.fillStyle = '#fca5a5';
+    ctx.beginPath();
+    ctx.arc(cx + ex, 82 + bob, 2.0, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  // Dark parted mouth
+  ctx.fillStyle = '#1a0407';
+  ctx.beginPath();
+  ctx.ellipse(cx, 100 + bob, 6, 3.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Forehead hair parting + tarnished gold bun & jade hairpin
   ctx.fillStyle = '#09090b';
+  ctx.beginPath();
+  ctx.moveTo(cx - 30, 74 + bob);
+  ctx.quadraticCurveTo(cx - 8, 56 + bob, cx, 67 + bob);
+  ctx.quadraticCurveTo(cx + 8, 56 + bob, cx + 30, 74 + bob);
+  ctx.lineTo(cx + 28, 52 + bob);
+  ctx.lineTo(cx - 28, 52 + bob);
+  ctx.closePath();
+  ctx.fill();
   ctx.beginPath();
   ctx.arc(cx, 44 + bob, 14, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = '#facc15';
-  ctx.lineWidth = 5;
+  ctx.strokeStyle = '#eab308';
+  ctx.lineWidth = 4.5;
   ctx.beginPath();
   ctx.moveTo(cx - 22, 46 + bob);
   ctx.lineTo(cx + 26, 36 + bob);

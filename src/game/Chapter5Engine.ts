@@ -754,9 +754,10 @@ export class Chapter5Engine {
         this.showToast(`กลั้นหายใจหลบหลัง${spotName}พ้นอย่างหวุดหวิด! เสียงลมหายใจขาดห้วงของบ่าวไร้หัวเดินเลยเข้าหมอกไปแล้ว (+18 สติ)`);
       },
       () => {
-        this.adjustSanity(-22);
+        this.adjustSanity(-16);
+        this.palanquinX = this.state.x + (this.state.x < 50 ? 12 : -12);
         this.sound.playPalanquinDrum();
-        this.showToast(`บ่าวแบกเสลี่ยงชะงักฝีเท้าหันมาทาง${spotName}!! ฮีบวิ่งหนีออกมาด่วน (-22 สติ)`, true);
+        this.showToast(`บ่าวแบกเสลี่ยงชะงักฝีเท้าหันมาทาง${spotName}!! ฮีบวิ่งหนีออกมาด่วน (-16 สติ)`, true);
       }
     );
   }
