@@ -21,80 +21,129 @@ export function drawCh6CharacterCanvas(kind: Ch6CharKind, frame = 0): HTMLCanvas
   const stride = frame === 1 ? 8 : frame === 3 ? -8 : 0;
 
   if (kind === 'phee_pop') {
-    // Crawling / lunging four-legged Phee Pop with wild hair, glowing red eyes & bloody claws
     const pounce = Math.sin((frame / 4) * Math.PI * 2) * 5;
     ctx.save();
-    ctx.translate(cx, 128 + pounce);
+    ctx.translate(cx, 134 + pounce);
 
-    // Tattered dark-red sarong & hunched spine
-    ctx.fillStyle = '#18181b';
-    ctx.beginPath();
-    ctx.ellipse(-6, 4, 34, 18, -0.18, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#450a0a';
-    ctx.beginPath();
-    ctx.ellipse(-10, 8, 22, 11, -0.15, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Hind & front crawling limbs with sharp bloody claws
-    const drawLimb = (x1: number, y1: number, x2: number, y2: number) => {
-      ctx.strokeStyle = '#6b7280';
-      ctx.lineWidth = 7;
+    // Shadowed back limbs (depth layer)
+    const drawArmLeg = (x1: number, y1: number, mx: number, my: number, x2: number, y2: number, col: string, wThick: number) => {
+      ctx.strokeStyle = '#09090b';
+      ctx.lineWidth = wThick + 3;
       ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
       ctx.beginPath();
       ctx.moveTo(x1, y1);
+      ctx.lineTo(mx, my);
       ctx.lineTo(x2, y2);
       ctx.stroke();
-      ctx.strokeStyle = '#991b1b';
-      ctx.lineWidth = 2.2;
+
+      ctx.strokeStyle = col;
+      ctx.lineWidth = wThick;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(mx, my);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      // Long curved bloody claws
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 2;
       for (let k = -1; k <= 1; k++) {
         ctx.beginPath();
         ctx.moveTo(x2, y2);
-        ctx.lineTo(x2 + 8, y2 + 5 + k * 3);
+        ctx.quadraticCurveTo(x2 + 6, y2 + 4 + k * 2, x2 + 10, y2 + 9 + k * 3);
         ctx.stroke();
       }
     };
-    drawLimb(-26, 8, -36 - stride * 0.6, 44);
-    drawLimb(-12, 12, -16 + stride * 0.6, 46);
-    drawLimb(16, 2, 32 + stride * 0.8, 42);
-    drawLimb(22, -4, 42 - stride * 0.5, 36);
 
-    // Wild matted black hair streaming backward
-    ctx.fillStyle = '#09090b';
+    drawArmLeg(-22, 6, -34, 24, -38 - stride * 0.6, 44, '#3f3f46', 7);
+    drawArmLeg(12, 2, 26, 20, 34 + stride * 0.7, 42, '#4b5563', 7);
+
+    // Hunched gaunt torso with tattered Thai sarong & exposed ribs
+    const bodyG = ctx.createLinearGradient(-32, -16, 24, 18);
+    bodyG.addColorStop(0, '#27272a');
+    bodyG.addColorStop(0.6, '#450a0a');
+    bodyG.addColorStop(1, '#18181b');
+    ctx.fillStyle = bodyG;
     ctx.beginPath();
-    ctx.moveTo(14, -22);
-    ctx.quadraticCurveTo(-24, -36, -54, -8);
-    ctx.quadraticCurveTo(-30, -2, -10, 6);
+    ctx.moveTo(-34, 6);
+    ctx.quadraticCurveTo(-10, -24, 24, -8);
+    ctx.quadraticCurveTo(18, 18, -22, 16);
     ctx.closePath();
     ctx.fill();
-
-    // Pale ghastly head tilted forward
-    ctx.fillStyle = '#9ca3af';
-    ctx.beginPath();
-    ctx.arc(24, -10, 17, 0, Math.PI * 2);
-    ctx.fill();
     ctx.strokeStyle = '#09090b';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.5;
     ctx.stroke();
 
-    // Glowing blood-red eyes
+    // Tattered cloth strips hanging down
+    ctx.fillStyle = '#7f1d1d';
+    for (let t = -22; t <= 4; t += 9) {
+      ctx.beginPath();
+      ctx.moveTo(t, 12);
+      ctx.lineTo(t + 4, 26 + (t % 2) * 5);
+      ctx.lineTo(t + 8, 12);
+      ctx.fill();
+    }
+
+    // Front articulated limbs
+    drawArmLeg(-10, 10, -18, 28, -16 + stride * 0.6, 46, '#64748b', 8);
+    drawArmLeg(20, -4, 34, 14, 42 - stride * 0.5, 38, '#71717a', 8);
+
+    // Multi-layered wild matted hair streaming back
+    ctx.fillStyle = '#09090b';
+    for (let s = 0; s < 5; s++) {
+      ctx.beginPath();
+      ctx.moveTo(16, -24 + s * 4);
+      ctx.quadraticCurveTo(-14 - s * 5, -42 + s * 6, -54 - s * 3, -14 + s * 7);
+      ctx.quadraticCurveTo(-24, -10 + s * 4, 10, -8 + s * 3);
+      ctx.fill();
+    }
+
+    // Gaunt shaded skull/face with sunken cheekbones
+    const headG = ctx.createRadialGradient(28, -16, 3, 24, -10, 22);
+    headG.addColorStop(0, '#cbd5e1');
+    headG.addColorStop(0.65, '#64748b');
+    headG.addColorStop(1, '#1e293b');
+    ctx.fillStyle = headG;
+    ctx.beginPath();
+    ctx.ellipse(25, -11, 16, 19, 0.22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    // Sunken dark eye sockets + pinpoint glowing blood-red eyes
+    ctx.fillStyle = '#09090b';
+    ctx.beginPath();
+    ctx.ellipse(31, -15, 5.2, 4.2, -0.1, 0, Math.PI * 2);
+    ctx.ellipse(20, -16, 4.4, 3.8, 0.1, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.fillStyle = '#ef4444';
     ctx.shadowColor = '#ef4444';
-    ctx.shadowBlur = 12;
+    ctx.shadowBlur = 14;
     ctx.beginPath();
-    ctx.arc(31, -13, 3.2, 0, Math.PI * 2);
-    ctx.arc(22, -14, 2.8, 0, Math.PI * 2);
+    ctx.arc(32, -15, 2.2, 0, Math.PI * 2);
+    ctx.arc(21, -16, 2.0, 0, Math.PI * 2);
     ctx.fill();
     ctx.shadowBlur = 0;
 
-    // Bloody gaping mouth & fangs
-    ctx.fillStyle = '#7f1d1d';
+    // Screaming jaw, sharp fangs & dripping blood
+    ctx.fillStyle = '#450a0a';
     ctx.beginPath();
-    ctx.ellipse(30, -2, 8, 5, 0.15, 0, Math.PI * 2);
+    ctx.ellipse(28, -1, 8.5, 6.5, 0.15, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#f8fafc';
-    ctx.fillRect(26, -5, 2.5, 4);
-    ctx.fillRect(32, -5, 2.5, 4);
+    for (let fx = 22; fx <= 33; fx += 3.5) {
+      ctx.beginPath();
+      ctx.moveTo(fx, -6);
+      ctx.lineTo(fx + 1.5, -1);
+      ctx.lineTo(fx + 3, -6);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(26, 4, 2.5, 11);
+    ctx.fillRect(32, 3, 2, 8);
 
     ctx.restore();
     return c;

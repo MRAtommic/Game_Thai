@@ -261,9 +261,8 @@ export class Chapter6World {
     // Background forested tree line instead of bare flat cones
     for (let x = -54; x <= 54; x += 6.5) {
       const tree = build25DStreetTree({
-        height: 4.2 + (Math.abs(x * 7) % 2.2),
-        canopyRadius: 1.7,
-        foliageColor: x > 18 ? '#0f2318' : '#163520',
+        dark: x > 18,
+        scale: 1.05 + (Math.abs(x * 7) % 3) * 0.25,
       });
       tree.position.set(x, 0, -9.5 - (Math.abs(x) % 3));
       this.scene.add(tree);
