@@ -523,25 +523,12 @@ export class NorthernWorld {
       this.palanquinCabin.add(curtain);
     });
 
-    // Gaunt silhouette of Jao Nang hunched inside + glowing pinpoint eyes + skeletal hands gripping rail
-    const jaoBody = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.85, 7), shroudMat);
-    jaoBody.position.set(0, 1.92, -0.15);
-    const jaoHead = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), corpseSkinMat);
-    jaoHead.position.set(0, 2.38, -0.12);
-    const jaoHair = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.55, 8), new THREE.MeshStandardMaterial({ color: '#050507', roughness: 0.95 }));
-    jaoHair.position.set(0, 2.26, -0.18);
-    this.palanquinCabin.add(jaoBody, jaoHead, jaoHair);
-
-    [-0.055, 0.055].forEach((ex) => {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 6), new THREE.MeshBasicMaterial({ color: '#ef4444' }));
-      eye.position.set(ex, 2.39, 0.03);
-      this.palanquinCabin.add(eye);
-    });
-    [-0.36, 0.36].forEach((hx) => {
-      const hand = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.12), corpseSkinMat);
-      hand.position.set(hx, 1.76, 0.54);
-      this.palanquinCabin.add(hand);
-    });
+    // Detailed spectral Jao Nang Bua Kham seated inside the dark crimson cabin with soft inner rim light
+    const jaoSeated = this.createLitCharMesh('jao_nang', 1.05, 1.72);
+    jaoSeated.mesh.position.set(0, 2.26, -0.05);
+    const cabinInnerLight = new THREE.PointLight('#fca5a5', 1.5, 3.2);
+    cabinInnerLight.position.set(0, 2.55, 0.45);
+    this.palanquinCabin.add(jaoSeated.mesh, cabinInnerLight);
 
     // 2-tier Lanna castle roof + tarnished gold Chofa finial
     const roof1 = new THREE.Mesh(new THREE.ConeGeometry(1.45, 0.72, 4), lacquerMat);

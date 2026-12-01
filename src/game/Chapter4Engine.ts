@@ -1176,6 +1176,35 @@ export class Chapter4Engine {
           role: 'ช่างตีดาบหลวง',
           portrait: 'uncle',
           text: 'มาสายนะเอ็งไอ้มั่น! วันนี้มีใบสั่งตีดาบเหล็กน้ำพี้กับหน้าไม้เข้าค่ายประตูชัย เอ็งลองถือดาบไปฟันหุ่นฟางข้างโรงตีทดสอบสมดุลก่อน แล้วเดี๋ยวพายเรือไปรับยางชันกับน้ำมันสมุนไพรจากแพแม่พุดซ้อนที่ตลาดน้ำฝั่งตะวันตกทีหนึ่งนะ',
+          choices: [
+            {
+              label: 'ขอถามวิธีใช้ดาบเหล็กน้ำพี้กับหน้าไม้ครับลุง',
+              action: () =>
+                this.startDialogue([
+                  {
+                    speaker: 'ลุงสิน',
+                    role: 'ช่างตีดาบหลวง',
+                    portrait: 'uncle',
+                    text: 'กด [G] หรือ [Space] ฟันดาบระยะประชิด ส่วนหน้าไม้กด [J] ยิงจากระยะไกล! เหล็กน้ำพี้กันอาถรรพ์ได้ดีนัก พกไว้ให้มั่นล่ะ',
+                  },
+                ]),
+            },
+            {
+              label: 'วันนี้แถวท่าเรือมีข่าวอะไรแปลกๆ ไหมครับ?',
+              action: () =>
+                this.startDialogue([
+                  {
+                    speaker: 'ลุงสิน',
+                    role: 'ช่างตีดาบหลวง',
+                    portrait: 'uncle',
+                    text: 'เห็นว่ามีเรือสำเภาต่างถิ่นจอดเงียบอยู่คุ้งน้ำฝั่งตะวันตก ไม่มีใครลงจากเรือเลยสักคน... เอ็งพายเรือผ่านก็ระวังตัวด้วยล่ะ',
+                  },
+                ]),
+            },
+            {
+              label: 'รับทราบครับลุง เดี๋ยวผมไปซ้อมฟันหุ่นฟางเลย!',
+            },
+          ],
         },
       ]);
       return;
@@ -1235,6 +1264,23 @@ export class Chapter4Engine {
           role: 'แม่ค้าตลาดน้ำอโยธยา',
           portrait: 'vendor',
           text: 'พ่อมั่น... เห็นเรือสำเภาลำใหญ่ที่เลยคุ้งน้ำทางซ้ายนั่นไหมจ๊ะ จอดนิ่งมาสองวันแล้วไม่เห็นลูกเรือลงมาซื้อข้าวซื้อปลากันเลย มีแต่กลิ่นคาวชื้นลอยตามลม อ้อ เอ็งเอาถังไม้ตักน้ำติดเรือพายไปด้วยสิ เผื่อเรือกินน้ำ',
+          choices: [
+            {
+              label: 'กลิ่นคาวแบบนั้น... มีใครป่วยบนเรือหรือเปล่าครับแม่?',
+              action: () =>
+                this.startDialogue([
+                  {
+                    speaker: 'แม่พุดซ้อน',
+                    role: 'แม่ค้าตลาดน้ำอโยธยา',
+                    portrait: 'vendor',
+                    text: 'แม่ก็ไม่กล้าพายเข้าไปใกล้หรอกพ่อมั่น... เมื่อคืนคนพายเรือผ่านยังได้ยินเสียงครืดคราดเหมือนคนลากขาอยู่ในท้องเรือ ลองพายไปดูห่างๆ แล้วรีบไปแจ้งขุนรามเถิดนะ',
+                  },
+                ]),
+            },
+            {
+              label: 'ขอบคุณครับแม่ เดี๋ยวผมเอาถังน้ำติดเรือไปด้วย',
+            },
+          ],
         },
       ]);
       return;
@@ -1342,6 +1388,23 @@ export class Chapter4Engine {
           role: 'เจ้าอาวาสวัดไชยวัฒนาราม',
           portrait: 'uncle',
           text: 'โยมก็เห็นความผิดปกติริมน้ำมาด้วยตัวเองแล้วสินะ... เมื่อคืนมีคนหามผู้ป่วยตัวเย็นซีดมาทิ้งไว้เลยประตูผีด้านนอกไปเงียบๆ อาตมามิรู้ว่าทางการสั่งกักโรคหรือปิดบังสิ่งใด พกเบี้ยแก้กับน้ำมนต์นี้ติดกายไว้กันเคราะห์เถิด หากจิตไม่แข็งพออย่าเพิ่งเฉียดไปแถวป่าช้านอกกำแพงฝั่งขวาเลย',
+          choices: [
+            {
+              label: 'กราบนมัสการครับหลวงตา น้ำมนต์กับเบี้ยแก้ใช้ยังไงครับ?',
+              action: () =>
+                this.startDialogue([
+                  {
+                    speaker: 'หลวงตาคง',
+                    role: 'เจ้าอาวาสวัดไชยวัฒนาราม',
+                    portrait: 'uncle',
+                    text: 'กดใช้น้ำมนต์จากช่องไอเทมเพื่อล้างพิษและเรียกสติคืน ส่วนเบี้ยแก้จะช่วยคุ้มครองจิตใจยามเผชิญผีร้ายนอกกำแพงเมืองจงตั้งสติให้มั่นเถิด',
+                  },
+                ]),
+            },
+            {
+              label: 'รับพรครับหลวงตา ผมจะไปสืบประตูผีต่อ',
+            },
+          ],
         },
       ]);
       return;
@@ -1779,11 +1842,29 @@ export class Chapter4Engine {
     speakDialogueLine(line.speaker, line.role, line.text, line.portrait, this.sound.isMuted());
 
     this.dialogueChoices.innerHTML = '';
-    this.dialogueContinue.classList.remove('hidden');
+    if (line.choices && line.choices.length > 0) {
+      this.dialogueContinue.classList.add('hidden');
+      line.choices.forEach((ch) => {
+        const btn = document.createElement('button');
+        btn.className = 'choice-btn';
+        btn.textContent = `> ${ch.label}`;
+        btn.addEventListener('click', () => {
+          this.sound.playUIClick();
+          this.activeDialogue = [];
+          this.dialogueBox.classList.add('hidden');
+          stopVoiceActing();
+          ch.action?.();
+        });
+        this.dialogueChoices.appendChild(btn);
+      });
+    } else {
+      this.dialogueContinue.classList.remove('hidden');
+    }
   }
 
   private advanceDialogue(): void {
     const cur = this.activeDialogue[this.currentLineIdx];
+    if (cur?.choices?.length) return;
     cur?.onFinish?.();
     this.currentLineIdx++;
     if (this.currentLineIdx >= this.activeDialogue.length) {
