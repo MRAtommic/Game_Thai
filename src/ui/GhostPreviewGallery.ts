@@ -1,0 +1,202 @@
+import { drawCh2CharacterCanvas } from '../art/Chapter2Sprites';
+import { drawCh3CharacterCanvas } from '../art/Chapter3Sprites';
+import { drawCh4CharacterCanvas } from '../art/Chapter4Sprites';
+import { drawCh5CharacterCanvas } from '../art/Chapter5Sprites';
+import { drawCharacterCanvas } from '../art/SpriteFactory';
+import { SoundEngine } from '../audio/SoundEngine';
+
+interface GhostEntry {
+  id: string;
+  chapter: string;
+  name: string;
+  note: string;
+  drawFrame: (frame: number) => HTMLCanvasElement;
+}
+
+function renderCh4ToCanvas(kind: 'phee_ha', frame: number): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = 160;
+  c.height = 180;
+  const ctx = c.getContext('2d')!;
+  drawCh4CharacterCanvas(ctx, kind, frame, 160, 180);
+  return c;
+}
+
+const GHOST_ENTRIES: GhostEntry[] = [
+  {
+    id: 'prim_chase',
+    chapter: 'บทที่ 1',
+    name: 'ผีพริม (ห้อง 304)',
+    note: 'โหมดไล่ล่า — กรงเล็บเลือด เขี้ยว และดวงตาสีแดง',
+    drawFrame: (f) => drawCharacterCanvas('prim_chase', f),
+  },
+  {
+    id: 'krasue',
+    chapter: 'บทที่ 2',
+    name: 'ผีกระสือ (อีสาน)',
+    note: 'หัวขาดเห็นกระดูกคอ ปอด-ซี่โครง หัวใจเรืองแสง ลำไส้หยดเลือด',
+    drawFrame: (f) => drawCh2CharacterCanvas('krasue', f),
+  },
+  {
+    id: 'dancer_chase',
+    chapter: 'บทที่ 3',
+    name: 'ผีนางรำ (ห้องดนตรี)',
+    note: 'ชุดสไบทองเปื้อนเลือด พร้อมกรงเล็บดำพุ่งไล่ล่า',
+    drawFrame: (f) => drawCh3CharacterCanvas('dancer_chase', f),
+  },
+  {
+    id: 'phee_ha',
+    chapter: 'บทที่ 4',
+    name: 'ผีห่าอโยธยา',
+    note: 'ผู้ติดเชื้อโรคห่าสมัยอโยธยา — แผลเลือดและดวงตาเรืองแสง',
+    drawFrame: (f) => renderCh4ToCanvas('phee_ha', f),
+  },
+  {
+    id: 'palanquin_ghost',
+    chapter: 'บทที่ 5',
+    name: 'ขบวนเสลี่ยงผีแดง',
+    note: 'บ่าวหัวขาดแบกเสลี่ยงประหาร (ในฉาก 3 มิติพร้อมโคมแดง 4 มุม)',
+    drawFrame: (f) => drawCh5CharacterCanvas('palanquin_ghost', f),
+  },
+  {
+    id: 'jao_nang',
+    chapter: 'บทที่ 5',
+    name: 'ผีเจ้านางบัวคำ',
+    note: 'วิญญาณเจ้านางในเสลี่ยง — ตากลวงน้ำตาเลือดและปิ่นหยก',
+    drawFrame: (f) => drawCh5CharacterCanvas('jao_nang', f),
+  },
+];
+
+export function mountGhostPreviewGallery(sound: SoundEngine): void {
+  const titleContent = document.querySelector('#title-screen .title-content');
+  if (!titleContent || document.getElementById('ghost-preview-panel')) return;
+
+  const panel = document.createElement('div');
+  panel.id = 'ghost-preview-panel';
+  panel.className = 'ghost-preview-panel';
+  panel.innerHTML = `
+    <div class="ghost-preview-header">
+      <span>👁️ สารานุกรมหน้าตาผีจริงจากในเกม (คลิกเพื่อซูมดูรายละเอียด &amp; ทดลองเสียง)</span>
+      <button id="btn-toggle-ghost-anim" type="button" class="secondary-btn ghost-mini-btn">⏸️ หยุดขยับ</button>
+    </div>
+    <div class="ghost-preview-grid" id="ghost-preview-grid"></div>
+  `;
+
+  const controlsInfo = titleContent.querySelector('.title-controls-info');
+  if (controlsInfo) titleContent.insertBefore(panel, controlsInfo);
+  else titleContent.appendChild(panel);
+
+  const grid = document.getElementById('ghost-preview-grid')!;
+  const canvases: Array<{ entry: GhostEntry; canvas: HTMLCanvasElement }> = [];
+
+  GHOST_ENTRIES.forEach((entry) => {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'ghost-preview-card';
+    card.innerHTML = `
+      <span class="ghost-card-chap">${entry.chapter}</span>
+      <canvas class="ghost-card-canvas" width="128" height="160"></canvas>
+      <strong class="ghost-card-name">${entry.name}</strong>
+    `;
+    const c = card.querySelector('canvas')!;
+    canvases.push({ entry, canvas: c });
+    card.addEventListener('click', () => openGhostInspector(entry, sound));
+    grid.appendChild(card);
+  });
+
+  let animOn = true;
+  let frame = 0;
+  const drawAll = () => {
+    canvases.forEach(({ entry, canvas }) => {
+      const src = entry.drawFrame(frame);
+      const ctx = canvas.getContext('2d')!;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const scale = Math.min(canvas.width / src.width, canvas.height / src.height);
+      const dw = src.width * scale;
+      const dh = src.height * scale;
+      ctx.drawImage(src, (canvas.width - dw) * 0.5, (canvas.height - dh) * 0.5, dw, dh);
+    });
+  };
+  drawAll();
+
+  const toggleBtn = document.getElementById('btn-toggle-ghost-anim')!;
+  toggleBtn.addEventListener('click', () => {
+    animOn = !animOn;
+    toggleBtn.textContent = animOn ? '⏸️ หยุดขยับ' : '▶️ เล่นแอนิเมชัน';
+  });
+
+  window.setInterval(() => {
+    const titleVisible = !document.getElementById('title-screen')?.classList.contains('hidden');
+    if (!titleVisible || !animOn) return;
+    frame = (frame + 1) % 4;
+    drawAll();
+  }, 260);
+}
+
+function openGhostInspector(entry: GhostEntry, sound: SoundEngine): void {
+  const modalBackdrop = document.getElementById('modal-backdrop');
+  const modalTitle = document.getElementById('modal-title');
+  const modalBody = document.getElementById('modal-body');
+  const modalClose = document.getElementById('modal-close');
+  if (!modalBackdrop || !modalTitle || !modalBody) return;
+
+  modalTitle.textContent = `${entry.chapter} — ${entry.name}`;
+  modalBody.innerHTML = `
+    <div style="display:flex;flex-direction:column;align-items:center;gap:10px">
+      <div style="background:radial-gradient(circle, rgba(127,29,29,0.28), rgba(4,6,12,0.95));border:1px solid rgba(248,113,113,0.35);border-radius:10px;padding:12px">
+        <canvas id="ghost-zoom-canvas" width="260" height="320" style="display:block"></canvas>
+      </div>
+      <p style="margin:0;text-align:center;color:#e2e8f0;font-size:0.9rem">${entry.note}</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
+        <button id="ghost-test-scare" type="button" class="primary-btn">🔊 ทดลองฟังเสียงผี</button>
+        <button id="ghost-step-frame" type="button" class="secondary-btn">🎞️ เปลี่ยนเฟรมถัดไป</button>
+      </div>
+    </div>
+  `;
+  modalBackdrop.classList.remove('hidden');
+
+  let zFrame = 0;
+  const zoomCanvas = document.getElementById('ghost-zoom-canvas') as HTMLCanvasElement | null;
+  const drawZoom = () => {
+    if (!zoomCanvas) return;
+    const src = entry.drawFrame(zFrame);
+    const ctx = zoomCanvas.getContext('2d')!;
+    ctx.clearRect(0, 0, zoomCanvas.width, zoomCanvas.height);
+    const scale = Math.min(zoomCanvas.width / src.width, zoomCanvas.height / src.height);
+    const dw = src.width * scale;
+    const dh = src.height * scale;
+    ctx.drawImage(src, (zoomCanvas.width - dw) * 0.5, (zoomCanvas.height - dh) * 0.5, dw, dh);
+  };
+  drawZoom();
+
+  const timer = window.setInterval(() => {
+    if (modalBackdrop.classList.contains('hidden')) {
+      window.clearInterval(timer);
+      return;
+    }
+    zFrame = (zFrame + 1) % 4;
+    drawZoom();
+  }, 240);
+
+  document.getElementById('ghost-test-scare')?.addEventListener('click', () => {
+    sound.init();
+    sound.playScare();
+  });
+  document.getElementById('ghost-step-frame')?.addEventListener('click', () => {
+    zFrame = (zFrame + 1) % 4;
+    drawZoom();
+  });
+
+  const cleanup = () => {
+    window.clearInterval(timer);
+    modalBackdrop.classList.add('hidden');
+  };
+  modalClose?.addEventListener('click', cleanup, { once: true });
+  modalBackdrop.addEventListener(
+    'click',
+    (e) => {
+      if (e.target === modalBackdrop) cleanup();
+    },
+    { once: true }
+  );
+}

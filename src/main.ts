@@ -5,6 +5,7 @@ import { Chapter3Engine } from './game/Chapter3Engine';
 import { Chapter4Engine } from './game/Chapter4Engine';
 import { Chapter5Engine } from './game/Chapter5Engine';
 import { GameEngine } from './game/GameEngine';
+import { mountGhostPreviewGallery } from './ui/GhostPreviewGallery';
 import { bindSettingsMenu } from './ui/SettingsMenu';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -251,6 +252,7 @@ btnContinueCh5.addEventListener('click', () => {
 
 bindVoiceToggleButton();
 bindSettingsMenu(sharedSound, exitToMainMenu);
+mountGhostPreviewGallery(sharedSound);
 
 if (sessionStorage.getItem('reuan_chan_active_session') === '1' && localStorage.getItem('reuan_chan_dorm_save_v1')) {
   launchChapter1(true);
