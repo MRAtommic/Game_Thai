@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { PostBloomRenderer } from './PostBloom';
-import { animateHuman3DRig, create3DHumanRig, Human3DRig } from './Character3DRig';
 import { TimePeriod, WeatherType } from '../types';
 import { getQualityPreset } from '../ui/SettingsMenu';
 import { Ch2CharacterKind, createCh2BikeRiderTexture, createCh2CharacterTexture } from '../art/Chapter2Sprites';
@@ -710,13 +709,10 @@ export class IsaanWorld {
     const shadowTex = this.createContactShadowTexture();
     this.playerMesh = this.makeChar(this.charFrames.noom[0], 1.5, 2.25);
     this.playerMesh.position.set(0, 0.94, 0.85);
-    this.playerMesh.visible = false;
-    this.playerRig = create3DHumanRig({ skin: '#dfa97e', shirt: '#2563eb', pants: '#1e293b', hair: '#09090b' });
-    this.playerRig.root.position.set(0, 0, 0.85);
     this.playerShadow = this.makeShadow(shadowTex);
     this.playerShadow.position.set(0, 0.02, 0.85);
     this.ridingBikeGroup.visible = false;
-    this.scene.add(this.playerMesh, this.playerRig.root, this.playerShadow, this.ridingBikeGroup);
+    this.scene.add(this.playerMesh, this.playerShadow, this.ridingBikeGroup);
 
     this.butcherMesh = this.makeChar(this.charFrames.butcher[0], 1.48, 2.22);
     this.butcherMesh.position.set(-44.0, 1.02, -1.78);
@@ -2725,10 +2721,6 @@ export class IsaanWorld {
         : this.charFrames.noom[walkFrame];
     pMat.transparent = true;
     this.setMeshFacing(this.playerMesh, playerFacing);
-    this.playerMesh.visible = riding;
-    this.playerRig.root.visible = !riding;
-    this.playerRig.root.position.set(playerX, 0, playerZ);
-    animateHuman3DRig(this.playerRig, this.animClock, isMoving, playerFacing, flashlightOn || showShotgun, this.shootFxTimer / 0.16, false);
 
     this.shotgunGroup.visible = showShotgun && !riding;
     if (this.shotgunGroup.visible) {
@@ -3069,7 +3061,6 @@ export class IsaanWorld {
   };
 
   private postBloom?: PostBloomRenderer;
-  private playerRig!: Human3DRig;
 
   public resize(): void {
     this.updateCameraFraming(true);

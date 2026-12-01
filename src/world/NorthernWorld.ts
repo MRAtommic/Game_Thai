@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { PostBloomRenderer } from './PostBloom';
-import { animateHuman3DRig, create3DHumanRig, Human3DRig } from './Character3DRig';
 import { Ch5CharacterKind, createCh5BikeRiderTexture, createCh5CharacterTexture } from '../art/Chapter5Sprites';
 import { Ch5RoomId } from '../data/chapter5Data';
 import { TimePeriod, WeatherType } from '../types';
@@ -376,9 +375,6 @@ export class NorthernWorld {
     this.playerMesh = pBuild.mesh;
     this.playerDepthMat = pBuild.depthMat;
     this.playerMesh.position.set(-104, 1.24, 0.45);
-    this.playerRig = create3DHumanRig({ skin: '#dfa97e', shirt: '#15803d', pants: '#0f172a', hair: '#09090b' });
-    this.playerRig.root.position.set(-104, 0, 0.45);
-    this.scene.add(this.playerRig.root);
 
     this.playerShadow = new THREE.Mesh(
       new THREE.CircleGeometry(0.46, 16),
@@ -747,10 +743,6 @@ export class NorthernWorld {
     }
     this.playerMesh.scale.x = facing > 0 ? 1 : -1;
     this.playerMesh.position.set(playerX, (riding ? 1.32 : 1.24) + surfaceY, 0.45);
-    this.playerMesh.visible = riding;
-    this.playerRig.root.visible = !riding;
-    this.playerRig.root.position.set(playerX, surfaceY, 0.45);
-    animateHuman3DRig(this.playerRig, this.animClock, moving, facing > 0 ? 1 : -1, flashlightOn, 0, false);
     this.playerShadow.position.set(playerX, 0.025 + surfaceY, 0.45);
     this.playerShadow.scale.set(riding ? 1.75 : 1.25, 0.68, 1);
 
@@ -1054,7 +1046,6 @@ export class NorthernWorld {
   }
 
   private postBloom?: PostBloomRenderer;
-  private playerRig!: Human3DRig;
 
   public destroy(): void {
     window.removeEventListener('resize', this.onResizeHandler);

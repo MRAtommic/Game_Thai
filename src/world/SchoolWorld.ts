@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { PostBloomRenderer } from './PostBloom';
-import { animateHuman3DRig, create3DHumanRig, Human3DRig } from './Character3DRig';
 import { getQualityPreset } from '../ui/SettingsMenu';
 import {
   Ch3CharKind,
@@ -236,8 +235,7 @@ export class SchoolWorld {
       new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.48, depthWrite: false })
     );
     this.playerShadow.rotation.x = -Math.PI / 2;
-    this.playerRig = create3DHumanRig({ skin: '#e8baa0', shirt: '#f8fafc', pants: '#1e3a8a', hair: '#09090b' });
-    this.scene.add(this.playerMesh, this.playerRig.root, this.playerShadow);
+    this.scene.add(this.playerMesh, this.playerShadow);
 
     // Chapter-2-grade Diamond Road Bicycle mesh with spinning 4-spoke wheels & pedal crank!
     this.ridingBikeGroup = this.buildDetailedBicycleMesh();
@@ -877,10 +875,7 @@ export class SchoolWorld {
 
     const yBase = isInside ? 0 : pFloor * CH3_FLOOR_H;
     const riding = ridingBike && !isHiding && !isInside && pFloor === 0;
-    this.playerMesh.visible = riding && !isHiding;
-    this.playerRig.root.visible = !riding && !isHiding;
-    this.playerRig.root.position.set(px, yBase, pz);
-    animateHuman3DRig(this.playerRig, this.animClock, isMoving, facing, flashlightOn && !isHiding, 0, false);
+    this.playerMesh.visible = !isHiding;
     this.playerShadow.visible = !isHiding;
     this.playerMesh.position.set(px, yBase + (riding ? 1.13 : 0.96), pz);
     this.playerShadow.position.set(px, yBase + 0.026, pz);
@@ -1350,7 +1345,6 @@ export class SchoolWorld {
   };
 
   private postBloom?: PostBloomRenderer;
-  private playerRig!: Human3DRig;
 
   public resize(): void {
     this.updateCameraFraming(true);
