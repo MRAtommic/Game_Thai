@@ -2098,6 +2098,7 @@ export class Chapter5Engine {
     this.miniGameCleanup?.();
     this.cutscene.stop();
     stopVoiceActing();
+    this.sound.stopChapterAudio();
     this.ac.abort();
     this.world.destroy();
   }

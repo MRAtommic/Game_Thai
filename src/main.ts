@@ -45,7 +45,7 @@ async function tryEnterLandscapeMode(): Promise<void> {
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js').catch(() => { });
   });
 }
 
@@ -59,12 +59,13 @@ function replaceFreshCanvas(): HTMLCanvasElement {
 function teardownActiveEngines(): void {
   activeEngine?.destroy();
   activeEngine = null;
+  sharedSound.stopChapterAudio();
 }
 
 function exitToMainMenu(): void {
   try {
     sessionStorage.removeItem('reuan_chan_active_session');
-  } catch {}
+  } catch { }
   stopVoiceActing();
   clearDialogueHistory();
   teardownActiveEngines();
@@ -94,7 +95,7 @@ async function launchChapter1(continueSave: boolean): Promise<void> {
 async function launchChapter2(continueSave: boolean): Promise<void> {
   try {
     sessionStorage.removeItem('reuan_chan_active_session');
-  } catch {}
+  } catch { }
   teardownActiveEngines();
   const canvas = replaceFreshCanvas();
   const { Chapter2Engine } = await import('./game/Chapter2Engine');
@@ -107,7 +108,7 @@ async function launchChapter2(continueSave: boolean): Promise<void> {
 async function launchKrasueHunt(): Promise<void> {
   try {
     sessionStorage.removeItem('reuan_chan_active_session');
-  } catch {}
+  } catch { }
   teardownActiveEngines();
   const canvas = replaceFreshCanvas();
   const { Chapter2Engine } = await import('./game/Chapter2Engine');
@@ -119,7 +120,7 @@ async function launchKrasueHunt(): Promise<void> {
 async function launchChapter3(continueSave: boolean): Promise<void> {
   try {
     sessionStorage.removeItem('reuan_chan_active_session');
-  } catch {}
+  } catch { }
   teardownActiveEngines();
   const canvas = replaceFreshCanvas();
   const { Chapter3Engine } = await import('./game/Chapter3Engine');
@@ -132,7 +133,7 @@ async function launchChapter3(continueSave: boolean): Promise<void> {
 async function launchChapter4(continueSave: boolean): Promise<void> {
   try {
     sessionStorage.removeItem('reuan_chan_active_session');
-  } catch {}
+  } catch { }
   teardownActiveEngines();
   const canvas = replaceFreshCanvas();
   const { Chapter4Engine } = await import('./game/Chapter4Engine');
@@ -145,7 +146,7 @@ async function launchChapter4(continueSave: boolean): Promise<void> {
 async function launchChapter5(continueSave: boolean): Promise<void> {
   try {
     sessionStorage.removeItem('reuan_chan_active_session');
-  } catch {}
+  } catch { }
   try {
     teardownActiveEngines();
     const canvas = replaceFreshCanvas();
@@ -163,7 +164,7 @@ async function launchChapter5(continueSave: boolean): Promise<void> {
 async function launchChapter6(continueSave: boolean): Promise<void> {
   try {
     sessionStorage.removeItem('reuan_chan_active_session');
-  } catch {}
+  } catch { }
   teardownActiveEngines();
   const canvas = replaceFreshCanvas();
   const { Chapter6Engine } = await import('./game/Chapter6Engine');

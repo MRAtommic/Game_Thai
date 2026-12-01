@@ -416,6 +416,8 @@ export class Chapter2Engine {
 
   public destroy(): void {
     this.cutscene.stop();
+    stopVoiceActing();
+    this.sound.stopChapterAudio();
     this.running = false;
     cancelAnimationFrame(this.rafId);
     this.ac.abort();

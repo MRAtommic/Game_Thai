@@ -129,7 +129,7 @@ test('SharedGameUtils & dialectTranslator: clock wrap and dialect toggle accurac
   assert.match(translated, /บ้านเรา/);
 });
 
-test('Chapter Engines Contract: all 6 chapters wire interactive choices and trust/history reset', () => {
+test('Chapter Engines Contract: all 6 chapters wire interactive choices, audio cleanup, and trust/history reset', () => {
   const engines = [
     'src/game/GameEngine.ts',
     'src/game/Chapter2Engine.ts',
@@ -143,7 +143,60 @@ test('Chapter Engines Contract: all 6 chapters wire interactive choices and trus
     assert.match(src, /choices:/, `${rel} must contain interactive choices`);
     assert.match(src, /resetChapterRelations\(/, `${rel} must reset chapter NPC trust relations on new game`);
     assert.match(src, /clearDialogueHistory\(/, `${rel} must clear dialogue history on new game`);
+    assert.match(src, /stopChapterAudio\(/, `${rel} must stop chapter audio loops inside destroy()`);
   }
+});
+
+test('SoundPackLoader: stops and cleans up Lanna/regional BGM loops when switching chapters', async () => {
+  const packMod = await loadTsModule('src/audio/SoundPackLoader.ts');
+  const loader = new packMod.SoundPackLoader();
+  let stoppedCount = 0;
+  let disconnectedCount = 0;
+
+  const fakeGain = () => ({
+    gain: {
+      value: 0,
+      setTargetAtTime: () => {},
+      cancelScheduledValues: () => {},
+      setValueAtTime: () => {},
+    },
+    connect: () => {},
+    disconnect: () => {
+      disconnectedCount++;
+    },
+  });
+
+  const fakeCtx = {
+    currentTime: 10,
+    createBufferSource: () => ({
+      buffer: null,
+      loop: false,
+      connect: () => {},
+      disconnect: () => {
+        disconnectedCount++;
+      },
+      start: () => {},
+      stop: () => {
+        stoppedCount++;
+      },
+    }),
+    createGain: fakeGain,
+  };
+
+  loader.manifestLoaded = true;
+  loader.manifest = {
+    bgm: { lanna_ambient: './audio/bgm/lanna_ambient.mp3', isaan_village: './audio/bgm/isaan_village.mp3' },
+  };
+  loader.buffers.set('./audio/bgm/lanna_ambient.mp3', { duration: 10 });
+  loader.attach(fakeCtx, fakeGain(), fakeGain());
+
+  assert.equal(loader.updateBgmLoop('lanna_ambient', 0.45), true);
+  assert.equal(loader.activeLoops.size, 1);
+
+  loader.stopAllBgm(true);
+  assert.equal(loader.activeLoops.size, 0);
+  assert.equal(stoppedCount, 1);
+  assert.ok(disconnectedCount >= 1);
 });
 
 test.after(() => {

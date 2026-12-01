@@ -308,6 +308,7 @@ export class Chapter6Engine {
   }
 
   private beginPlay(): void {
+    this.sound.stopRegionalBgm();
     document.getElementById('title-screen')?.classList.add('hidden');
     document.getElementById('ending-screen')?.classList.add('hidden');
     this.hudLayer.classList.remove('hidden');
@@ -345,6 +346,7 @@ export class Chapter6Engine {
   public destroy(): void {
     this.cutscene.stop();
     stopVoiceActing();
+    this.sound.stopChapterAudio();
     this.running = false;
     cancelAnimationFrame(this.rafId);
     this.ac.abort();

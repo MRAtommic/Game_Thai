@@ -156,19 +156,22 @@ export class SoundPackLoader {
     if (!this.ctx || !this.musicDest) return false;
     const url = slot ? this.manifest.bgm?.[slot] : undefined;
     if (!url) {
+      this.currentBgmUrl = null;
       this.fadeOutOtherBgms(null);
       return false;
     }
     const buf = this.buffers.get(url);
     if (!buf) {
       void this.loadBuffer(url);
+      this.currentBgmUrl = null;
       this.fadeOutOtherBgms(null);
       return false;
     }
     if (this.currentBgmUrl !== url) {
       this.currentBgmUrl = url;
     }
-    let handle = this.activeLoops.get(`bgm:${url}`);
+    const key = `bgm:${url}`;
+    let handle = this.activeLoops.get(key);
     if (!handle) {
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
@@ -179,19 +182,61 @@ export class SoundPackLoader {
       gain.connect(this.musicDest);
       src.start();
       handle = { src, gain };
-      this.activeLoops.set(`bgm:${url}`, handle);
+      this.activeLoops.set(key, handle);
     }
     handle.gain.gain.setTargetAtTime(volume, this.ctx.currentTime, 0.5);
-    this.fadeOutOtherBgms(`bgm:${url}`);
+    this.fadeOutOtherBgms(key);
     return true;
+  }
+
+  private stopAndDeleteLoop(key: string): void {
+    const handle = this.activeLoops.get(key);
+    if (!handle) return;
+    try {
+      if (this.ctx) {
+        const now = this.ctx.currentTime;
+        handle.gain.gain.cancelScheduledValues(now);
+        handle.gain.gain.setValueAtTime(0, now);
+      }
+      handle.src.stop();
+      handle.src.disconnect();
+      handle.gain.disconnect();
+    } catch {
+      // Ignore if AudioBufferSourceNode already stopped
+    }
+    this.activeLoops.delete(key);
+  }
+
+  public stopAllBgm(immediate = true): void {
+    this.currentBgmUrl = null;
+    for (const k of Array.from(this.activeLoops.keys())) {
+      if (k.startsWith('bgm:')) {
+        if (immediate) {
+          this.stopAndDeleteLoop(k);
+        } else if (this.ctx) {
+          const h = this.activeLoops.get(k);
+          h?.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.25);
+        }
+      }
+    }
+  }
+
+  public stopAllLoops(): void {
+    this.currentBgmUrl = null;
+    for (const k of Array.from(this.activeLoops.keys())) {
+      this.stopAndDeleteLoop(k);
+    }
   }
 
   private fadeOutOtherBgms(keepKey: string | null): void {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    for (const [k, handle] of this.activeLoops.entries()) {
+    for (const [k, handle] of Array.from(this.activeLoops.entries())) {
       if (k.startsWith('bgm:') && k !== keepKey) {
-        handle.gain.gain.setTargetAtTime(0, now, 0.4);
+        handle.gain.gain.setTargetAtTime(0, now, 0.25);
+        if (keepKey === null) {
+          this.stopAndDeleteLoop(k);
+        }
       }
     }
   }

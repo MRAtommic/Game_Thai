@@ -118,6 +118,35 @@ export class SoundEngine {
     this.voiceGain?.gain.setTargetAtTime(computeEffectiveChannelGain(this.volumes, 'voice', false) > 0 ? this.volumes.voice : 0, now, 0.05);
   }
 
+  /** Immediately stops all chapter-specific BGM (Lanna/Isaan/Ayutthaya/School) and ambience loops. */
+  public stopChapterAudio(): void {
+    this.pack.stopAllLoops();
+    if (this.ctx) {
+      const now = this.ctx.currentTime;
+      this.rainGain?.gain.cancelScheduledValues(now);
+      this.rainGain?.gain.setValueAtTime(0, now);
+      this.windGain?.gain.cancelScheduledValues(now);
+      this.windGain?.gain.setValueAtTime(0, now);
+      this.droneGain?.gain.cancelScheduledValues(now);
+      this.droneGain?.gain.setValueAtTime(0, now);
+    }
+    this.lannaMusicTimer = 0.22;
+    this.lannaMusicStep = 0;
+    this.ayutthayaMusicTimer = 0.25;
+    this.ayutthayaMusicStep = 0;
+    this.thaiMusicTimer = 0.2;
+    this.thaiMusicStep = 0;
+    this.chaseMusicTimer = 0.15;
+    this.chaseMusicStep = 0;
+    this.rotHaeBeatTimer = 0;
+    this.fairMusicTimer = 0.25;
+  }
+
+  /** Stops any lingering regional BGM track while keeping chapter weather/ambience running. */
+  public stopRegionalBgm(): void {
+    this.pack.stopAllBgm(true);
+  }
+
   private createRoomReverbNode(duration = 1.6, decay = 2.6): ConvolverNode | null {
     if (!this.ctx) return null;
     try {

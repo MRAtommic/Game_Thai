@@ -292,6 +292,7 @@ export class GameEngine {
   }
 
   private beginPlay(): void {
+    this.sound.stopRegionalBgm();
     this.paused = false;
     this.endingModalActive = false;
     safeStorageSet(sessionStorage, SESSION_ACTIVE_KEY, '1');
@@ -332,6 +333,8 @@ export class GameEngine {
 
   public destroy(): void {
     this.cutscene.stop();
+    stopVoiceActing();
+    this.sound.stopChapterAudio();
     this.running = false;
     cancelAnimationFrame(this.rafId);
     this.ac.abort();
