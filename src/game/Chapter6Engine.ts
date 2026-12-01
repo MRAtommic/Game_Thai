@@ -2,6 +2,7 @@ import { SoundEngine } from '../audio/SoundEngine';
 import { speakDialogueLine, stopVoiceActing } from '../audio/VoiceActor';
 import { CutscenePlayer } from '../ui/CutscenePlayer';
 import { CH6_MAX_X, CH6_MIN_X, Ch6VillagerRenderState, Chapter6World } from '../world/Chapter6World';
+import { formatClock24, showSharedToast } from './SharedGameUtils';
 
 const CH6_SAVE_KEY = 'reuan_chan_ch6_save_v1';
 
@@ -12,8 +13,10 @@ interface VillagerInfo {
   name: string;
   x: number;
   facing: 1 | -1;
-  innocentLine: string;
-  suspectLine: string;
+  innocentAct1: [string, string];
+  suspectAct1: [string, string];
+  innocentAct2: string;
+  suspectAct2: string;
   hintAboutMe: string;
 }
 
@@ -23,36 +26,68 @@ const VILLAGERS: VillagerInfo[] = [
     name: 'ป้าสาย (แม่ค้าตลาด)',
     x: -11.5,
     facing: 1,
-    innocentLine: 'เมื่อคืนป้าเก็บร้านไว เห็นเงาคนเดินโซเซไปทางป่าไผ่... แถมหมามันหอนเกรียวเลยลูกเอ๊ย',
-    suspectLine: 'อึก... ถามทำไมนักหนาว่าป้าไปไหน! ก็แค่... หิวน้ำเฉยๆ เก็บกระเทียมกับสายสิญจน์ไปไกลๆ เลยนะเหม็น!',
-    hintAboutMe: 'มีคนเห็น "ป้าสาย" แอบล้างคราบแดงๆ ที่มือหลังร้านตลาดตอนตีสอง',
+    innocentAct1: [
+      'พ่อหนุ่มมาพอดีเลย! ตั้งแต่เมื่อคืนไก่ในเล้าหลังตลาดหายไปตั้งสามตัว เช้านี้ป้าเจอแค่ขนกับรอยเลือดเป็นทางยาวเลยลูก...',
+      'ตอนตีสองป้าได้ยินเสียงคนเดินโซเซไปทางป่าไผ่ หมามันหอนเกรียวทั้งซอย ป้ายังไม่กล้าแง้มหน้าต่างดูเลย!',
+    ],
+    suspectAct1: [
+      'เอ๊ะ... มาถามเซ้าซี้อะไรป้าแต่บ่าย! ป้าก็ขายของอยู่ตลาดนี่แหละ จะไปรู้เรื่องไก่หายได้ยังไง...',
+      'อึก... เก็บกระเทียมกับสายสิญจน์ในกระเป๋าเอ็งไปไกลๆ เลยนะ! กลิ่นมันฉุนจนป้าเวียนหัวไปหมดแล้ว!',
+    ],
+    innocentAct2: 'เสียงกรีดร้องเมื่อกี้มาจากป่าไผ่แน่ๆ! ป้าเห็นเงาคนตัวสั่นวิ่งสวนมาทางนี้... รีบไปดูเถอะพ่อหนุ่ม!',
+    suspectAct2: 'มะ... ไม่ใช่ป้านะ! เสียงร้องนั่นป้าไม่ได้ทำ... แต่อย่าเข้าใกล้ป้าเกินไป เดี๋ยวป้าอดใจไม่ไหว...',
+    hintAboutMe: 'มีคนเห็น "ป้าสาย" แอบล้างคราบแดงๆ ที่มือหลังร้านตลาดตอนตีสอง และทำหน้าพะอืดพะอมเมื่อได้กลิ่นกระเทียม',
   },
   {
     id: 'villager_b',
     name: 'ลุงมิ่ง (ชาวนา)',
     x: -2.0,
     facing: -1,
-    innocentLine: 'ลุงเพิ่งกลับจากนา เห็นรอยเท้าสี่ขาแถวซุ้มประตูป่าช้า... ระวังตัวไว้เด้อหล่า',
-    suspectLine: 'ข... ข้าไม่ได้ไปป่าช้าสักหน่อย! แค่เดินหลง... แล้วตานี่มันแสบแสงไฟฉายเฉยๆ อย่าส่อง!',
-    hintAboutMe: 'มีคนเห็น "ลุงมิ่ง" เดินตัวสั่นตาขวางอยู่หน้าซุ้มประตูป่าช้าตอนโพล้เพล้',
+    innocentAct1: [
+      'ลุงเพิ่งเดินกลับมาจากคันนาเมื่อกี้ เห็นรอยเท้าแปลกๆ แถวซุ้มประตูป่าช้า... มันไม่ใช่รอยเท้าคนเดินธรรมดา แต่มันเป็นรอยตะกุยสี่ขา!',
+      'สมัยลุงยังหนุ่ม เคยเจอผีปอบอาละวาดทีนึง มันชอบสิงคนที่จิตอ่อนแล้วออกหากินตอนพลบค่ำ ระวังตัวไว้เด้อหล่า!',
+    ],
+    suspectAct1: [
+      'ข... ข้าไม่ได้เดินไปแถวป่าช้าสักหน่อย! แดดบ่ายแค่นี้ทำไมมันร้อนแสบตาจังวะ...',
+      'อย่าเอาไฟฉายมาส่องหน้าข้า! ตาข้าไม่ค่อยดี... ถ้าส่องอีกทีข้าไม่รับรองนะว่ามันจะเกิดอะไรขึ้น!',
+    ],
+    innocentAct2: 'ดูนั่นสิ! หมอกเริ่มลงจัดผิดปกติแล้ว ใครบางคนในหมู่บ้านกำลังจะคุมสติไม่อยู่แน่ๆ รีบไปเช็กกับหมอธรรมเร็ว!',
+    suspectAct2: 'แฮ่ก... กลิ่นเลือดจากป่าไผ่มันลอยมาถึงนี่เลยว่ะ... ท้องข้ามันปั่นป่วนไปหมดแล้ว!',
+    hintAboutMe: 'มีคนเห็น "ลุงมิ่ง" ยืนตัวสั่นตาขวางอยู่หน้าซุ้มประตูป่าช้าตอนโพล้เพล้ และหลบแสงไฟฉายตลอดเวลา',
   },
   {
     id: 'villager_c',
     name: 'น้าเขียว (สัปเหร่อ)',
     x: 24.5,
     facing: -1,
-    innocentLine: 'น้าเฝ้าซุ้มป่าช้าอยู่ตรงนี้ทั้งวัน มีหลุมศพใหม่โดนขุดเมื่อคืน แต่น้าไม่ได้ทำแน่!',
-    suspectLine: 'เฮอะ... กลิ่นคาวเลือดเหรอ? ก็น้าอยู่ป่าช้านี่นา... ว่าแต่เนื้อสดๆ แถวนี้มันหอมดีนะว่าไหม...',
-    hintAboutMe: 'มีคนได้กลิ่นคาวเลือดคลุ้งมาจาก "น้าเขียว" แถมแกไม่ยอมเข้าใกล้วงสายสิญจน์เลย',
+    innocentAct1: [
+      'น้าเฝ้าซุ้มป่าช้าอยู่ตรงนี้ตั้งแต่เช้า แต่เมื่อคืนมีหลุมศพใหม่โดนคุ้ยดินจนกระจุย ทั้งที่ไม่มีหมาจรจัดหลงเข้ามาเลย',
+      'คนเฒ่าคนแก่บอกว่าถ้าผีปอบหิวจัด มันจะมากินเครื่องในสัตว์ก่อน พอไม่พอก็จะเริ่มคุ้ยหลุมศพ... น่าขนลุกชะมัด!',
+    ],
+    suspectAct1: [
+      'เฮอะ... ได้กลิ่นคาวเลือดเหรอ? ก็น้าเป็นสัปเหร่อ อยู่กับศพทั้งวันมันก็ต้องมีกลิ่นติดตัวบ้างสิวะ!',
+      'ว่าแต่... คืนนี้เอ็งจะเดินกลับคนเดียวไหวเหรอพ่อหนุ่ม? เนื้อแน่นๆ อย่างเอ็งเนี่ย ผีปอบมันชอบนักแล... ฮึๆ',
+    ],
+    innocentAct2: 'เมื่อกี้มีเงาคลานสี่ขาพุ่งผ่านซุ้มประตูเข้าไปในป่าไผ่! น้าตัวแข็งทื่อขยับไม่ออกเลย!',
+    suspectAct2: 'ใกล้ค่ำแล้ว... ในป่าช้านี่มันเงียบดีนะ เหมาะแก่การฉีกเนื้อกินเงียบๆ เลยว่าไหม!',
+    hintAboutMe: 'มีคนได้กลิ่นคาวเลือดสดคลุ้งมาจาก "น้าเขียว" แถมแกไม่ยอมก้าวเข้าใกล้วงสายสิญจน์ศาลาหมอธรรมเลย',
   },
   {
     id: 'villager_d',
     name: 'อีคำ (สาวโรงสี)',
     x: 8.2,
     facing: -1,
-    innocentLine: 'หนูกลัวจะตายอยู่แล้วพี่! เมื่อคืนได้ยินเสียงเคี้ยวกร้วมๆ ข้างเล้าไก่ด้วย',
-    suspectLine: 'ฮิๆ... พี่ส่องไฟฉายมาทางหนูทำไมคะ? ไม่ต้องกลัวหรอก... คืนนี้หนูแค่อยากชิมตับไก่สดๆ แค่นั้นเอง',
-    hintAboutMe: 'มีคนเห็น "อีคำ" ยืนจ้องเล้าไก่ตาไม่กะพริบแถมเงาไม่ค่อยขยับตามตัว',
+    innocentAct1: [
+      'หนูกลัวจะตายอยู่แล้วพี่! เมื่อคืนตอนตีหนึ่งได้ยินเสียงเคี้ยวกร้วมๆ อยู่ข้างเล้าไก่ พอเปิดไฟดูก็เห็นแค่เงาหลังไวๆ',
+      'พี่พกลูกซองมาด้วยใช่ไหมคะ? คืนนี้อย่าทิ้งชาวบ้านไปไหนนะ หนูรู้สึกเหมือนมีคนจ้องมาจากความมืดตลอดเวลาเลย!',
+    ],
+    suspectAct1: [
+      'พี่ชายมาชวนคุยเหรอคะ? หนูไม่ได้ออกไปไหนเลยนะเมื่อคืน... แค่หิวดึกๆ เลยลงไปเดินเล่นหลังบ้านนิดเดียวเอง',
+      'ฮิๆ... พี่ส่องไฟฉายมาทางหนูทำไมคะ? อยากเห็นตาหนูชัดๆ เหรอ... ระวังจะติดใจนะคะ',
+    ],
+    innocentAct2: 'กรี๊ดด!! พี่ได้ยินเสียงร้องจากป่าไผ่ไหมคะ?! หนูขาอ่อนไปหมดแล้ว!',
+    suspectAct2: 'ฮิๆ... เสียงร้องนั่นน่าอร่อยจังเลยนะคะพี่... รอฟ้ามืดอีกนิดเถอะ เดี๋ยวหนูจะไปหาถึงที่เลย!',
+    hintAboutMe: 'มีคนเห็น "อีคำ" ยืนจ้องเล้าไก่ตาไม่กะพริบกลางดึก และเงาของเธอบนพื้นดินไม่ยอมขยับตามตัว',
   },
 ];
 
@@ -132,6 +167,10 @@ export class Chapter6Engine {
   private dNext = document.getElementById('dialogue-continue')!;
   private touchMoveDir: -1 | 0 | 1 = 0;
   private dialogueActive = false;
+  private dialogueQueue: { speaker: string; role: string; text: string }[] = [];
+  private dialogueDoneCb?: () => void;
+  private act2Triggered = false;
+  private phase2Triggered = false;
 
   constructor(canvas: HTMLCanvasElement, sound: SoundEngine, onExitToMenu: () => void) {
     this.world = new Chapter6World(canvas);
@@ -165,14 +204,28 @@ export class Chapter6Engine {
     this.sound.playUIClick();
     this.state = this.createNewState();
     this.pheePopX = 36;
+    this.act2Triggered = false;
+    this.phase2Triggered = false;
     this.saveGame();
     this.beginPlay();
     this.cutscene.play('phee_pop_intro', () => {
-      this.showDialogue(
-        'หมอธรรมบุญ',
-        'ผู้เฒ่าประจำหมู่บ้านบ้านดง',
-        'คืนนี้ผีปอบออกอาละวาด! กลางวันให้รีบสืบเบาะแสและคุยจับพิรุธชาวบ้าน 4 คน แล้วมาชี้ตัวที่ข้าก่อนฟ้ามืด กระสุนลูกซองมีจำกัด — แวะขึ้นเรือนข้า (-41.5) หรือลังในป่าช้า (+41.5) เพื่อเก็บกระสุนเพิ่ม!'
-      );
+      this.startDialogue([
+        {
+          speaker: 'หมอธรรมบุญ',
+          role: 'ผู้เฒ่าประจำหมู่บ้านบ้านดง',
+          text: 'ดีแล้วที่พ่อหนุ่มพรานอาคมเดินทางมาทันเวลาก่อนพลบค่ำ... ตั้งแต่เมื่อคืนบ้านดงของเราไม่สงบเลย ไก่ในเล้าถูกฉีกกินสดๆ แถมหมาหอนเกรียวทั้งคืน!',
+        },
+        {
+          speaker: 'หมอธรรมบุญ',
+          role: 'ผู้เฒ่าประจำหมู่บ้านบ้านดง',
+          text: 'ข้าดูดวงชะตาแล้ว "ผีปอบ" มันแฝงตัวอยู่ในร่างชาวบ้าน 1 ใน 4 คนนี้แหละ! กลางวันจงเดินไปสอบถามจับพิรุธทุกคน แล้วตรวจรอยเล็บ-ซากสัตว์-หลุมศพให้ครบ',
+        },
+        {
+          speaker: 'พรานเข้ม (คุณ)',
+          role: 'นักล่าอาคม & ปืนลูกซอง 12G',
+          text: 'เข้าใจแล้วครับพ่อหมอ! เดี๋ยวผมจะขึ้นเรือนไปอ่านตำราดูลักษณะผีปอบและเก็บกระสุนสำรองก่อน แล้วค่อยออกเดินสืบทั้งหมู่บ้านจนถึงป่าช้า!',
+        },
+      ]);
     });
   }
 
@@ -291,18 +344,40 @@ export class Chapter6Engine {
   }
 
   private showDialogue(speaker: string, role: string, text: string): void {
+    this.startDialogue([{ speaker, role, text }]);
+  }
+
+  private startDialogue(lines: { speaker: string; role: string; text: string }[], onDone?: () => void): void {
+    if (!lines.length) {
+      onDone?.();
+      return;
+    }
+    this.dialogueQueue = lines.slice(1);
+    this.dialogueDoneCb = onDone;
+    const first = lines[0];
     this.dialogueActive = true;
-    this.dSpeaker.textContent = speaker;
-    this.dRole.textContent = role;
-    this.dText.textContent = text;
+    this.dSpeaker.textContent = first.speaker;
+    this.dRole.textContent = first.role;
+    this.dText.textContent = first.text;
     this.dialogueOverlay.classList.remove('hidden');
-    speakDialogueLine(speaker, role, text);
+    speakDialogueLine(first.speaker, first.role, first.text);
   }
 
   private closeDialogue(): void {
     stopVoiceActing();
+    if (this.dialogueQueue.length > 0) {
+      const next = this.dialogueQueue.shift()!;
+      this.dSpeaker.textContent = next.speaker;
+      this.dRole.textContent = next.role;
+      this.dText.textContent = next.text;
+      speakDialogueLine(next.speaker, next.role, next.text);
+      return;
+    }
     this.dialogueActive = false;
     this.dialogueOverlay.classList.add('hidden');
+    const cb = this.dialogueDoneCb;
+    this.dialogueDoneCb = undefined;
+    cb?.();
   }
 
   private openModal(title: string, html: string): void {
@@ -318,11 +393,7 @@ export class Chapter6Engine {
   }
 
   private showToast(msg: string, horror = false): void {
-    const el = document.createElement('div');
-    el.className = `toast ${horror ? 'horror' : ''}`;
-    el.textContent = msg;
-    this.toastContainer.appendChild(el);
-    setTimeout(() => el.remove(), 4000);
+    showSharedToast(this.toastContainer, msg, horror);
   }
 
   private toggleFlashlight(): void {
@@ -418,12 +489,17 @@ export class Chapter6Engine {
 
     if (!this.state.transformed) {
       for (const v of VILLAGERS) {
-        if (Math.abs(x - v.x) < 2.2) {
+        if (Math.abs(x - v.x) < 2.4) {
           return {
             label: `สอบถาม ${v.name}`,
             run: () => {
               const isHost = v.id === this.state.hostId;
-              this.showDialogue(v.name, 'ชาวบ้านบ้านดง', isHost ? v.suspectLine : v.innocentLine);
+              if (this.act2Triggered) {
+                this.showDialogue(v.name, 'ชาวบ้านบ้านดง (ตื่นตระหนก)', isHost ? v.suspectAct2 : v.innocentAct2);
+              } else {
+                const arr = isHost ? v.suspectAct1 : v.innocentAct1;
+                this.startDialogue(arr.map((t) => ({ speaker: v.name, role: 'ชาวบ้านบ้านดง', text: t })));
+              }
             },
           };
         }
@@ -587,32 +663,48 @@ export class Chapter6Engine {
     this.chaseBanner.classList.add('hidden');
     this.sound.playClueChime();
     localStorage.removeItem(CH6_SAVE_KEY);
-    this.cutscene.play('phee_pop_victory', () => {
-      this.openModal(
-        '🏆 ปราบผีปอบป่าช้าบ้านดงสำเร็จ!',
-        `<div style="text-align:center;line-height:1.7;">
-          <p style="color:#fbbf24;font-size:1.1rem;">เสียงกรีดร้องของผีปอบสงบลงใต้แสงจันทร์ ชาวบ้านดงปลอดภัยแล้ว!</p>
-          <p>สติคงเหลือ: <strong>${Math.round(this.state.sanity)}%</strong> • เบาะแสที่พบ: <strong>${this.state.cluesFound.length}/3</strong></p>
-          <div style="display:flex;gap:10px;justify-content:center;margin-top:16px;">
-            <button type="button" id="ch6-replay" class="menu-start-btn">เล่นใหม่ (สุ่มคนร้ายใหม่)</button>
-            <button type="button" id="ch6-exit" class="menu-link-btn">กลับหน้าหลัก</button>
-          </div>
-        </div>`
-      );
-      document.getElementById('ch6-replay')?.addEventListener('click', () => {
-        this.closeModal();
-        this.startNewGame();
-      });
-      document.getElementById('ch6-exit')?.addEventListener('click', () => {
-        this.closeModal();
-        this.onExitToMenu();
-      });
-    });
+    this.startDialogue(
+      [
+        {
+          speaker: 'หมอธรรมบุญ',
+          role: 'ผู้เฒ่าประจำหมู่บ้านบ้านดง',
+          text: 'สำเร็จแล้ว!! กระสุนอาคมของพ่อหนุ่มดับความคลั่งของผีปอบลงได้ทันก่อนที่ชาวบ้านคนอื่นจะเป็นเหยื่อ!',
+        },
+        {
+          speaker: 'พรานเข้ม (คุณ)',
+          role: 'นักล่าอาคม & ปืนลูกซอง 12G',
+          text: 'วิญญาณร้ายสลายไปแล้วครับพ่อหมอ... ชาวบ้านดงคืนนี้คงได้นอนหลับอย่างสงบเสียที',
+        },
+      ],
+      () => {
+        this.cutscene.play('phee_pop_victory', () => {
+          this.openModal(
+            '🏆 ปราบผีปอบป่าช้าบ้านดงสำเร็จ!',
+            `<div style="text-align:center;line-height:1.7;">
+              <p style="color:#fbbf24;font-size:1.1rem;">เสียงกรีดร้องของผีปอบสงบลงใต้แสงจันทร์ ชาวบ้านดงปลอดภัยแล้ว!</p>
+              <p>สติคงเหลือ: <strong>${Math.round(this.state.sanity)}%</strong> • เบาะแสที่พบ: <strong>${this.state.cluesFound.length}/3</strong></p>
+              <div style="display:flex;gap:10px;justify-content:center;margin-top:16px;">
+                <button type="button" id="ch6-replay" class="menu-start-btn">เล่นใหม่ (สุ่มคนร้ายใหม่)</button>
+                <button type="button" id="ch6-exit" class="menu-link-btn">กลับหน้าหลัก</button>
+              </div>
+            </div>`
+          );
+          document.getElementById('ch6-replay')?.addEventListener('click', () => {
+            this.closeModal();
+            this.startNewGame();
+          });
+          document.getElementById('ch6-exit')?.addEventListener('click', () => {
+            this.closeModal();
+            this.onExitToMenu();
+          });
+        });
+      }
+    );
   }
 
   private updateHUD(): void {
     const m = Math.floor(this.state.gameMinutes) % 1440;
-    this.hudClock.textContent = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    this.hudClock.textContent = formatClock24(this.state.gameMinutes);
     this.hudPeriod.textContent = m >= 18 * 60 + 30 ? 'กลางคืน' : m >= 17 * 60 + 15 ? 'โพล้เพล้' : 'บ่าย';
     this.hudWeather.textContent = this.state.transformed ? 'ลมป่าช้า' : 'แดดอ่อน';
     const x = this.state.x;
@@ -676,9 +768,25 @@ export class Chapter6Engine {
       if (this.pheePopAttackCd > 0) this.pheePopAttackCd -= dt;
       if (this.dogHowlCd > 0) this.dogHowlCd -= dt;
 
-      // Advance clock slowly during day
+      // Advance clock slowly during day + Act 2 mid-story bamboo scream event
       if (!this.state.transformed) {
         this.state.gameMinutes += dt * 1.4;
+        if (!this.act2Triggered && (this.state.cluesFound.length >= 2 || this.state.gameMinutes >= 17 * 60 + 15)) {
+          this.act2Triggered = true;
+          this.sound.playPheePopGrowl();
+          this.startDialogue([
+            {
+              speaker: 'เสียงกรีดร้องจากป่าไผ่',
+              role: 'เหตุการณ์ด่วน — ช่วงโพล้เพล้',
+              text: 'กรี๊ดดด!! ... "ช่วยด้วย! ใครก็ได้ช่วยด้วย! มีตัวอะไรไม่รู้ตาแดงฉานกำลังฉีกไก่สดๆ อยู่ในป่าไผ่!"',
+            },
+            {
+              speaker: 'พรานเข้ม (คุณ)',
+              role: 'นักล่าอาคม',
+              text: 'ฟ้าเริ่มมืดแล้ว! ชาวบ้านกำลังตื่นตระหนก — รีบไปคุยเค้นความจริงรอบสอง หรือส่องไฟฉาย [F] จับตาแดงแล้วไปชี้ตัวที่หมอธรรมด่วน!',
+            },
+          ]);
+        }
         if (this.state.gameMinutes >= 18 * 60 + 30) {
           this.triggerNightTransform();
         }
@@ -734,10 +842,16 @@ export class Chapter6Engine {
             this.pheePopAiState = 'stalk';
             this.pheePopX += Math.sin(now * 0.002) * 1.6 * dt;
           } else if (this.pheePopAiState === 'stalk') {
-            this.pheePopX += pDir * 2.55 * dt;
-            if (distToPlayer < 6.4) {
+            if (!this.phase2Triggered && this.state.pheePopHp <= 4) {
+              this.phase2Triggered = true;
+              this.sound.playPheePopGrowl();
+              this.showToast('🩸 ผีปอบคลั่งเลือดระยะสุดท้าย!! มันพุ่งไวขึ้น!', true);
+            }
+            const stalkSpd = this.phase2Triggered ? 3.2 : 2.55;
+            this.pheePopX += pDir * stalkSpd * dt;
+            if (distToPlayer < (this.phase2Triggered ? 7.2 : 6.4)) {
               this.pheePopAiState = 'telegraph';
-              this.pheePopAiTimer = 0.65;
+              this.pheePopAiTimer = this.phase2Triggered ? 0.5 : 0.65;
               this.sound.playPheePopGrowl();
               this.showToast('👁️ ผีปอบหมอบเตรียมกระโจน! กด [G] ยิงสวนหรือวิ่งหนี!', true);
             }
@@ -748,7 +862,7 @@ export class Chapter6Engine {
               this.pheePopAiTimer = 0.65;
             }
           } else if (this.pheePopAiState === 'pounce') {
-            this.pheePopX += pDir * 5.85 * dt;
+            this.pheePopX += pDir * (this.phase2Triggered ? 6.6 : 5.85) * dt;
             this.pheePopAiTimer -= dt;
             if (this.pheePopAiTimer <= 0) {
               this.pheePopAiState = 'stalk';
