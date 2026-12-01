@@ -98,8 +98,9 @@ export class NorthernWorld {
   private flashlightLensGlow!: THREE.Sprite;
 
   private palanquinGroup = new THREE.Group();
-  private palanquinMesh!: THREE.Mesh;
-  private palanquinDepthMat!: THREE.MeshDepthMaterial;
+  private palanquinCabin = new THREE.Group();
+  private palanquinBearers: Array<{ legL: THREE.Mesh; legR: THREE.Mesh; phase: number }> = [];
+  private palanquinLanterns: THREE.Mesh[] = [];
   private palanquinGlow!: THREE.PointLight;
   private jaoNangMesh!: THREE.Mesh;
   private npcMeshes = new Map<string, { mesh: THREE.Mesh; kind: Ch5CharacterKind }>();
@@ -462,38 +463,166 @@ export class NorthernWorld {
       });
     });
 
-    // 3D Haunted Red Palanquin Procession Assembly (ขบวนผีเสลี่ยง 3 มิติ + แสงสลัวสีเลือด)
-    this.palanquinGroup.position.set(6, 0, -0.55);
-    const palBuild = this.createLitCharMesh('palanquin_ghost', 2.8, 3.36);
-    this.palanquinMesh = palBuild.mesh;
-    this.palanquinDepthMat = palBuild.depthMat;
-    this.palanquinMesh.position.set(0, 1.66, 0);
-
-    const poleMat = new THREE.MeshStandardMaterial({ color: '#450a0a', roughness: 0.7 });
-    [-0.75, 0.75].forEach((pz) => {
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 4.6, 8), poleMat);
-      pole.rotation.z = Math.PI / 2;
-      pole.position.set(0, 0.92, pz);
-      this.palanquinGroup.add(pole);
-    });
-    const ghostMist = new THREE.Mesh(
-      new THREE.CircleGeometry(2.5, 16),
-      new THREE.MeshBasicMaterial({ color: '#7f1d1d', transparent: true, opacity: 0.28, depthWrite: false })
-    );
-    ghostMist.rotation.x = -Math.PI / 2;
-    ghostMist.position.y = 0.03;
-
-    this.palanquinGlow = new THREE.PointLight(0xef4444, 0, 16);
-    this.palanquinGlow.position.set(0, 1.9, 1.2);
-    this.palanquinGroup.add(this.palanquinMesh, ghostMist, this.palanquinGlow);
-    this.palanquinGroup.visible = false;
-    this.outdoorGroup.add(this.palanquinGroup);
+    // 3D Haunted Red Palanquin Procession Assembly (ขบวนเสลี่ยงผีล้านนา 3 มิติ + บ่าวหัวขาด 4 ตน)
+    this.buildDetailed3DPalanquin();
 
     // Lady Kamonthip apparition
     this.jaoNangMesh = this.createLitCharMesh('jao_nang', 1.52, 2.58).mesh;
     this.jaoNangMesh.position.set(128, 1.32, -1.3);
     this.jaoNangMesh.visible = false;
     this.outdoorGroup.add(this.jaoNangMesh);
+  }
+
+  private buildDetailed3DPalanquin(): void {
+    this.palanquinGroup.position.set(6, 0, -0.55);
+    const teakMat = new THREE.MeshStandardMaterial({ color: '#26100a', roughness: 0.85 });
+    const lacquerMat = new THREE.MeshStandardMaterial({ color: '#450a0a', roughness: 0.65 });
+    const tarnishedGoldMat = new THREE.MeshStandardMaterial({ color: '#a16207', roughness: 0.45, metalness: 0.55 });
+    const shroudMat = new THREE.MeshStandardMaterial({ color: '#1c1215', roughness: 0.94 });
+    const bloodMat = new THREE.MeshStandardMaterial({ color: '#7f1d1d', roughness: 0.4 });
+    const boneMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.7 });
+    const corpseSkinMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.85 });
+
+    // Twin 5.0m curved dark-teak carrying poles
+    [-0.78, 0.78].forEach((pz) => {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.06, 5.1, 8), teakMat);
+      pole.rotation.z = Math.PI / 2;
+      pole.position.set(0, 1.05, pz);
+      this.palanquinCabin.add(pole);
+    });
+
+    // 3-tier carved Lanna palanquin base
+    const base1 = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.22, 1.7), lacquerMat);
+    base1.position.set(0, 1.16, 0);
+    const base2 = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.16, 1.48), tarnishedGoldMat);
+    base2.position.set(0, 1.34, 0);
+    const cabinFloor = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.14, 1.38), teakMat);
+    cabinFloor.position.set(0, 1.48, 0);
+    this.palanquinCabin.add(base1, base2, cabinFloor);
+
+    // 4 carved corner pillars + dark-crimson tattered side curtains
+    [
+      [-0.78, -0.58],
+      [0.78, -0.58],
+      [-0.78, 0.58],
+      [0.78, 0.58],
+    ].forEach(([px, pz]) => {
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.38, 8), lacquerMat);
+      pillar.position.set(px, 2.22, pz);
+      this.palanquinCabin.add(pillar);
+    });
+
+    // Dark interior back & side drapes (leaving front/sides eerie & hollow)
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(1.52, 1.28, 0.08), new THREE.MeshStandardMaterial({ color: '#090204', roughness: 0.95 }));
+    backWall.position.set(0, 2.16, -0.56);
+    this.palanquinCabin.add(backWall);
+
+    [-0.74, 0.74].forEach((cx) => {
+      const curtain = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.1, 0.95), bloodMat);
+      curtain.position.set(cx, 2.22, 0);
+      this.palanquinCabin.add(curtain);
+    });
+
+    // Gaunt silhouette of Jao Nang hunched inside + glowing pinpoint eyes + skeletal hands gripping rail
+    const jaoBody = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.85, 7), shroudMat);
+    jaoBody.position.set(0, 1.92, -0.15);
+    const jaoHead = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), corpseSkinMat);
+    jaoHead.position.set(0, 2.38, -0.12);
+    const jaoHair = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.55, 8), new THREE.MeshStandardMaterial({ color: '#050507', roughness: 0.95 }));
+    jaoHair.position.set(0, 2.26, -0.18);
+    this.palanquinCabin.add(jaoBody, jaoHead, jaoHair);
+
+    [-0.055, 0.055].forEach((ex) => {
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 6), new THREE.MeshBasicMaterial({ color: '#ef4444' }));
+      eye.position.set(ex, 2.39, 0.03);
+      this.palanquinCabin.add(eye);
+    });
+    [-0.36, 0.36].forEach((hx) => {
+      const hand = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.12), corpseSkinMat);
+      hand.position.set(hx, 1.76, 0.54);
+      this.palanquinCabin.add(hand);
+    });
+
+    // 2-tier Lanna castle roof + tarnished gold Chofa finial
+    const roof1 = new THREE.Mesh(new THREE.ConeGeometry(1.45, 0.72, 4), lacquerMat);
+    roof1.rotation.y = Math.PI / 4;
+    roof1.position.set(0, 3.22, 0);
+    const roof2 = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.65, 4), tarnishedGoldMat);
+    roof2.rotation.y = Math.PI / 4;
+    roof2.position.set(0, 3.68, 0);
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.58, 6), tarnishedGoldMat);
+    spire.position.set(0, 4.18, 0);
+    this.palanquinCabin.add(roof1, roof2, spire);
+
+    // 4 swaying blood-red spirit lanterns hanging from the roof eaves
+    [
+      [-0.95, -0.75],
+      [0.95, -0.75],
+      [-0.95, 0.75],
+      [0.95, 0.75],
+    ].forEach(([lx, lz]) => {
+      const lantern = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.09, 0.07, 0.24, 7),
+        new THREE.MeshBasicMaterial({ color: '#dc2626' })
+      );
+      lantern.position.set(lx, 2.75, lz);
+      this.palanquinCabin.add(lantern);
+      this.palanquinLanterns.push(lantern);
+    });
+
+    this.palanquinGroup.add(this.palanquinCabin);
+
+    // 4 Decapitated 3D Corpse Bearers (2 front, 2 back) under the poles
+    [
+      [-1.78, -0.78, 0],
+      [-1.78, 0.78, 1.6],
+      [1.78, -0.78, 3.1],
+      [1.78, 0.78, 4.7],
+    ].forEach(([bx, bz, phase]) => {
+      const b = new THREE.Group();
+      b.position.set(bx, 0, bz);
+
+      const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.72, 6), shroudMat);
+      legL.position.set(0, 0.36, -0.1);
+      const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.72, 6), shroudMat);
+      legR.position.set(0, 0.36, 0.1);
+      b.add(legL, legR);
+
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.85, 7), shroudMat);
+      torso.position.set(0, 1.05, 0);
+      torso.rotation.z = -0.12; // Hunched forward under the heavy pole
+      b.add(torso);
+
+      // Jagged severed neck stump + exposed white spine bone + dark bloodstains
+      const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.08, 8), bloodMat);
+      stump.position.set(0.05, 1.48, 0);
+      const spineBone = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.09, 6), boneMat);
+      spineBone.position.set(0.05, 1.52, 0);
+      const bloodChest = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.34, 0.26), bloodMat);
+      bloodChest.position.set(0.08, 1.28, 0);
+      b.add(stump, spineBone, bloodChest);
+
+      // Raised corpse arms gripping the carrying pole
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.45, 6), corpseSkinMat);
+      arm.position.set(0, 1.18, 0);
+      b.add(arm);
+
+      this.palanquinBearers.push({ legL, legR, phase });
+      this.palanquinGroup.add(b);
+    });
+
+    const ghostMist = new THREE.Mesh(
+      new THREE.CircleGeometry(2.8, 18),
+      new THREE.MeshBasicMaterial({ color: '#7f1d1d', transparent: true, opacity: 0.32, depthWrite: false })
+    );
+    ghostMist.rotation.x = -Math.PI / 2;
+    ghostMist.position.y = 0.03;
+
+    this.palanquinGlow = new THREE.PointLight(0xef4444, 0, 18);
+    this.palanquinGlow.position.set(0, 2.2, 1.4);
+    this.palanquinGroup.add(ghostMist, this.palanquinGlow);
+    this.palanquinGroup.visible = false;
+    this.outdoorGroup.add(this.palanquinGroup);
   }
 
   private buildNorthernHorrorProps(): void {
@@ -680,7 +809,6 @@ export class NorthernWorld {
         if (obj instanceof THREE.Mesh) {
           if (
             obj === this.playerMesh ||
-            obj === this.palanquinMesh ||
             obj === this.jaoNangMesh ||
             obj.customDepthMaterial
           ) {
@@ -833,17 +961,24 @@ export class NorthernWorld {
     });
     this.landmarks.doiChediGlow.intensity = 1.3 + Math.sin(this.animClock * 2.4) * 0.25;
 
-    // Red Palanquin Ghost Procession
+    // Red Palanquin Ghost Procession (3D Detailed Lanna Funeral Litter)
     this.palanquinGroup.visible = isOut && showPalanquin;
     if (this.palanquinGroup.visible) {
-      const pFrame = Math.floor(this.animClock * 5) % 4;
-      const pTex = this.charFrames.get('palanquin_ghost')![pFrame];
-      (this.palanquinMesh.material as THREE.MeshStandardMaterial).map = pTex;
-      this.palanquinDepthMat.map = pTex;
+      const surfY = getNorthernSurfaceY(palanquinX);
       this.palanquinGroup.position.x = palanquinX;
-      this.palanquinGroup.position.y = Math.sin(this.animClock * 4.5) * 0.05;
-      this.palanquinMesh.scale.x = palanquinX > playerX ? -1 : 1;
-      this.palanquinGlow.intensity = 3.8 + Math.sin(this.animClock * 8) * 1.1;
+      this.palanquinGroup.position.y = surfY + Math.sin(this.animClock * 4.5) * 0.04;
+      const dirSign = palanquinX > playerX ? -1 : 1;
+      this.palanquinGroup.scale.x = dirSign;
+      this.palanquinCabin.rotation.z = Math.sin(this.animClock * 4.2) * 0.035;
+      this.palanquinBearers.forEach((b) => {
+        const s = Math.sin(this.animClock * 8.5 + b.phase) * 0.36;
+        b.legL.rotation.z = s;
+        b.legR.rotation.z = -s;
+      });
+      this.palanquinLanterns.forEach((l, idx) => {
+        l.rotation.z = Math.sin(this.animClock * 5.2 + idx) * 0.18;
+      });
+      this.palanquinGlow.intensity = 4.2 + Math.sin(this.animClock * 9.5) * 1.4;
     } else {
       this.palanquinGlow.intensity = 0;
     }
