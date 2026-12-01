@@ -98,6 +98,13 @@ export function drawCh4CharacterCanvas(
   ctx.beginPath();
   ctx.roundRect(28, 43 + bob, 40, 34, 8);
   ctx.fill();
+  if (p.isZombie) {
+    // Gruesome plague bloodstains & lesions on chest
+    ctx.fillStyle = 'rgba(127, 29, 29, 0.85)';
+    ctx.beginPath();
+    ctx.ellipse(44, 56 + bob, 9, 12, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   // Chest tattooing (สักยันต์เกราะเพชร) or Yantra Jacket lines (เสื้อยันต์ทหาร)
   if (p.tattooed) {

@@ -638,13 +638,21 @@ export function drawCharacterCanvas(
     ctx.fill();
     ctx.fillRect(58, 70 + fy, 12, 18);
 
-    // Elongated corpse-pale arms with dark bruised fingertips
+    // Elongated corpse-pale arms with dark bruised fingertips & jagged claws
     const armReach = isChase ? -16 : 0;
     drawRoundedRect(ctx, 33, 72 + fy + armReach * 0.4, 9, 54, 4, '#8d96a2');
     drawRoundedRect(ctx, 86, 72 + fy + armReach * 0.4, 9, 54, 4, '#8d96a2');
-    ctx.fillStyle = '#291c22';
-    ctx.fillRect(34, 120 + fy + armReach * 0.4, 7, 9);
-    ctx.fillRect(87, 120 + fy + armReach * 0.4, 7, 9);
+    ctx.fillStyle = '#450a0a';
+    ctx.fillRect(34, 120 + fy + armReach * 0.4, 7, 11);
+    ctx.fillRect(87, 120 + fy + armReach * 0.4, 7, 11);
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = 1.4;
+    [35, 38, 40, 88, 91, 93].forEach((cx) => {
+      ctx.beginPath();
+      ctx.moveTo(cx, 129 + fy + armReach * 0.4);
+      ctx.lineTo(cx, 136 + fy + armReach * 0.4);
+      ctx.stroke();
+    });
 
     // Bruised / rope-marked neck
     ctx.fillStyle = '#3a1a22';
@@ -673,11 +681,17 @@ export function drawCharacterCanvas(
     ctx.fillRect(71, 45 + fy, 2.5, 9);
 
     if (isChase) {
-      // Wide distorted screaming mouth
+      // Wide distorted screaming mouth with jagged teeth & blood drip
       ctx.fillStyle = '#0a0406';
       ctx.beginPath();
-      ctx.ellipse(64, 54 + fy, 5.5, 8, 0, 0, Math.PI * 2);
+      ctx.ellipse(64, 54 + fy, 6, 8.5, 0, 0, Math.PI * 2);
       ctx.fill();
+      ctx.fillStyle = '#cbd5e1';
+      [-3, 0, 3].forEach((tx) => {
+        ctx.fillRect(63.2 + tx, 46.5 + fy, 1.8, 3.2);
+      });
+      ctx.fillStyle = '#991b1b';
+      ctx.fillRect(62, 60 + fy, 2.5, 6);
     } else {
       ctx.fillStyle = '#180c10';
       ctx.fillRect(59, 53 + fy, 10, 2.5);

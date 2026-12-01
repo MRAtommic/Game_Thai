@@ -112,6 +112,16 @@ export function drawCh3CharacterCanvas(
       ctx.quadraticCurveTo(105, 86 + fy, 100, 106 + fy);
     }
     ctx.stroke();
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = 1.6;
+    if (chase) {
+      [16, 18, 20, 112, 114, 116].forEach((cx, idx) => {
+        ctx.beginPath();
+        ctx.moveTo(cx, idx < 3 ? 34 + fy : 30 + fy);
+        ctx.lineTo(cx + (idx < 3 ? -3 : 3), idx < 3 ? 25 + fy : 21 + fy);
+        ctx.stroke();
+      });
+    }
     ctx.strokeStyle = '#eab308';
     ctx.lineWidth = 3;
     ctx.beginPath();

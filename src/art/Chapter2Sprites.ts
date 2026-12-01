@@ -281,58 +281,127 @@ export function drawCh2CharacterCanvas(
     ctx.fillStyle = aura;
     ctx.fillRect(0, 0, w, h);
 
-    // Trailing dripping intestines swaying beneath severed neck
-    ctx.lineWidth = 5;
+    // Eerie toxic-lime & blood-crimson bioluminescent aura
+    const aura2 = ctx.createRadialGradient(64, 78 + fy, 6, 64, 78 + fy, 64);
+    aura2.addColorStop(0, 'rgba(163, 230, 53, 0.36)');
+    aura2.addColorStop(0.5, 'rgba(153, 27, 27, 0.38)');
+    aura2.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = aura2;
+    ctx.fillRect(0, 0, w, h);
+
+    // Coiled glistening intestines & dangling tendons swaying beneath severed neck
     [
-      { dx: -12, col: '#b91c1c', len: 168 },
-      { dx: -4, col: '#dc2626', len: 178 },
-      { dx: 5, col: '#84cc16', len: 172 },
-      { dx: 13, col: '#991b1b', len: 162 },
+      { dx: -14, col: '#7f1d1d', hi: '#dc2626', len: 164, w: 6 },
+      { dx: -5, col: '#991b1b', hi: '#ef4444', len: 180, w: 7 },
+      { dx: 4, col: '#4d7c0f', hi: '#a3e635', len: 174, w: 6.5 },
+      { dx: 13, col: '#7f1d1d', hi: '#b91c1c', len: 158, w: 5.5 },
     ].forEach((gut, idx) => {
+      const sOff = sway * (idx % 2 === 0 ? 1.1 : -1.1);
+      ctx.lineCap = 'round';
       ctx.strokeStyle = gut.col;
+      ctx.lineWidth = gut.w;
       ctx.beginPath();
-      ctx.moveTo(64 + gut.dx * 0.5, 68 + fy);
-      ctx.quadraticCurveTo(64 + gut.dx + sway * (idx % 2 === 0 ? 1 : -1), 120 + fy, 64 + gut.dx, gut.len + fy);
+      ctx.moveTo(64 + gut.dx * 0.45, 66 + fy);
+      ctx.bezierCurveTo(
+        64 + gut.dx - sOff,
+        100 + fy,
+        64 + gut.dx + sOff * 1.2,
+        138 + fy,
+        64 + gut.dx * 0.85,
+        gut.len + fy
+      );
       ctx.stroke();
+      // Wet specular highlight along organ coil
+      ctx.strokeStyle = gut.hi;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      // Falling blood droplet at tip
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.arc(64 + gut.dx * 0.85, gut.len + 5 + fy, 2.2, 0, Math.PI * 2);
+      ctx.fill();
     });
 
-    // Glowing heart & lungs cluster
-    ctx.fillStyle = '#ef4444';
+    // Mottled greyish-red lungs + pulsing bioluminescent heart + rib fragments
+    ctx.fillStyle = '#7f1d1d';
     ctx.beginPath();
-    ctx.ellipse(54, 86 + fy, 10, 15, -0.2, 0, Math.PI * 2);
-    ctx.ellipse(74, 86 + fy, 10, 15, 0.2, 0, Math.PI * 2);
+    ctx.ellipse(53, 84 + fy, 11, 16, -0.22, 0, Math.PI * 2);
+    ctx.ellipse(75, 84 + fy, 11, 16, 0.22, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#bef264';
+    ctx.strokeStyle = '#e2e8f0'; // Broken rib fragments sticking out
+    ctx.lineWidth = 2.2;
+    [-1, 1].forEach((side) => {
+      ctx.beginPath();
+      ctx.moveTo(64 + side * 4, 74 + fy);
+      ctx.lineTo(64 + side * 16, 79 + fy);
+      ctx.moveTo(64 + side * 4, 83 + fy);
+      ctx.lineTo(64 + side * 15, 89 + fy);
+      ctx.stroke();
+    });
+    const heartG = ctx.createRadialGradient(64, 90 + fy, 2, 64, 90 + fy, 11);
+    heartG.addColorStop(0, '#d9f99d');
+    heartG.addColorStop(0.65, '#84cc16');
+    heartG.addColorStop(1, '#3f6212');
+    ctx.fillStyle = heartG;
     ctx.beginPath();
-    ctx.arc(64, 92 + fy, 8, 0, Math.PI * 2);
+    ctx.arc(64, 90 + fy, 9.5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Flowing black hair behind severed floating head
-    ctx.fillStyle = '#09090b';
+    // Wild soaked black hair whipping around the severed floating head
+    ctx.fillStyle = '#050507';
     ctx.beginPath();
-    ctx.moveTo(40, 26 + fy);
-    ctx.lineTo(30, 86 + fy);
-    ctx.lineTo(98, 86 + fy);
-    ctx.lineTo(88, 26 + fy);
+    ctx.moveTo(38, 22 + fy);
+    ctx.lineTo(24, 72 + fy);
+    ctx.lineTo(34, 92 + fy);
+    ctx.lineTo(94, 92 + fy);
+    ctx.lineTo(104, 70 + fy);
+    ctx.lineTo(90, 22 + fy);
     ctx.closePath();
     ctx.fill();
 
-    // Pale floating severed face + piercing glowing eyes + bloody mouth
-    drawHead(ctx, 64, 42 + fy, 18, 22, '#cbd5e1', '#64748b');
-    ctx.fillStyle = '#09090b';
+    // Jagged severed neck stump + exposed white vertebra + blood streaks
+    ctx.fillStyle = '#450a0a';
     ctx.beginPath();
-    ctx.ellipse(56, 40 + fy, 5, 6, 0, 0, Math.PI * 2);
-    ctx.ellipse(72, 40 + fy, 5, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(64, 65 + fy, 11, 5.5, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#bef264'; // glowing green-yellow pinprick pupils!
+    ctx.fillStyle = '#e2e8f0';
     ctx.beginPath();
-    ctx.arc(56, 40 + fy, 2.1, 0, Math.PI * 2);
-    ctx.arc(72, 40 + fy, 2.1, 0, Math.PI * 2);
+    ctx.ellipse(64, 65 + fy, 4, 2.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Gaunt ashen-grey corpse face with sunken cheeks & dark veins
+    drawHead(ctx, 64, 41 + fy, 18, 22, '#94a3b8', '#475569');
+    ctx.fillStyle = '#050507';
+    ctx.beginPath();
+    ctx.ellipse(56, 38 + fy, 5.4, 6.2, 0.12, 0, Math.PI * 2);
+    ctx.ellipse(72, 38 + fy, 5.4, 6.2, -0.12, 0, Math.PI * 2);
+    ctx.fill();
+    // Glowing piercing toxic-lime pupils + blood tear streaks
+    ctx.fillStyle = '#bef264';
+    ctx.beginPath();
+    ctx.arc(56, 38 + fy, 2.1, 0, Math.PI * 2);
+    ctx.arc(72, 38 + fy, 2.1, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#7f1d1d';
+    ctx.fillRect(55, 44 + fy, 2.2, 8);
+    ctx.fillRect(71, 44 + fy, 2.2, 9);
+
+    // Wide gaping bloody jaw with jagged sharp fangs!
+    ctx.fillStyle = '#1c0407';
     ctx.beginPath();
-    ctx.ellipse(64, 54 + fy, 5, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(64, 54 + fy, 6.8, 7.5, 0, 0, Math.PI * 2);
     ctx.fill();
+    ctx.fillStyle = '#e2e8f0';
+    [-4, 0, 4].forEach((tx) => {
+      ctx.beginPath();
+      ctx.moveTo(64 + tx - 1.5, 48 + fy);
+      ctx.lineTo(64 + tx, 52 + fy);
+      ctx.lineTo(64 + tx + 1.5, 48 + fy);
+      ctx.fill();
+    });
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(61, 59 + fy, 3, 7);
+    ctx.fillRect(66, 58 + fy, 2.5, 9);
   }
 
   return canvas;
