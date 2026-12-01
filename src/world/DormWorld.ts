@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PostBloomRenderer } from './PostBloom';
 import { FloorIndex, RoomId, TimePeriod, WeatherType } from '../types';
 import { getQualityPreset } from '../ui/SettingsMenu';
 import { buildRealisticCar, buildRealisticMotorcycle } from './VehicleModels';
@@ -206,6 +207,7 @@ export class DormWorld {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.1;
+    this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.32, 0.42, 0.86);
     this.resize();
     window.addEventListener('reuan-quality-changed', this.applyGraphicsQuality);
 
@@ -2889,7 +2891,7 @@ export class DormWorld {
       this.camera.rotation.z += Math.sin(this.animClock * 3.1) * 0.048;
     }
 
-    this.renderer.render(this.scene, this.camera);
+    (this.postBloom ? this.postBloom.render() : this.renderer.render(this.scene, this.camera));
   }
 
   public getSiaMansionHidingSpots() {
@@ -3082,15 +3084,19 @@ export class DormWorld {
     this.renderer.setSize(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight));
   };
 
+  private postBloom?: PostBloomRenderer;
+
   public resize(): void {
     this.updateCameraFraming(true);
     const qp = getQualityPreset();
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qp.maxDpr));
     this.renderer.setSize(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight));
+    this.postBloom?.resize(window.innerWidth, window.innerHeight);
   }
 
   public dispose(): void {
     window.removeEventListener('reuan-quality-changed', this.applyGraphicsQuality);
+    this.postBloom?.dispose();
     this.renderer.dispose();
   }
 }

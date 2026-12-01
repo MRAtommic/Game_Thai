@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PostBloomRenderer } from './PostBloom';
 import { Ch5CharacterKind, createCh5BikeRiderTexture, createCh5CharacterTexture } from '../art/Chapter5Sprites';
 import { Ch5RoomId } from '../data/chapter5Data';
 import { TimePeriod, WeatherType } from '../types';
@@ -176,6 +177,7 @@ export class NorthernWorld {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.18;
     this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.36, 0.45, 0.84);
 
     this.scene.background = new THREE.Color(0x090f1e);
     this.scene.fog = new THREE.FogExp2(0x0d1528, 0.011);
@@ -1040,8 +1042,10 @@ export class NorthernWorld {
     this.camera.position.set(this.smoothCamX, isOut ? camY : interiorY, isOut ? zDist : 9.0 / this.zoomFactor);
     this.camera.lookAt(this.smoothCamX, (isOut ? camY : interiorY) - 0.12, -0.5);
 
-    this.renderer.render(this.scene, this.camera);
+    (this.postBloom ? this.postBloom.render() : this.renderer.render(this.scene, this.camera));
   }
+
+  private postBloom?: PostBloomRenderer;
 
   public destroy(): void {
     window.removeEventListener('resize', this.onResizeHandler);
@@ -1051,6 +1055,7 @@ export class NorthernWorld {
     this.nueaFlashFrames.forEach((t) => t.dispose());
     this.bikeRiderFrames.forEach((t) => t.dispose());
     this.skyTex.dispose();
+    this.postBloom?.dispose();
     this.renderer.dispose();
   }
 }

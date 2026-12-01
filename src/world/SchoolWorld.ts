@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PostBloomRenderer } from './PostBloom';
 import { getQualityPreset } from '../ui/SettingsMenu';
 import {
   Ch3CharKind,
@@ -113,6 +114,7 @@ export class SchoolWorld {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.12;
+    this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.34, 0.44, 0.85);
     this.resize();
     window.addEventListener('reuan-quality-changed', this.applyGraphicsQuality);
 
@@ -985,7 +987,7 @@ export class SchoolWorld {
     this.sunMoonLight.position.set(this.camera.position.x + 16, yBase + 26, 18);
     this.rimLight.position.set(this.camera.position.x - 14, yBase + 16, -18);
 
-    this.renderer.render(this.scene, this.camera);
+    (this.postBloom ? this.postBloom.render() : this.renderer.render(this.scene, this.camera));
   }
 
   private createThaiShutterTexture(): THREE.CanvasTexture {
@@ -1342,15 +1344,19 @@ export class SchoolWorld {
     this.renderer.setSize(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight));
   };
 
+  private postBloom?: PostBloomRenderer;
+
   public resize(): void {
     this.updateCameraFraming(true);
     const qp = getQualityPreset();
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qp.maxDpr));
     this.renderer.setSize(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight));
+    this.postBloom?.resize(window.innerWidth, window.innerHeight);
   }
 
   public dispose(): void {
     window.removeEventListener('reuan-quality-changed', this.applyGraphicsQuality);
+    this.postBloom?.dispose();
     this.renderer.dispose();
   }
 }

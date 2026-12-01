@@ -166,9 +166,13 @@ export class Chapter6World {
     this.dirLight.position.set(14, 18, 10);
     this.dirLight.castShadow = true;
     this.dirLight.shadow.mapSize.set(1024, 1024);
+    this.dirLight.shadow.camera.left = -16;
+    this.dirLight.shadow.camera.right = 16;
+    this.dirLight.shadow.camera.top = 12;
+    this.dirLight.shadow.camera.bottom = -12;
     const rimLight = new THREE.DirectionalLight('#93c5fd', 0.45);
     rimLight.position.set(-10, 12, -12);
-    this.scene.add(this.ambientLight, this.hemiLight, this.dirLight, rimLight);
+    this.scene.add(this.ambientLight, this.hemiLight, this.dirLight, this.dirLight.target, rimLight);
 
     this.flashlight = new THREE.SpotLight('#fef3c7', 46, 26, Math.PI / 5.2, 0.55, 1.05);
     this.flashlight.castShadow = true;
@@ -834,6 +838,8 @@ export class Chapter6World {
     this.ambientLight.intensity = isInside ? 0.65 : isNight ? 0.55 : isSunset ? 0.72 : 1.0;
     this.dirLight.intensity = isInside ? 0.3 : isNight ? 0.45 : isSunset ? 0.95 : 1.35;
     this.dirLight.color.set(isNight ? '#cbd5e1' : isSunset ? '#fb923c' : '#fef3c7');
+    this.dirLight.position.set(worldX + 14, 18, 10);
+    this.dirLight.target.position.set(worldX, 0, 0);
     this.moonGroup.visible = !isInside && (isNight || isSunset);
     this.moonGroup.position.x = worldX + 14;
 

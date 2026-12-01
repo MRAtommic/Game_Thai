@@ -38,117 +38,126 @@ export function create3DHumanRig(cols: HumanRigColors): Human3DRig {
   const body = new THREE.Group();
   root.add(body);
 
-  const skinMat = new THREE.MeshStandardMaterial({ color: cols.skin, roughness: 0.65 });
-  const shirtMat = new THREE.MeshStandardMaterial({ color: cols.shirt, roughness: 0.78 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: cols.skin, roughness: 0.62 });
+  const shirtMat = new THREE.MeshStandardMaterial({ color: cols.shirt, roughness: 0.76 });
   const pantsMat = new THREE.MeshStandardMaterial({ color: cols.pants, roughness: 0.85 });
   const hairMat = new THREE.MeshStandardMaterial({ color: cols.hair, roughness: 0.85 });
-  const bootMat = new THREE.MeshStandardMaterial({ color: '#09090b', roughness: 0.6 });
+  const bootMat = new THREE.MeshStandardMaterial({ color: '#09090b', roughness: 0.55 });
 
-  // Torso
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.58, 0.24), shirtMat);
-  torso.position.y = 1.05;
+  // Sculpted tapered torso + shoulders + hips
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.19, 0.58, 12), shirtMat);
+  torso.scale.set(1.0, 1.0, 0.68);
+  torso.position.y = 1.06;
   torso.castShadow = true;
   torso.receiveShadow = true;
-  body.add(torso);
+  const shoulders = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.28, 6, 10), shirtMat);
+  shoulders.rotation.x = Math.PI / 2;
+  shoulders.position.y = 1.29;
+  shoulders.castShadow = true;
+  body.add(torso, shoulders);
 
-  // Belt & buckle
-  const belt = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.25), bootMat);
+  // Belt & brass buckle
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.205, 0.06, 12), bootMat);
+  belt.scale.set(1.0, 1.0, 0.7);
   belt.position.y = 0.79;
   const buckle = new THREE.Mesh(
-    new THREE.BoxGeometry(0.08, 0.07, 0.26),
-    new THREE.MeshStandardMaterial({ color: '#eab308', metalness: 0.7, roughness: 0.3 })
+    new THREE.BoxGeometry(0.06, 0.065, 0.08),
+    new THREE.MeshStandardMaterial({ color: '#eab308', metalness: 0.75, roughness: 0.25 })
   );
-  buckle.position.y = 0.79;
+  buckle.position.set(0.19, 0.79, 0);
   body.add(belt, buckle);
 
   if (cols.bandolier) {
     const strap = new THREE.Mesh(
-      new THREE.BoxGeometry(0.08, 0.62, 0.26),
+      new THREE.CapsuleGeometry(0.038, 0.54, 4, 8),
       new THREE.MeshStandardMaterial({ color: '#78350f', roughness: 0.8 })
     );
-    strap.position.y = 1.05;
+    strap.position.set(0.03, 1.06, 0);
+    strap.scale.set(1.0, 1.0, 3.6);
     strap.rotation.z = 0.48;
     body.add(strap);
   }
   if (cols.sash) {
     const sash = new THREE.Mesh(
-      new THREE.BoxGeometry(0.09, 0.64, 0.26),
+      new THREE.CapsuleGeometry(0.042, 0.56, 4, 8),
       new THREE.MeshStandardMaterial({ color: cols.sash, roughness: 0.75 })
     );
-    sash.position.y = 1.05;
+    sash.position.set(0.02, 1.06, 0);
+    sash.scale.set(1.0, 1.0, 3.6);
     sash.rotation.z = -0.46;
     body.add(sash);
   }
 
-  // Head + Hair + Eyes
+  // Neck + Sculpted Rounded Head + Hair + Eyes
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.085, 0.14, 10), skinMat);
+  neck.position.y = 1.38;
+  body.add(neck);
+
   const head = new THREE.Group();
-  head.position.y = 1.48;
-  const cranium = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 0.3), skinMat);
+  head.position.y = 1.54;
+  const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 12), skinMat);
+  cranium.scale.set(0.95, 1.08, 0.9);
   cranium.castShadow = true;
-  const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.14, 0.32), hairMat);
-  hairTop.position.y = 0.12;
-  const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.26, 0.31), hairMat);
-  hairBack.position.set(-0.11, 0.02, 0);
-  head.add(cranium, hairTop, hairBack);
+  const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.178, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
+  hairCap.scale.set(0.98, 1.06, 0.94);
+  hairCap.position.set(-0.015, 0.02, 0);
+  hairCap.rotation.z = 0.18;
+  head.add(cranium, hairCap);
 
   const eyeMat = new THREE.MeshBasicMaterial({ color: '#09090b' });
   const eyeLights: THREE.Mesh[] = [];
-  [-0.08, 0.08].forEach((ez) => {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.028, 6, 6), eyeMat.clone());
-    eye.position.set(0.16, 0.01, ez);
+  [-0.06, 0.06].forEach((ez) => {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), eyeMat.clone());
+    eye.position.set(0.145, 0.015, ez);
     head.add(eye);
     eyeLights.push(eye);
   });
 
   if (cols.hat) {
-    const brim = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.32, 0.36, 0.04, 12),
-      new THREE.MeshStandardMaterial({ color: cols.hat, roughness: 0.85 })
-    );
-    brim.position.y = 0.18;
-    const crown = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.16, 0.2, 0.14, 12),
-      new THREE.MeshStandardMaterial({ color: cols.hat, roughness: 0.85 })
-    );
-    crown.position.y = 0.25;
+    const hatMat = new THREE.MeshStandardMaterial({ color: cols.hat, roughness: 0.85 });
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.035, 14), hatMat);
+    brim.position.y = 0.14;
+    const crown = new THREE.Mesh(new THREE.ConeGeometry(0.19, 0.16, 12), hatMat);
+    crown.position.y = 0.22;
     head.add(brim, crown);
   }
   body.add(head);
 
-  // Arms
+  // Rounded Capsule Arms
   const makeArm = (zOff: number) => {
     const arm = new THREE.Group();
-    arm.position.set(0, 1.28, zOff);
-    const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.26, 0.14), shirtMat);
-    sleeve.position.y = -0.12;
+    arm.position.set(0, 1.29, zOff);
+    const sleeve = new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.16, 6, 8), shirtMat);
+    sleeve.position.y = -0.11;
     sleeve.castShadow = true;
-    const fore = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.26, 0.12), skinMat);
-    fore.position.y = -0.35;
+    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.18, 6, 8), skinMat);
+    fore.position.y = -0.32;
     fore.castShadow = true;
     arm.add(sleeve, fore);
     return arm;
   };
-  const armL = makeArm(-0.19);
-  const armR = makeArm(0.19);
+  const armL = makeArm(-0.21);
+  const armR = makeArm(0.21);
   const handAnchor = new THREE.Group();
-  handAnchor.position.set(0.18, -0.38, 0);
+  handAnchor.position.set(0.16, -0.38, 0);
   armR.add(handAnchor);
   body.add(armL, armR);
 
-  // Legs
+  // Rounded Capsule Legs + Boots
   const makeLeg = (zOff: number) => {
     const leg = new THREE.Group();
     leg.position.set(0, 0.76, zOff);
-    const pant = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.62, 0.16), pantsMat);
-    pant.position.y = -0.31;
+    const pant = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.46, 6, 10), pantsMat);
+    pant.position.y = -0.32;
     pant.castShadow = true;
-    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.17), bootMat);
-    boot.position.set(0.03, -0.69, 0);
+    const boot = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.12, 6, 8), bootMat);
+    boot.rotation.z = Math.PI / 2;
+    boot.position.set(0.04, -0.68, 0);
     leg.add(pant, boot);
     return leg;
   };
-  const legL = makeLeg(-0.09);
-  const legR = makeLeg(0.09);
+  const legL = makeLeg(-0.095);
+  const legR = makeLeg(0.095);
   body.add(legL, legR);
 
   return { root, body, head, armL, armR, legL, legR, handAnchor, eyeLights };
@@ -178,47 +187,48 @@ export function create3DPheePopRig(): PheePop3DRig {
   const body = new THREE.Group();
   root.add(body);
 
-  const skinMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.7 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.68 });
   const clothMat = new THREE.MeshStandardMaterial({ color: '#450a0a', roughness: 0.9 });
   const hairMat = new THREE.MeshStandardMaterial({ color: '#09090b', roughness: 0.95 });
-  const clawMat = new THREE.MeshStandardMaterial({ color: '#991b1b', roughness: 0.4 });
+  const clawMat = new THREE.MeshStandardMaterial({ color: '#991b1b', roughness: 0.35 });
 
-  // Hunched horizontal spine
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.32, 0.34), clothMat);
+  // Sculpted hunched spine + ribcage
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.44, 8, 12), clothMat);
+  torso.rotation.z = Math.PI / 2 + 0.22;
   torso.position.set(-0.06, 0.62, 0);
-  torso.rotation.z = 0.22;
   torso.castShadow = true;
   body.add(torso);
 
-  // Tattered blood-soaked ribs/back
-  const spine = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.12, 0.28), skinMat);
-  spine.position.set(-0.04, 0.74, 0);
-  spine.rotation.z = 0.22;
+  const spine = new THREE.Mesh(new THREE.CapsuleGeometry(0.12, 0.34, 6, 10), skinMat);
+  spine.rotation.z = Math.PI / 2 + 0.22;
+  spine.position.set(-0.04, 0.72, 0);
   body.add(spine);
 
-  // Head + sunken eye sockets + glowing red eyes + bloody jaw + wild hair
+  // Gaunt Skull + Sunken Eye Sockets + Glowing Red Eyes + Bloody Jaw + Streaming Hair
   const head = new THREE.Group();
   head.position.set(0.42, 0.74, 0);
-  const skull = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, 0.28), skinMat);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.17, 14, 12), skinMat);
+  skull.scale.set(0.95, 1.12, 0.85);
   skull.castShadow = true;
-  const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.22), clawMat);
-  jaw.position.set(0.11, -0.1, 0);
+  const jaw = new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.08, 6, 8), clawMat);
+  jaw.position.set(0.1, -0.1, 0);
   head.add(skull, jaw);
 
   const eyeMats: THREE.MeshBasicMaterial[] = [];
-  [-0.075, 0.075].forEach((ez) => {
+  [-0.065, 0.065].forEach((ez) => {
+    const socket = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), hairMat);
+    socket.position.set(0.135, 0.035, ez);
     const em = new THREE.MeshBasicMaterial({ color: '#ff2222' });
     eyeMats.push(em);
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 8), em);
-    eye.position.set(0.16, 0.04, ez);
-    head.add(eye);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 8), em);
+    eye.position.set(0.155, 0.035, ez);
+    head.add(socket, eye);
   });
 
-  // Streaming matted hair strands
-  for (let i = 0; i < 4; i++) {
-    const strand = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.08, 0.08), hairMat);
-    strand.position.set(-0.34, 0.08 - i * 0.05, (i - 1.5) * 0.07);
-    strand.rotation.z = 0.15 + i * 0.05;
+  for (let i = 0; i < 5; i++) {
+    const strand = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.62, 6), hairMat);
+    strand.rotation.z = Math.PI / 2 + 0.14 + i * 0.05;
+    strand.position.set(-0.34, 0.09 - i * 0.045, (i - 2) * 0.055);
     head.add(strand);
   }
   body.add(head);
@@ -226,13 +236,13 @@ export function create3DPheePopRig(): PheePop3DRig {
   const makeLimb = (x: number, y: number, z: number) => {
     const g = new THREE.Group();
     g.position.set(x, y, z);
-    const upper = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.34, 0.11), skinMat);
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.052, 0.24, 6, 8), skinMat);
     upper.position.y = -0.16;
     upper.castShadow = true;
-    const lower = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.34, 0.09), skinMat);
+    const lower = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.26, 6, 8), skinMat);
     lower.position.set(0.08, -0.44, 0);
     lower.rotation.z = 0.35;
-    const claw = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 4), clawMat);
+    const claw = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.16, 5), clawMat);
     claw.position.set(0.18, -0.6, 0);
     claw.rotation.z = -1.1;
     g.add(upper, lower, claw);
@@ -263,7 +273,6 @@ export function animatePheePop3DRig(
     return;
   }
   if (aiState === 'telegraph') {
-    // Deep crouch before pouncing!
     rig.body.position.y = -0.22 + Math.sin(t * 24) * 0.025;
     rig.body.rotation.z = 0.18;
     rig.head.rotation.z = -0.25;

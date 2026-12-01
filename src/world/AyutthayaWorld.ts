@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PostBloomRenderer } from './PostBloom';
 import { Ch4CharacterKind, drawCh4CharacterCanvas } from '../art/Chapter4Sprites';
 import { WeatherType } from '../types';
 import { getQualityPreset } from '../ui/SettingsMenu';
@@ -154,6 +155,7 @@ export class AyutthayaWorld {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
+    this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.34, 0.44, 0.85);
     window.addEventListener('reuan-quality-changed', this.applyGraphicsQuality);
 
     this.hemiLight = new THREE.HemisphereLight('#bae6fd', '#443222', 0.68);
@@ -1164,7 +1166,7 @@ export class AyutthayaWorld {
       this.camera.position.y += (Math.random() - 0.5) * this.cameraShake * 0.6;
       this.cameraShake = Math.max(0, this.cameraShake - dt * 1.6);
     }
-    this.renderer.render(this.scene, this.camera);
+    (this.postBloom ? this.postBloom.render() : this.renderer.render(this.scene, this.camera));
   }
 
   public getCanvas(): HTMLCanvasElement {
@@ -1197,15 +1199,19 @@ export class AyutthayaWorld {
     this.renderer.setSize(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight));
   };
 
+  private postBloom?: PostBloomRenderer;
+
   public resize(): void {
     this.updateCameraFraming(true);
     const qp = getQualityPreset();
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qp.maxDpr));
     this.renderer.setSize(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight));
+    this.postBloom?.resize(window.innerWidth, window.innerHeight);
   }
 
   public dispose(): void {
     window.removeEventListener('reuan-quality-changed', this.applyGraphicsQuality);
+    this.postBloom?.dispose();
     this.renderer.dispose();
   }
 }
