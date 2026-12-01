@@ -1702,77 +1702,173 @@ export function buildNorthernLandmarks(outdoorGroup: THREE.Group): NorthernLandm
     outdoorGroup.add(vpGrp);
   }
 
-  // Landmarks 18D: Ancient Wat Pa Phra Tham Stone Gate, Monk Kuti, Meditation Hall & Forest Chedi (x = +180 .. +204, y = 5.4)
+  // Landmarks 18D: Authentic Ancient Mossy Forest Temple — Wat Pa Pha Tham (x = +180 .. +204, y = 5.4)
   {
     const wpY = 5.4;
+    const agedLogMat = new THREE.MeshStandardMaterial({ color: '#3b281c', roughness: 0.96 });
+    const oldBrickMat = new THREE.MeshStandardMaterial({ color: '#5c2d1f', roughness: 0.94 });
+    const weatheredStoneMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.95 });
+    const mossPatchMat = new THREE.MeshStandardMaterial({ color: '#274223', roughness: 0.98 });
+    const vineMat = new THREE.MeshStandardMaterial({ color: '#1e3a1a', roughness: 0.95 });
+    const saffronClothMat = new THREE.MeshStandardMaterial({ color: '#b45309', roughness: 0.92 });
+    const stoneBuddhaMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.88 });
 
-    // Stone Forest Temple Archway Gate (x = +180)
+    // Stepping stone path through the ancient forest temple grounds
+    for (let sx = 178.5; sx <= 204.5; sx += 1.45) {
+      const stepStone = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.45 + (sx % 0.3) * 0.2, 0.52, 0.08, 7),
+        weatheredStoneMat
+      );
+      stepStone.position.set(sx, wpY + 0.03, -2.1 + Math.sin(sx * 1.7) * 0.18);
+      outdoorGroup.add(stepStone);
+    }
+
+    // 1. Ancient Crumbled Laterite & Timber Forest Temple Gate (x = +180)
     const wpGate = new THREE.Group();
     wpGate.position.set(180, wpY, -2.5);
-    [-1.8, 1.8].forEach((px) => addPartBox(wpGate, 0.65, 3.8, 0.65, mossyRockMat, px, 1.9, 0));
-    addPartBox(wpGate, 4.6, 0.7, 0.85, mossyRockMat, 0, 3.85, 0);
-    buildLannaTieredRoof(wpGate, 0, 4.2, 0, 4.9, 1.6, roofLannaMat, goldMat, trimMat, 1);
+    [-1.75, 1.75].forEach((px, idx) => {
+      addPartBox(wpGate, 0.72, 3.3, 0.72, mossyRockMat, px, 1.65, 0);
+      addPartBox(wpGate, 0.82, 0.45, 0.82, oldBrickMat, px, 0.22, 0);
+      addPartBox(wpGate, 0.55, 0.35, 0.55, mossPatchMat, px + (idx === 0 ? 0.12 : -0.12), 3.35, 0.05);
+    });
+    // Weathered timber lintel beam + small rustic thatch overhang (no shiny gold!)
+    addPartBox(wpGate, 4.5, 0.42, 0.65, agedLogMat, 0, 3.45, 0);
+    const gateThatch = new THREE.Mesh(new THREE.ConeGeometry(3.1, 1.15, 4), thatchMat);
+    gateThatch.rotation.y = Math.PI / 4;
+    gateThatch.scale.set(1.25, 1, 0.45);
+    gateThatch.position.set(0, 4.15, 0);
+    wpGate.add(gateThatch);
+    // Hanging banyan vines from gate lintel
+    [-1.1, -0.4, 0.6, 1.2].forEach((vx, i) => {
+      const vLen = 0.75 + (i % 2) * 0.45;
+      const vine = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.012, vLen, 5), vineMat);
+      vine.position.set(vx, 3.25 - vLen / 2, 0.35);
+      wpGate.add(vine);
+    });
     const wpGateSign = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.2, 0.78),
-      new THREE.MeshBasicMaterial({ map: makeAyutthayaSignTex('#1c1917', '#eab308', '#fef08a', 'วัดป่าผาธรรม (ดอยสุเทพ)', 'เขตอภัยทานวิปัสสนา') })
+      new THREE.PlaneGeometry(3.0, 0.72),
+      new THREE.MeshBasicMaterial({ map: makeAyutthayaSignTex('#261810', '#92400e', '#e7e5e4', 'วัดป่าผาธรรม (โบราณ)', 'เขตวิปัสสนากรรมฐาน') })
     );
-    wpGateSign.position.set(0, 3.9, 0.5);
+    wpGateSign.position.set(0, 3.45, 0.36);
     wpGate.add(wpGateSign);
-    addLannaLanternPost(wpGate, -1.8, 3.3, 0.55, lanternGoldTex, swayingLanterns);
-    addLannaLanternPost(wpGate, 1.8, 3.3, 0.55, lanternGoldTex, swayingLanterns);
+    // Single dim oil lantern on stone post
+    const gateFlame = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.18, 5), new THREE.MeshBasicMaterial({ color: '#fb923c' }));
+    gateFlame.position.set(-1.75, 2.25, 0.42);
+    wpGate.add(gateFlame);
+    candleFlames.push(gateFlame);
     outdoorGroup.add(wpGate);
 
-    // Monk Bamboo-Thatch Kuti (x = +185)
+    // 2. Monk Bamboo-Thatch Forest Kuti raised on stilts (x = +185)
     const kuti = new THREE.Group();
     kuti.position.set(185, wpY, -5.2);
-    addPartBox(kuti, 3.6, 0.45, 3.0, teakMat, 0, 0.22, 0);
-    addPartBox(kuti, 3.0, 2.2, 2.4, bambooMat, 0, 1.5, 0);
-    const kDoor = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.75), new THREE.MeshStandardMaterial({ map: createThaiDoorTexture('กุฏิป่า') }));
-    kDoor.position.set(0, 1.32, 1.22);
-    const kRoof = new THREE.Mesh(new THREE.ConeGeometry(2.6, 1.8, 4), thatchMat);
+    [-1.3, 1.3].forEach((kx) => {
+      [-1.0, 1.0].forEach((kz) => {
+        const stilt = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.85, 6), agedLogMat);
+        stilt.position.set(kx, 0.42, kz);
+        kuti.add(stilt);
+      });
+    });
+    addPartBox(kuti, 3.4, 0.18, 2.8, agedLogMat, 0, 0.88, 0);
+    addPartBox(kuti, 2.9, 2.1, 2.3, bambooMat, 0, 2.0, 0);
+    const kDoor = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.65), new THREE.MeshStandardMaterial({ map: createThaiDoorTexture('กุฏิป่า') }));
+    kDoor.position.set(0, 1.82, 1.17);
+    const kRoof = new THREE.Mesh(new THREE.ConeGeometry(2.6, 1.85, 4), thatchMat);
     kRoof.rotation.y = Math.PI / 4;
-    kRoof.position.set(0, 3.4, 0);
+    kRoof.position.set(0, 3.85, 0);
     kuti.add(kDoor, kRoof);
     outdoorGroup.add(kuti);
 
-    // Open-air Forest Sala Vipassana Meditation Hall (ศาลาวิปัสสนาวัดป่า x = +192.5)
+    // 3. Open-air Rustic Timber & Thatch Forest Meditation Sala (ศาลาไม้ซุงมุงแฝก x = +192.5)
     const salaWatPa = new THREE.Group();
     salaWatPa.position.set(192.5, wpY, -5.4);
-    addPartBox(salaWatPa, 8.2, 0.52, 4.8, stoneMat, 0, 0.26, 0);
-    [-3.4, 0, 3.4].forEach((px) => {
-      addPartBox(salaWatPa, 0.24, 3.4, 0.24, darkTeakMat, px, 1.9, -1.9);
-      if (px !== 0) addPartBox(salaWatPa, 0.24, 3.4, 0.24, darkTeakMat, px, 1.9, 1.9);
+    addPartBox(salaWatPa, 8.0, 0.45, 4.6, mossyRockMat, 0, 0.22, 0);
+    // Rough round timber log pillars
+    [-3.3, 0, 3.3].forEach((px) => {
+      const backLog = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 3.2, 8), agedLogMat);
+      backLog.position.set(px, 1.8, -1.85);
+      salaWatPa.add(backLog);
+      if (px !== 0) {
+        const frontLog = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 3.2, 8), agedLogMat);
+        frontLog.position.set(px, 1.8, 1.85);
+        salaWatPa.add(frontLog);
+      }
     });
-    buildLannaTieredRoof(salaWatPa, 0, 3.55, 0, 8.8, 5.4, roofCrimsonMat, goldMat, teakMat, 2, true, darkTeakMat);
-    // Golden forest Buddha & beeswax candles inside open hall
-    const buddhaTexWatPa = makeBuddhaAltarLannaTex();
-    const wpBuddha = new THREE.Sprite(new THREE.SpriteMaterial({ map: buddhaTexWatPa, transparent: true, depthWrite: false }));
-    wpBuddha.position.set(0, 1.85, -1.1);
-    wpBuddha.scale.set(1.75, 2.15, 1);
-    addPartBox(salaWatPa, 2.2, 0.55, 1.0, goldMat, 0, 0.78, -1.1);
-    salaWatPa.add(wpBuddha);
-    addLannaLanternPost(salaWatPa, -2.5, 3.45, 2.1, lanternGoldTex, swayingLanterns);
-    addLannaLanternPost(salaWatPa, 2.5, 3.45, 2.1, lanternGoldTex, swayingLanterns);
-    const wpHallGlow = new THREE.PointLight('#fbbf24', 2.2, 16);
-    wpHallGlow.position.set(0, 2.6, 1.2);
+    // Steep rustic dried-grass thatch roof + exposed bamboo ridge beam (no crimson/gold!)
+    const thatchRoof = new THREE.Mesh(new THREE.ConeGeometry(5.6, 2.4, 4), thatchMat);
+    thatchRoof.rotation.y = Math.PI / 4;
+    thatchRoof.scale.set(1.22, 1.0, 0.78);
+    thatchRoof.position.set(0, 4.45, 0);
+    salaWatPa.add(thatchRoof);
+    addPartBox(salaWatPa, 7.6, 0.18, 4.4, agedLogMat, 0, 3.35, 0);
+
+    // Ancient mossy carved sandstone Buddha on stacked boulder altar (not gold!)
+    addPartBox(salaWatPa, 2.1, 0.6, 1.1, mossyRockMat, 0, 0.72, -1.05);
+    const bodyStone = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.15, 7), stoneBuddhaMat);
+    bodyStone.position.set(0, 1.55, -1.05);
+    const headStone = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), stoneBuddhaMat);
+    headStone.position.set(0, 2.22, -1.05);
+    const ushnisha = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.22, 6), stoneBuddhaMat);
+    ushnisha.position.set(0, 2.5, -1.05);
+    salaWatPa.add(bodyStone, headStone, ushnisha);
+
+    // Dim beeswax candles & warm amber meditation glow
+    [-0.55, 0.55].forEach((cx) => {
+      const fl = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.16, 5), new THREE.MeshBasicMaterial({ color: '#fb923c' }));
+      fl.position.set(cx, 1.15, -0.55);
+      salaWatPa.add(fl);
+      candleFlames.push(fl);
+    });
+    const wpHallGlow = new THREE.PointLight('#f59e0b', 1.35, 12);
+    wpHallGlow.position.set(0, 2.1, 0.4);
     salaWatPa.add(wpHallGlow);
     outdoorGroup.add(salaWatPa);
 
-    // Mossy Ancient Stone Forest Chedi (ธาตุเจดีย์หินมอสส์กลางป่า x = +202)
+    // 4. Ancient Cracked Brick & Mossy Laterite Forest Chedi + Sacred Bodhi Tree (x = +202)
     const fpChedi = new THREE.Group();
     fpChedi.position.set(202, wpY, -5.2);
-    addPartBox(fpChedi, 4.4, 0.7, 4.4, mossyRockMat, 0, 0.35, 0);
-    addPartBox(fpChedi, 3.2, 1.2, 3.2, stoneMat, 0, 1.3, 0);
-    const fpBell = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.4, 2.2, 12), goldMat);
-    fpBell.position.y = 3.0;
-    const fpSpire = new THREE.Mesh(new THREE.ConeGeometry(0.65, 3.4, 10), goldMat);
-    fpSpire.position.y = 5.6;
-    const fpGlow = new THREE.PointLight('#fef08a', 1.9, 14);
-    fpGlow.position.set(0, 4.2, 1.8);
-    fpChedi.add(fpBell, fpSpire, fpGlow);
+    // Stepped ancient mossy stone & terracotta brick base
+    addPartBox(fpChedi, 4.4, 0.65, 4.4, mossyRockMat, 0, 0.32, 0);
+    addPartBox(fpChedi, 3.4, 0.75, 3.4, oldBrickMat, 0, 1.0, 0);
+    addPartBox(fpChedi, 2.6, 0.55, 2.6, mossyRockMat, 0, 1.65, 0);
+    // Weathered brick bell dome wrapped with aged saffron cloth + stone spire
+    const fpBell = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 1.28, 2.0, 10), oldBrickMat);
+    fpBell.position.y = 2.9;
+    const clothWrap = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 1.06, 0.65, 10), saffronClothMat);
+    clothWrap.position.y = 2.7;
+    const fpSpire = new THREE.Mesh(new THREE.ConeGeometry(0.55, 2.6, 8), weatheredStoneMat);
+    fpSpire.position.y = 5.1;
+    fpChedi.add(fpBell, clothWrap, fpSpire);
+
+    // Moss clumps & weathered Sema boundary stones around the chedi
+    [
+      [-1.7, 0.7, 1.7],
+      [1.7, 0.7, 1.7],
+      [-1.1, 1.9, 1.1],
+    ].forEach(([mx, my, mz]) => {
+      const mClump = new THREE.Mesh(new THREE.SphereGeometry(0.32, 6, 6), mossPatchMat);
+      mClump.position.set(mx, my, mz);
+      fpChedi.add(mClump);
+    });
+    [-2.5, 2.5].forEach((sx) => {
+      const sema = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.95, 0.14), weatheredStoneMat);
+      sema.position.set(sx, 0.48, 2.2);
+      fpChedi.add(sema);
+    });
+
+    // Ancient gnarled Bodhi tree behind the chedi with dangling aerial roots
+    const bodhiTrunk = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.58, 4.8, 7), agedLogMat);
+    bodhiTrunk.position.set(-2.4, 2.4, -1.6);
+    bodhiTrunk.rotation.z = -0.08;
+    const bodhiCanopy = new THREE.Mesh(new THREE.DodecahedronGeometry(2.3, 1), mossPatchMat);
+    bodhiCanopy.position.set(-2.5, 5.2, -1.6);
+    fpChedi.add(bodhiTrunk, bodhiCanopy);
+
+    const fpGlow = new THREE.PointLight('#fb923c', 1.1, 11);
+    fpGlow.position.set(0, 2.2, 2.0);
+    fpChedi.add(fpGlow);
     [-1.4, 1.4].forEach((cx) => {
-      const fl = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.24, 5), new THREE.MeshBasicMaterial({ color: '#fb923c' }));
-      fl.position.set(cx, 0.85, 2.05);
+      const fl = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 5), new THREE.MeshBasicMaterial({ color: '#fb923c' }));
+      fl.position.set(cx, 0.78, 2.05);
       fpChedi.add(fl);
       candleFlames.push(fl);
     });
