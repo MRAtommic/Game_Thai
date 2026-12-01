@@ -7,6 +7,7 @@ import {
   buildNorthernBikeMesh,
   buildNorthernInteriors,
   buildNorthernLandmarks,
+  createChiangMaiRedTruck,
   getNorthernSurfaceY,
   NorthernLandmarkHandles,
 } from './NorthernArchitecture';
@@ -578,36 +579,8 @@ export class NorthernWorld {
   }
 
   private buildRoamingSongthaew(): THREE.Group {
-    const g = new THREE.Group();
-    const redMat = new THREE.MeshStandardMaterial({ color: '#b91c1c', roughness: 0.35, metalness: 0.22 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.5 });
-    const tireMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.9 });
-
-    const body = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.85, 1.7), redMat);
-    body.position.set(-0.1, 0.82, 0);
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.14, 1.72), redMat);
-    roof.position.set(-0.75, 1.98, 0);
-    const cab = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.72, 1.62), redMat);
-    cab.position.set(1.2, 1.56, 0);
-    const windshield = new THREE.Mesh(
-      new THREE.BoxGeometry(0.12, 0.52, 1.45),
-      new THREE.MeshStandardMaterial({ color: '#0f172a', metalness: 0.7, roughness: 0.1 })
-    );
-    windshield.position.set(1.78, 1.54, 0);
-    const headLight = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.2, 1.15), new THREE.MeshBasicMaterial({ color: '#fef08a' }));
-    headLight.position.set(1.92, 0.82, 0);
-    g.add(body, roof, cab, windshield, headLight);
-
-    [1.25, -1.25].forEach((wx) => {
-      [-0.86, 0.86].forEach((wz) => {
-        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.22, 12), tireMat);
-        w.rotation.x = Math.PI / 2;
-        w.position.set(wx, 0.36, wz);
-        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.24, 8), trimMat);
-        w.add(hub);
-        g.add(w);
-      });
-    });
+    const g = createChiangMaiRedTruck(undefined, true);
+    g.scale.setScalar(0.92);
     return g;
   }
 

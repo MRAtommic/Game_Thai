@@ -601,6 +601,107 @@ export function getNorthernSurfaceY(x: number): number {
 }
 
 /** Builds all multi-part, textured 2.5D Chiang Mai / Lanna exterior landmarks & environment. */
+export function createChiangMaiRedTruck(
+  wheelsOut?: THREE.Mesh[],
+  withHeadlightGlow = true
+): THREE.Group {
+  const truckGroup = new THREE.Group();
+  const redPaint = new THREE.MeshStandardMaterial({ color: '#b91c1c', roughness: 0.34, metalness: 0.25 });
+  const darkRedMat = new THREE.MeshStandardMaterial({ color: '#7f1d1d', roughness: 0.45 });
+  const chromeMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.25, metalness: 0.78 });
+  const darkIronMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.65, metalness: 0.5 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.12, metalness: 0.75 });
+  const tireMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.92 });
+  const benchMat = new THREE.MeshStandardMaterial({ color: '#78350f', roughness: 0.75 });
+  const stripeMat = new THREE.MeshStandardMaterial({ color: '#facc15', roughness: 0.4 });
+
+  // Chassis + chrome front & rear bumpers + rear boarding step
+  addPartBox(truckGroup, 4.4, 0.2, 1.84, darkIronMat, 0, 0.42, 0);
+  addPartBox(truckGroup, 0.14, 0.18, 1.88, chromeMat, 2.24, 0.5, 0);
+  addPartBox(truckGroup, 0.14, 0.16, 1.88, chromeMat, -2.24, 0.48, 0);
+  addPartBox(truckGroup, 0.28, 0.06, 1.15, chromeMat, -2.32, 0.34, 0);
+
+  // Pickup truck cab (hood, chrome grille, windshield, side windows & mirrors)
+  addPartBox(truckGroup, 1.48, 0.82, 1.72, redPaint, 1.44, 0.92, 0);
+  addPartBox(truckGroup, 0.08, 0.42, 1.12, chromeMat, 2.2, 0.92, 0);
+  addPartBox(truckGroup, 1.14, 0.66, 1.66, redPaint, 1.24, 1.62, 0);
+  addPartBox(truckGroup, 0.14, 0.54, 1.5, glassMat, 1.82, 1.58, 0);
+  [-0.84, 0.84].forEach((mz) => {
+    addPartBox(truckGroup, 0.68, 0.46, 0.06, glassMat, 1.25, 1.58, mz);
+    addPartBox(truckGroup, 0.1, 0.16, 0.12, darkIronMat, 1.68, 1.4, mz * 1.12);
+  });
+
+  // Songthaew passenger cargo bed + classic yellow Chiang Mai side stripe
+  addPartBox(truckGroup, 2.78, 0.72, 1.8, redPaint, -0.78, 0.9, 0);
+  [-0.91, 0.91].forEach((sz) => {
+    addPartBox(truckGroup, 2.72, 0.1, 0.03, stripeMat, -0.78, 1.14, sz);
+    addPartBox(truckGroup, 1.38, 0.08, 0.03, stripeMat, 1.42, 1.14, sz * 0.96);
+  });
+
+  // Interior wooden/padded benches + twin chrome rear grab poles + warm dome light
+  [-0.62, 0.62].forEach((bz) => {
+    addPartBox(truckGroup, 2.35, 0.14, 0.42, benchMat, -0.78, 0.86, bz);
+    addPartBox(truckGroup, 2.35, 0.24, 0.08, darkRedMat, -0.78, 1.05, bz * 1.28);
+    addPartBox(truckGroup, 0.05, 1.2, 0.05, chromeMat, -2.14, 1.48, bz * 0.72);
+  });
+  const domeLight = new THREE.PointLight('#fde68a', 1.1, 4.5);
+  domeLight.position.set(-0.78, 1.92, 0);
+  truckGroup.add(domeLight);
+
+  // Roof canopy + window pillars + horizontal chrome window rails
+  addPartBox(truckGroup, 2.82, 0.14, 1.84, redPaint, -0.78, 2.08, 0);
+  [-2.08, -1.2, -0.35, 0.48].forEach((px) => {
+    addPartBox(truckGroup, 0.1, 0.88, 0.1, redPaint, px, 1.62, 0.84);
+    addPartBox(truckGroup, 0.1, 0.88, 0.1, redPaint, px, 1.62, -0.84);
+  });
+  [-0.86, 0.86].forEach((rz) => {
+    addPartBox(truckGroup, 2.65, 0.04, 0.04, chromeMat, -0.78, 1.54, rz);
+  });
+
+  // Chrome roof rack + Chiang Mai route board
+  addPartBox(truckGroup, 2.45, 0.08, 1.54, chromeMat, -0.78, 2.21, 0);
+  const signTex = makeAyutthayaSignTex('#ffffff', '#b91c1c', '#991b1b', 'รถแดงเชียงใหม่ 30 บ.', 'มช. • นิมมาน • วัดพระธาตุ');
+  [-0.82, 0.82].forEach((sz) => {
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.1, 0.52),
+      new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide })
+    );
+    sign.position.set(-0.78, 2.48, sz);
+    truckGroup.add(sign);
+  });
+
+  // Headlights, taillights & Chiang Mai license plates
+  const hlMat = new THREE.MeshBasicMaterial({ color: '#fef08a' });
+  const tlMat = new THREE.MeshBasicMaterial({ color: '#ef4444' });
+  const plateMat = new THREE.MeshBasicMaterial({ color: '#f8fafc' });
+  [-0.58, 0.58].forEach((lz) => {
+    addPartBox(truckGroup, 0.08, 0.2, 0.26, hlMat, 2.19, 0.9, lz);
+    addPartBox(truckGroup, 0.08, 0.16, 0.22, tlMat, -2.19, 0.84, lz);
+  });
+  addPartBox(truckGroup, 0.04, 0.18, 0.42, plateMat, 2.26, 0.54, 0);
+  addPartBox(truckGroup, 0.04, 0.18, 0.42, plateMat, -2.26, 0.62, 0);
+
+  // 4 detailed wheels with silver hubcaps
+  [1.35, -1.35].forEach((wx) => {
+    [-0.92, 0.92].forEach((wz) => {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.24, 14), tireMat);
+      wheel.rotation.x = Math.PI / 2;
+      wheel.position.set(wx, 0.4, wz);
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.26, 8), chromeMat);
+      wheel.add(hub);
+      truckGroup.add(wheel);
+      wheelsOut?.push(wheel);
+    });
+  });
+
+  if (withHeadlightGlow) {
+    const truckLight = new THREE.PointLight('#fde68a', 1.35, 9);
+    truckLight.position.set(2.85, 1.0, 0.4);
+    truckGroup.add(truckLight);
+  }
+  return truckGroup;
+}
+
 export function buildNorthernLandmarks(outdoorGroup: THREE.Group): NorthernLandmarkHandles {
   const grassTex = makeGrassGroundTex();
   const waterTex = makeAngKaewWaterTex();
@@ -917,54 +1018,8 @@ export function buildNorthernLandmarks(outdoorGroup: THREE.Group): NorthernLandm
   outdoorGroup.add(kadGroup);
 
   // ═══ 6. Chiang Mai Red Songthaew Stand (x = -70) ═══
-  const truckGroup = new THREE.Group();
+  const truckGroup = createChiangMaiRedTruck(redTruckWheels, true);
   truckGroup.position.set(-70, 0, -2.3);
-  const redPaint = new THREE.MeshStandardMaterial({ color: '#b91c1c', roughness: 0.35, metalness: 0.22 });
-  const glassMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.15, metalness: 0.7 });
-  const tireMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.9 });
-
-  // Chassis + cab hood + passenger roof + rear windows
-  addPartBox(truckGroup, 4.35, 0.22, 1.85, darkIronMat, 0, 0.42, 0);
-  addPartBox(truckGroup, 1.45, 0.85, 1.72, redPaint, 1.42, 0.92, 0); // front engine cab
-  addPartBox(truckGroup, 1.12, 0.65, 1.66, redPaint, 1.25, 1.62, 0); // cab roof section
-  addPartBox(truckGroup, 0.15, 0.56, 1.52, glassMat, 1.82, 1.58, 0); // windshield
-  // Passenger cargo compartment
-  addPartBox(truckGroup, 2.75, 0.72, 1.8, redPaint, -0.78, 0.9, 0);
-  addPartBox(truckGroup, 2.75, 0.12, 1.82, redPaint, -0.78, 2.08, 0); // roof canopy
-  [-2.05, -0.8, 0.45].forEach((px) => {
-    addPartBox(truckGroup, 0.12, 0.88, 0.12, redPaint, px, 1.62, 0.84);
-    addPartBox(truckGroup, 0.12, 0.88, 0.12, redPaint, px, 1.62, -0.84);
-  });
-  // Chrome roof rack + route sign
-  addPartBox(truckGroup, 2.4, 0.08, 1.5, trimMat, -0.78, 2.22, 0);
-  const truckSign = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.1, 0.55),
-    new THREE.MeshBasicMaterial({ map: makeAyutthayaSignTex('#ffffff', '#b91c1c', '#991b1b', 'รถแดงเชียงใหม่ 30 บ.', 'มช. • นิมมาน • วัดพระธาตุ') })
-  );
-  truckSign.position.set(-0.78, 2.48, 0.82);
-  truckGroup.add(truckSign);
-  // Headlights & brake taillights
-  const hlMat = new THREE.MeshBasicMaterial({ color: '#fef08a' });
-  const tlMat = new THREE.MeshBasicMaterial({ color: '#ef4444' });
-  [-0.58, 0.58].forEach((lz) => {
-    addPartBox(truckGroup, 0.08, 0.22, 0.28, hlMat, 2.18, 0.9, lz);
-    addPartBox(truckGroup, 0.08, 0.18, 0.24, tlMat, -2.18, 0.86, lz);
-  });
-  // 4 treaded wheels
-  [1.35, -1.35].forEach((wx) => {
-    [-0.92, 0.92].forEach((wz) => {
-      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.24, 14), tireMat);
-      wheel.rotation.x = Math.PI / 2;
-      wheel.position.set(wx, 0.4, wz);
-      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.26, 8), trimMat);
-      wheel.add(hub);
-      truckGroup.add(wheel);
-      redTruckWheels.push(wheel);
-    });
-  });
-  const truckLight = new THREE.PointLight('#fde68a', 1.2, 8);
-  truckLight.position.set(2.8, 1.0, 0.5);
-  truckGroup.add(truckLight);
   outdoorGroup.add(truckGroup);
 
   // ═══ 7. Sala Tham CMU Pavilion (x = -44) ═══
