@@ -1,9 +1,18 @@
+import { computeEffectiveChannelGain, getAudioVolumes } from './AudioSettings';
+
 /**
  * Natural Thai & Isaan Voice Acting Engine
  * Prioritizes high-quality Neural/Natural OS & Browser voices (Google ไทย, Microsoft Natural, Apple Kanya),
  * keeps pitch near 1.0 to avoid robotic distortion, normalizes numbers/symbols to natural spoken Thai,
  * and adds subtle spatial resonance only for spirit encounters.
  */
+
+export type VoiceBusProvider = () => { ctx: AudioContext; destination: AudioNode } | null;
+let sharedVoiceBusProvider: VoiceBusProvider | null = null;
+
+export function bindVoiceAudioBus(provider: VoiceBusProvider): void {
+  sharedVoiceBusProvider = provider;
+}
 
 export type VoiceProfileKind =
   | 'protagonist'
@@ -242,9 +251,25 @@ function fnv1a32(text: string): string {
   return h.toString(16).padStart(8, '0');
 }
 
+function getVoiceOutputTarget(): { ctx: AudioContext; destination: AudioNode; includesBusGain: boolean } | null {
+  const shared = sharedVoiceBusProvider?.();
+  if (shared) {
+    if (shared.ctx.state === 'suspended') {
+      void shared.ctx.resume();
+    }
+    return { ctx: shared.ctx, destination: shared.destination, includesBusGain: true };
+  }
+  const fallback = getVoiceAudioCtx();
+  if (!fallback) return null;
+  return { ctx: fallback, destination: fallback.destination, includesBusGain: false };
+}
+
 function playGhostEchoShimmer(): void {
-  const ctx = getVoiceAudioCtx();
-  if (!ctx) return;
+  const target = getVoiceOutputTarget();
+  if (!target) return;
+  const { ctx, destination, includesBusGain } = target;
+  const effVol = includesBusGain ? 1 : computeEffectiveChannelGain(getAudioVolumes(), 'voice', voiceMuted);
+  if (effVol <= 0) return;
   try {
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
@@ -253,10 +278,10 @@ function playGhostEchoShimmer(): void {
     osc.frequency.setValueAtTime(220, now);
     osc.frequency.exponentialRampToValueAtTime(155, now + 0.85);
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.035, now + 0.14);
+    gain.gain.linearRampToValueAtTime(0.035 * effVol, now + 0.14);
     gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.9);
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(destination);
     osc.start(now);
     osc.stop(now + 0.95);
   } catch {
@@ -265,8 +290,11 @@ function playGhostEchoShimmer(): void {
 }
 
 async function playVoicePackLine(hash: string, spec: VoiceSpec, serial: number): Promise<boolean> {
-  const ctx = getVoiceAudioCtx();
-  if (!ctx) return false;
+  const target = getVoiceOutputTarget();
+  if (!target) return false;
+  const { ctx, destination, includesBusGain } = target;
+  const effVol = includesBusGain ? 1 : computeEffectiveChannelGain(getAudioVolumes(), 'voice', voiceMuted);
+  if (effVol <= 0) return true;
   try {
     let buf = voiceBuffers.get(hash);
     if (!buf) {
@@ -281,18 +309,18 @@ async function playVoicePackLine(hash: string, spec: VoiceSpec, serial: number):
     const src = ctx.createBufferSource();
     src.buffer = buf;
     const gain = ctx.createGain();
-    gain.gain.value = Math.min(1, spec.volume * 1.05);
+    gain.gain.value = Math.min(1, spec.volume * 1.05 * effVol);
     src.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(destination);
 
     if (spec.kind === 'ghost') {
       const delay = ctx.createDelay(0.5);
       delay.delayTime.value = 0.16;
       const echoGain = ctx.createGain();
-      echoGain.gain.value = 0.28;
+      echoGain.gain.value = 0.28 * effVol;
       src.connect(delay);
       delay.connect(echoGain);
-      echoGain.connect(ctx.destination);
+      echoGain.connect(destination);
     }
 
     activeVoiceSource = src;
@@ -398,7 +426,9 @@ function speakWithBrowserTts(spoken: string, text: string, spec: VoiceSpec, seri
     utt.pitch = Math.max(0.84, Math.min(1.14, pitch));
   }
   utt.rate = Math.max(0.85, Math.min(1.1, rate));
-  utt.volume = spec.volume;
+  const scaledVol = computeEffectiveChannelGain(getAudioVolumes(), 'voice', voiceMuted);
+  if (scaledVol <= 0) return;
+  utt.volume = Math.max(0.05, Math.min(1, spec.volume * scaledVol));
   utt.onerror = () => {
     if (serial === activeSerial) activeSerial++;
   };

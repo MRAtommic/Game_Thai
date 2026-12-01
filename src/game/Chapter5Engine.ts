@@ -5,6 +5,8 @@ import { CH5_CLUES, CH5_ITEMS, CH5_RULES, CH5_ZONE_NAMES, Ch5RoomId } from '../d
 import { formatDialectText } from '../data/dialectTranslator';
 import { DialogueLine, EndingType, TimePeriod, WeatherType } from '../types';
 import { CutscenePlayer } from '../ui/CutscenePlayer';
+import { clearDialogueHistory } from '../ui/DialogueEnhancer';
+import { adjustNpcRelation, resetChapterRelations } from './NpcTrustSystem';
 import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
 import { renderSharedInventoryBar } from '../ui/InventoryBar';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
@@ -199,6 +201,8 @@ export class Chapter5Engine {
   }
 
   public startNewGame(): void {
+    resetChapterRelations('ch5');
+    clearDialogueHistory();
     this.state = INITIAL_CH5_STATE();
     this.currentRoom = 'outside';
     this.palanquinActive = false;
@@ -903,7 +907,9 @@ export class Chapter5Engine {
           choices: [
             {
               label: 'ลุงพูดจามีพิรุธนะครับ ทำไมต้องห้ามคนเข้าคุ้มหลวงหลังสองทุ่มด้วย?',
-              action: () =>
+              action: () => {
+                const rel = adjustNpcRelation('ch5', 'lung_nan', { suspicionDelta: 2, note: 'คาดคั้นลุงหนานเรื่องคุ้มหลวง' });
+                this.showToast(`🔍 จับพิรุธลุงหนาน (ความสงสัย ${rel.suspicion})`);
                 this.startDialogue([
                   {
                     speaker: 'ลุงหนาน (เสียงสั่นกลบเกลื่อน)',
@@ -911,7 +917,8 @@ export class Chapter5Engine {
                     portrait: 'uncle',
                     text: 'ก็... ก็ไม้คุ้มเก่ามันผุเดี๋ยวพังทับหัวเอาไงวะ! อยากรู้นักก็ไปอ่านบันทึกในหอจดหมายเหตุเองเถอะ อย่ามาถามข้าเลย!',
                   },
-                ]),
+                ]);
+              },
             },
             {
               label: 'ครับลุง เดี๋ยวผมเข้าไปหาข้อมูลในหอจดหมายเหตุเองครับ',

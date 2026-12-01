@@ -1,5 +1,7 @@
+import { AudioVolumeSettings, getAudioVolumes, setAudioVolumes } from '../audio/AudioSettings';
 import type { SoundEngine } from '../audio/SoundEngine';
 import { isVoiceMuted, setVoiceMuted } from '../audio/VoiceActor';
+import { getSubtitleSize, setSubtitleSize, SubtitleSize } from './DialogueEnhancer';
 
 const UI_TRANS_KEY = 'reuan_chan_ui_transparent';
 const QUALITY_KEY = 'reuan_chan_graphics_quality';
@@ -112,10 +114,35 @@ export function bindSettingsMenu(sound?: SoundEngine, onExitToMenu?: () => void)
   const getZoomName = (): string =>
     (btnZoom?.querySelector('span')?.textContent ?? 'ระยะ: พอดี').replace('ระยะ:', '').trim() || 'พอดี';
 
+  const bindSlider = (id: string, valId: string, channel: keyof AudioVolumeSettings) => {
+    const input = document.getElementById(id) as HTMLInputElement | null;
+    const label = document.getElementById(valId);
+    if (!input) return;
+    input.addEventListener('input', () => {
+      const num = Math.max(0, Math.min(100, Number(input.value) || 0));
+      if (label) label.textContent = `${num}%`;
+      const updated = setAudioVolumes({ [channel]: num / 100 });
+      sound?.applyVolumes(updated);
+    });
+  };
+  bindSlider('vol-master', 'vol-master-val', 'master');
+  bindSlider('vol-music', 'vol-music-val', 'music');
+  bindSlider('vol-sfx', 'vol-sfx-val', 'sfx');
+  bindSlider('vol-voice', 'vol-voice-val', 'voice');
+
   const syncStates = () => {
     markSegmented('seg-quality', getGraphicsQuality());
     markSegmented('seg-ui-trans', document.body.classList.contains('ui-transparent') ? '1' : '0');
+    markSegmented('seg-subtitle', getSubtitleSize());
     markSegmented('seg-dialect', getDialectMode());
+    const vols = getAudioVolumes();
+    (['master', 'music', 'sfx', 'voice'] as const).forEach((ch) => {
+      const pct = Math.round(vols[ch] * 100);
+      const inp = document.getElementById(`vol-${ch}`) as HTMLInputElement | null;
+      const lbl = document.getElementById(`vol-${ch}-val`);
+      if (inp) inp.value = String(pct);
+      if (lbl) lbl.textContent = `${pct}%`;
+    });
     const musicOn = getMusicOn();
     markSegmented('seg-music', musicOn ? 'on' : 'off');
     const mSpan = btnMusic?.querySelector('span');
@@ -177,6 +204,15 @@ export function bindSettingsMenu(sound?: SoundEngine, onExitToMenu?: () => void)
     if (!btn) return;
     setUiTransparent(btn.dataset.val === '1');
     syncStates();
+  });
+
+  document.getElementById('seg-subtitle')?.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.seg-btn');
+    const val = btn?.dataset.val;
+    if (val === 'small' || val === 'medium' || val === 'large') {
+      setSubtitleSize(val as SubtitleSize);
+      syncStates();
+    }
   });
 
   document.getElementById('seg-dialect')?.addEventListener('click', (e) => {

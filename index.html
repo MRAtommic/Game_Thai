@@ -203,7 +203,32 @@
               </div>
             </div>
 
+            <div class="settings-row">
+              <span class="settings-label">ขนาดตัวอักษรบทสนทนา</span>
+              <div class="seg-group" id="seg-subtitle" role="group" aria-label="ขนาดตัวอักษรบทสนทนา">
+                <button type="button" class="seg-btn" data-val="small">เล็ก</button>
+                <button type="button" class="seg-btn is-active" data-val="medium">กลาง</button>
+                <button type="button" class="seg-btn" data-val="large">ใหญ่</button>
+              </div>
+            </div>
+
             <div class="settings-group-label">ระบบเสียง</div>
+            <div class="settings-row settings-slider-row">
+              <span class="settings-label">ระดับเสียงรวม <strong id="vol-master-val">85%</strong></span>
+              <input id="vol-master" class="settings-slider" type="range" min="0" max="100" value="85" aria-label="ระดับเสียงรวม" />
+            </div>
+            <div class="settings-row settings-slider-row">
+              <span class="settings-label">เสียงดนตรี <strong id="vol-music-val">80%</strong></span>
+              <input id="vol-music" class="settings-slider" type="range" min="0" max="100" value="80" aria-label="เสียงดนตรี" />
+            </div>
+            <div class="settings-row settings-slider-row">
+              <span class="settings-label">เสียงเอฟเฟกต์ (SFX) <strong id="vol-sfx-val">90%</strong></span>
+              <input id="vol-sfx" class="settings-slider" type="range" min="0" max="100" value="90" aria-label="เสียงเอฟเฟกต์" />
+            </div>
+            <div class="settings-row settings-slider-row">
+              <span class="settings-label">เสียงพากย์ <strong id="vol-voice-val">95%</strong></span>
+              <input id="vol-voice" class="settings-slider" type="range" min="0" max="100" value="95" aria-label="เสียงพากย์" />
+            </div>
             <div class="settings-row">
               <span class="settings-label">ดนตรีไทยประกอบ</span>
               <div class="seg-group" id="seg-music" role="group" aria-label="ดนตรีไทยประกอบ">
@@ -294,13 +319,28 @@
             <div class="dialogue-speaker-row">
               <span id="dialogue-speaker">ลุงชัย</span>
               <span id="dialogue-role" class="dialogue-role">ยามหน้าหอ</span>
+              <button id="btn-dialogue-history" class="dialogue-history-btn" type="button" title="ดูประวัติบทสนทนา [H]">📜 ประวัติ [H]</button>
             </div>
             <p id="dialogue-text"></p>
             <div id="dialogue-choices"></div>
-            <div id="dialogue-continue" class="dialogue-hint">แตะหรือกด [E / Space] เพื่อไปต่อ</div>
+            <div id="dialogue-continue" class="dialogue-hint">แตะหรือกด [E / Space] เพื่อไปต่อ (เลือกตอบกด 1-4)</div>
           </div>
         </div>
       </section>
+
+      <!-- Dialogue History Modal -->
+      <div id="dialogue-history-overlay" class="overlay-modal hidden" role="dialog" aria-modal="true" aria-label="ประวัติบทสนทนา">
+        <div class="settings-panel history-panel">
+          <div class="settings-header">
+            <div class="settings-title-wrap">
+              <span class="settings-kicker">TRANSCRIPT • LOG</span>
+              <h3>📜 ประวัติบทสนทนาล่าสุด</h3>
+            </div>
+            <button id="dialogue-history-close" class="settings-close-btn" type="button" aria-label="ปิดประวัติบทสนทนา">✕</button>
+          </div>
+          <div id="dialogue-history-body" class="history-body"></div>
+        </div>
+      </div>
 
       <!-- Modal -->
       <div id="modal-backdrop" class="hidden">

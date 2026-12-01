@@ -1,10 +1,14 @@
 import { TimePeriod, WeatherType } from '../types';
+import { AudioVolumeSettings, computeEffectiveChannelGain, getAudioVolumes } from './AudioSettings';
 import { SoundPackLoader } from './SoundPackLoader';
 
 export class SoundEngine {
   private ctx: AudioContext | null = null;
+  private finalOutGain: GainNode | null = null;
   private masterGain: GainNode | null = null;
   private musicGain: GainNode | null = null;
+  private voiceGain: GainNode | null = null;
+  private volumes: AudioVolumeSettings = getAudioVolumes();
   private pack = new SoundPackLoader();
   private rainGain: GainNode | null = null;
   private windGain: GainNode | null = null;
@@ -55,20 +59,24 @@ export class SoundEngine {
     compressor.release.value = 0.22;
     compressor.connect(this.ctx.destination);
 
-    this.masterGain = this.ctx.createGain();
-    this.masterGain.gain.value = this.muted ? 0 : 0.72;
-    this.masterGain.connect(compressor);
+    this.finalOutGain = this.ctx.createGain();
+    this.finalOutGain.gain.value = this.volumes.master;
+    this.finalOutGain.connect(compressor);
 
-    // Warm acoustic bus for Thai music (gentle 5.6kHz rolloff + lush natural room convolution reverb)
+    this.masterGain = this.ctx.createGain();
+    this.masterGain.gain.value = this.muted ? 0 : this.volumes.sfx * 0.8;
+    this.masterGain.connect(this.finalOutGain);
+
+    // Warm acoustic bus for Thai music (gentle rolloff + natural room convolution reverb)
     this.musicGain = this.ctx.createGain();
-    this.musicGain.gain.value = this.musicEnabled ? 0.85 : 0;
+    this.musicGain.gain.value = this.musicEnabled ? this.volumes.music * 0.92 : 0;
 
     const musicWarmth = this.ctx.createBiquadFilter();
     musicWarmth.type = 'lowpass';
     musicWarmth.frequency.value = 2600;
     musicWarmth.Q.value = 0.5;
     this.musicGain.connect(musicWarmth);
-    musicWarmth.connect(this.masterGain);
+    musicWarmth.connect(this.finalOutGain);
 
     const reverb = this.createRoomReverbNode(1.65, 2.8);
     if (reverb) {
@@ -76,12 +84,38 @@ export class SoundEngine {
       wet.gain.value = 0.28;
       musicWarmth.connect(reverb);
       reverb.connect(wet);
-      wet.connect(this.masterGain);
+      wet.connect(this.finalOutGain);
+    }
+
+    this.voiceGain = this.ctx.createGain();
+    this.voiceGain.gain.value = this.volumes.voice;
+    this.voiceGain.connect(this.finalOutGain);
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('reuan-volumes-changed', (ev) => {
+        const detail = (ev as CustomEvent<AudioVolumeSettings>).detail;
+        this.applyVolumes(detail ?? getAudioVolumes());
+      });
     }
 
     this.pack.attach(this.ctx, this.masterGain, this.musicGain);
     this.setupAmbienceLayers();
     this.initialized = true;
+  }
+
+  public getVoiceBus(): { ctx: AudioContext; destination: AudioNode } | null {
+    if (!this.ctx || !this.voiceGain) return null;
+    return { ctx: this.ctx, destination: this.voiceGain };
+  }
+
+  public applyVolumes(next: AudioVolumeSettings = getAudioVolumes()): void {
+    this.volumes = { ...next };
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    this.finalOutGain?.gain.setTargetAtTime(this.volumes.master, now, 0.05);
+    this.masterGain?.gain.setTargetAtTime(this.muted ? 0 : this.volumes.sfx * 0.8, now, 0.05);
+    this.musicGain?.gain.setTargetAtTime(this.musicEnabled ? this.volumes.music * 0.92 : 0, now, 0.05);
+    this.voiceGain?.gain.setTargetAtTime(computeEffectiveChannelGain(this.volumes, 'voice', false) > 0 ? this.volumes.voice : 0, now, 0.05);
   }
 
   private createRoomReverbNode(duration = 1.6, decay = 2.6): ConvolverNode | null {
@@ -113,9 +147,7 @@ export class SoundEngine {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem('reuan_chan_sound_muted', muted ? '1' : '0');
     }
-    if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(muted ? 0 : 0.72, this.ctx.currentTime, 0.08);
-    }
+    this.applyVolumes(this.volumes);
   }
 
   public isMuted(): boolean {
@@ -127,9 +159,7 @@ export class SoundEngine {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem('reuan_chan_music_muted', enabled ? '0' : '1');
     }
-    if (this.musicGain && this.ctx) {
-      this.musicGain.gain.setTargetAtTime(enabled ? 0.85 : 0, this.ctx.currentTime, 0.08);
-    }
+    this.applyVolumes(this.volumes);
   }
 
   public isMusicEnabled(): boolean {

@@ -3,7 +3,9 @@ import { drawItemIconDataUrl } from '../art/TextureFactory';
 import { SoundEngine } from '../audio/SoundEngine';
 import { speakDialogueLine, stopVoiceActing } from '../audio/VoiceActor';
 import { CLUES, DORM_RULES, FLOOR_NAMES, ITEMS } from '../data/storyData';
+import { clearDialogueHistory } from '../ui/DialogueEnhancer';
 import { renderSharedInventoryBar } from '../ui/InventoryBar';
+import { adjustNpcRelation, resetChapterRelations } from './NpcTrustSystem';
 import { CutscenePlayer, IsaanCutsceneId } from '../ui/CutscenePlayer';
 import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
@@ -230,6 +232,8 @@ export class GameEngine {
   }
 
   public startNewGame(): void {
+    resetChapterRelations('ch1');
+    clearDialogueHistory();
     this.sound.init();
     this.sound.playUIClick();
     this.state = this.createNewState();
@@ -1871,7 +1875,8 @@ export class GameEngine {
           choices: [
             {
               label: 'เมื่อกี้ผมได้ยินเสียงคนเดินบนชั้น 3 ด้วยครับลุง',
-              action: () =>
+              action: () => {
+                adjustNpcRelation('ch1', 'uncle_chai', { suspicionDelta: 1, note: 'ถามเรื่องเสียงชั้น 3' });
                 this.startDialogue([
                   {
                     speaker: 'ลุงชัย (หน้าถอดสี)',
@@ -1879,11 +1884,15 @@ export class GameEngine {
                     portrait: 'uncle',
                     text: 'ชู่ว! อย่าทักเสียงดังสิลูก... ดึกๆ ลมพัดบานเกล็ดเก่ามันก็ดังก๊อกแก๊กแบบนี้แหละ รีบกลับห้องล็อกกลอนให้แน่นเถอะ',
                   },
-                ]),
+                ]);
+              },
             },
             {
               label: 'ปกติลุงกินกาแฟยี่ห้ออะไร เดี๋ยวผมแวะตู้กดหน้าซอยซื้อมาฝากครับ',
-              action: () =>
+              action: () => {
+                const rel = adjustNpcRelation('ch1', 'uncle_chai', { trustDelta: 2, note: 'อาสาซื้อกาแฟฝากลุงยาม' });
+                this.adjustSanity(4);
+                this.showToast(`🤝 ความไว้ใจลุงชัยเพิ่มเป็น +${rel.trust} (+4 สติ)`);
                 this.startDialogue([
                   {
                     speaker: 'ลุงชัย',
@@ -1891,7 +1900,8 @@ export class GameEngine {
                     portrait: 'uncle',
                     text: 'เอาแค่กาแฟกระป๋องดำๆ ก็พอแล้วไอ้หนุ่ม ขอบใจมากนะ แต่เดินออกไปซอยมืดๆ ก็เปิดไฟฉายส่องทางด้วยล่ะ!',
                   },
-                ]),
+                ]);
+              },
             },
             {
               label: 'ลุงเฝ้าเวรดีๆ นะครับ เดี๋ยวผมไปดูรอบๆ ต่อ',

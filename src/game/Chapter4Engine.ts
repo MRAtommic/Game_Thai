@@ -4,6 +4,8 @@ import { speakDialogueLine, stopVoiceActing } from '../audio/VoiceActor';
 import { CH4_CLUES, CH4_ITEMS, CH4_RULES, CH4_ZONE_NAMES } from '../data/chapter4Data';
 import { DialogueLine, EndingType, FloorIndex, TimePeriod, WeatherType } from '../types';
 import { CutscenePlayer, IsaanCutsceneId } from '../ui/CutscenePlayer';
+import { clearDialogueHistory } from '../ui/DialogueEnhancer';
+import { adjustNpcRelation, resetChapterRelations } from './NpcTrustSystem';
 import { AyutthayaMiniGameKind, launchAyutthayaMiniGame } from '../ui/AyutthayaMiniGames';
 import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
 import { renderSharedInventoryBar } from '../ui/InventoryBar';
@@ -174,6 +176,8 @@ export class Chapter4Engine {
   }
 
   public startNewGame(): void {
+    resetChapterRelations('ch4');
+    clearDialogueHistory();
     this.sound.init();
     this.sound.playUIClick();
     this.state = this.createNewState();
@@ -1368,7 +1372,9 @@ export class Chapter4Engine {
           choices: [
             {
               label: 'เงาคนแปลกหน้าแถวกำแพงตะวันออกมันมุ่งหน้าไปทางไหนครับนายท่าน?',
-              action: () =>
+              action: () => {
+                const rel = adjustNpcRelation('ch4', 'khun_ram', { trustDelta: 2, note: 'รายงานเหตุเรือสำเภาให้ขุนราม' });
+                this.showToast(`🤝 ความไว้ใจขุนราม +${rel.trust}`);
                 this.startDialogue([
                   {
                     speaker: 'ขุนราม',
@@ -1376,7 +1382,8 @@ export class Chapter4Engine {
                     portrait: 'uncle',
                     text: 'มันลัดเลาะไปทางคลองวัดไชยวัฒนารามและป่าช้านอกกำแพงฝั่งขวา! ก่อนเข้าไปให้แวะกราบหลวงตาคงที่วัดไชยฯ ขอเครื่องคุ้มครองเสียก่อนนะไอ้มั่น',
                   },
-                ]),
+                ]);
+              },
             },
             {
               label: 'รับคำสั่งครับขุนราม เดี๋ยวข้าจะรีบไปดูที่วัดไชยฯ ครับ',

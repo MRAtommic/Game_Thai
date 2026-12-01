@@ -1,0 +1,151 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import esbuild from 'esbuild';
+
+const root = process.cwd();
+const tmpDir = path.join(root, '.tmp-test-build');
+fs.rmSync(tmpDir, { recursive: true, force: true });
+fs.mkdirSync(tmpDir, { recursive: true });
+
+async function loadTsModule(relPath) {
+  const outName = relPath.replace(/[^a-zA-Z0-9]/g, '_') + '.mjs';
+  const outFile = path.join(tmpDir, outName);
+  await esbuild.build({
+    entryPoints: [path.join(root, relPath)],
+    outfile: outFile,
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    target: 'node22',
+    logLevel: 'silent',
+  });
+  return import(pathToFileURL(outFile).href);
+}
+
+function installMockLocalStorage() {
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+    clear: () => store.clear(),
+    key: (i) => Array.from(store.keys())[i] ?? null,
+    get length() {
+      return store.size;
+    },
+  };
+  return store;
+}
+
+test('AudioSettings: clamps volumes, persists channels, and computes channel gain', async () => {
+  installMockLocalStorage();
+  const audioMod = await loadTsModule('src/audio/AudioSettings.ts');
+
+  assert.equal(audioMod.clampVolume(-0.4), 0);
+  assert.equal(audioMod.clampVolume(1.5), 1);
+  assert.equal(audioMod.clampVolume(Number.NaN), 1);
+  assert.equal(audioMod.clampVolume(0.756), 0.76);
+
+  const updated = audioMod.setAudioVolumes({ master: 0.5, music: 0.4, sfx: 0.8, voice: 0.6 });
+  assert.deepEqual(updated, { master: 0.5, music: 0.4, sfx: 0.8, voice: 0.6 });
+  assert.deepEqual(audioMod.getAudioVolumes(), { master: 0.5, music: 0.4, sfx: 0.8, voice: 0.6 });
+
+  assert.equal(audioMod.computeEffectiveChannelGain(updated, 'sfx', false), 0.4);
+  assert.equal(audioMod.computeEffectiveChannelGain(updated, 'music', false), 0.2);
+  assert.equal(audioMod.computeEffectiveChannelGain(updated, 'voice', false), 0.3);
+  assert.equal(audioMod.computeEffectiveChannelGain(updated, 'sfx', true), 0);
+});
+
+test('NpcTrustSystem: tracks per-chapter trust/suspicion, resets cleanly, and formats badges', async () => {
+  installMockLocalStorage();
+  const trustMod = await loadTsModule('src/game/NpcTrustSystem.ts');
+
+  assert.equal(trustMod.getTrustTier(4), 'trusted');
+  assert.equal(trustMod.getTrustTier(0), 'neutral');
+  assert.equal(trustMod.getTrustTier(-1), 'wary');
+  assert.equal(trustMod.getTrustTier(-4), 'hostile');
+
+  const rec1 = trustMod.adjustNpcRelation('ch6', 'villager_a', {
+    trustDelta: -3,
+    suspicionDelta: 4,
+    note: 'กลัวกระเทียม',
+  });
+  assert.equal(rec1.trust, -3);
+  assert.equal(rec1.suspicion, 4);
+  assert.match(trustMod.formatRelationBadge(rec1), /น่าสงสัย/);
+
+  // Deduplicates identical notes and bounds trust/suspicion
+  const rec2 = trustMod.adjustNpcRelation('ch6', 'villager_a', {
+    trustDelta: -50,
+    suspicionDelta: 20,
+    note: 'กลัวกระเทียม',
+  });
+  assert.equal(rec2.trust, -10);
+  assert.equal(rec2.suspicion, 10);
+  assert.equal(rec2.notes.length, 1);
+
+  trustMod.adjustNpcRelation('ch1', 'uncle_chai', { trustDelta: 5, note: 'ซื้อกาแฟให้' });
+  trustMod.resetChapterRelations('ch6');
+  assert.deepEqual(trustMod.getNpcRelation('ch6', 'villager_a'), { trust: 0, suspicion: 0, notes: [] });
+  assert.equal(trustMod.getNpcRelation('ch1', 'uncle_chai').trust, 5);
+});
+
+test('DialogueEnhancer: logs transcript entries, deduplicates repeats, and persists subtitle size', async () => {
+  installMockLocalStorage();
+  const dlgMod = await loadTsModule('src/ui/DialogueEnhancer.ts');
+
+  dlgMod.clearDialogueHistory();
+  dlgMod.recordDialogueEntry('ลุงชัย', 'ยาม', '  ระวังชั้น 3 นะไอ้หนุ่ม  ');
+  dlgMod.recordDialogueEntry('ลุงชัย', 'ยาม', 'ระวังชั้น 3 นะไอ้หนุ่ม'); // duplicate ignored
+  dlgMod.recordDialogueEntry('ต้น', 'นักศึกษา', 'ครับลุง', 'ครับลุง');
+  const items = dlgMod.getDialogueHistory();
+  assert.equal(items.length, 2);
+  assert.equal(items[1].choiceTaken, 'ครับลุง');
+
+  dlgMod.setSubtitleSize('large');
+  assert.equal(dlgMod.getSubtitleSize(), 'large');
+  dlgMod.clearDialogueHistory();
+  assert.equal(dlgMod.getDialogueHistory().length, 0);
+});
+
+test('SharedGameUtils & dialectTranslator: clock wrap and dialect toggle accuracy', async () => {
+  installMockLocalStorage();
+  const utils = await loadTsModule('src/game/SharedGameUtils.ts');
+  const dialect = await loadTsModule('src/data/dialectTranslator.ts');
+
+  assert.equal(utils.formatClock24(0), '00:00');
+  assert.equal(utils.formatClock24(15 * 60 + 5), '15:05');
+  assert.equal(utils.formatClock24(24 * 60 + 30), '00:30');
+
+  localStorage.setItem('reuan_chan_dialect_mode', 'local');
+  assert.equal(dialect.formatDialectText('บ่มีอีหยังดอก', 'isaan'), 'บ่มีอีหยังดอก');
+
+  localStorage.setItem('reuan_chan_dialect_mode', 'standard');
+  const translated = dialect.formatDialectText('แม่นบ่ เฮือนเฮา', 'isaan');
+  assert.match(translated, /ใช่ไหม/);
+  assert.match(translated, /บ้านเรา/);
+});
+
+test('Chapter Engines Contract: all 6 chapters wire interactive choices and trust/history reset', () => {
+  const engines = [
+    'src/game/GameEngine.ts',
+    'src/game/Chapter2Engine.ts',
+    'src/game/Chapter3Engine.ts',
+    'src/game/Chapter4Engine.ts',
+    'src/game/Chapter5Engine.ts',
+    'src/game/Chapter6Engine.ts',
+  ];
+  for (const rel of engines) {
+    const src = fs.readFileSync(path.join(root, rel), 'utf8');
+    assert.match(src, /choices:/, `${rel} must contain interactive choices`);
+    assert.match(src, /resetChapterRelations\(/, `${rel} must reset chapter NPC trust relations on new game`);
+    assert.match(src, /clearDialogueHistory\(/, `${rel} must clear dialogue history on new game`);
+  }
+});
+
+test.after(() => {
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});

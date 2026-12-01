@@ -5,6 +5,8 @@ import { CH2_CLUES, CH2_ITEMS, CH2_RULES, CH2_ZONE_NAMES } from '../data/chapter
 import { formatDialectText } from '../data/dialectTranslator';
 import { DialogueLine, EndingType, FloorIndex, TimePeriod, WeatherType } from '../types';
 import { CutscenePlayer, IsaanCutsceneId } from '../ui/CutscenePlayer';
+import { clearDialogueHistory } from '../ui/DialogueEnhancer';
+import { adjustNpcRelation, resetChapterRelations } from './NpcTrustSystem';
 import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
 import { renderSharedInventoryBar } from '../ui/InventoryBar';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
@@ -233,6 +235,8 @@ export class Chapter2Engine {
   }
 
   public startNewGame(): void {
+    resetChapterRelations('ch2');
+    clearDialogueHistory();
     this.huntMode = false;
     this.sound.init();
     this.sound.playUIClick();
@@ -1083,7 +1087,10 @@ export class Chapter2Engine {
             },
             {
               label: 'น้องแก้วเรียนเก่งขนาดนี้ อ้ายมีของขวัญจากเมืองกรุงมาฝากด้วยนะ',
-              action: () =>
+              action: () => {
+                const rel = adjustNpcRelation('ch2', 'mom_kaew', { trustDelta: 2, note: 'ปลอบและให้กำลังใจน้องแก้ว' });
+                this.adjustSanity(5);
+                this.showToast(`🤝 ความผูกพันครอบครัว +${rel.trust} (+5 สติ)`);
                 this.startDialogue([
                   {
                     speaker: 'น้องแก้ว (ยิ้มแก้มปริ)',
@@ -1091,7 +1098,8 @@ export class Chapter2Engine {
                     portrait: 'prim',
                     text: 'จริงบ่อ้ายหนุ่ม!! เย้! งั้นแก้วจะรอฟังเรื่องเล่าตอนกินข้าวแลงเด้อ เดี๋ยวแก้วช่วยแม่ตำแจ่วรอเลย!',
                   },
-                ]),
+                ]);
+              },
             },
             {
               label: 'ได้ครับแม่ เดี๋ยวผมรีบไปตลาดแล้วรีบกลับมากินข้าวแลงครับ',

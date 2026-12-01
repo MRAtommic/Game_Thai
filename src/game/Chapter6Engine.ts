@@ -1,7 +1,9 @@
 import { SoundEngine } from '../audio/SoundEngine';
 import { speakDialogueLine, stopVoiceActing } from '../audio/VoiceActor';
 import { CutscenePlayer } from '../ui/CutscenePlayer';
+import { clearDialogueHistory } from '../ui/DialogueEnhancer';
 import { CH6_MAX_X, CH6_MIN_X, Ch6VillagerRenderState, Chapter6World } from '../world/Chapter6World';
+import { adjustNpcRelation, formatRelationBadge, getNpcRelation, resetChapterRelations } from './NpcTrustSystem';
 import { formatClock24, showSharedToast } from './SharedGameUtils';
 
 const CH6_SAVE_KEY = 'reuan_chan_ch6_save_v1';
@@ -278,6 +280,8 @@ export class Chapter6Engine {
   }
 
   public startNewGame(): void {
+    resetChapterRelations('ch6');
+    clearDialogueHistory();
     this.sound.init();
     this.sound.playUIClick();
     this.state = this.createNewState();
@@ -661,6 +665,11 @@ export class Chapter6Engine {
             label: 'ถามดีๆ เรื่องเหตุการณ์เมื่อคืนและเบาะแสแถวนี้',
             action: () => {
               const reply = isHost ? v.replies.polite.suspect : v.replies.polite.innocent;
+              adjustNpcRelation('ch6', v.id, {
+                trustDelta: isHost ? 0 : 2,
+                suspicionDelta: isHost ? 1 : 0,
+                note: isHost ? 'ตอบบ่ายเบี่ยงเรื่องเมื่อคืน' : 'ให้เบาะแสอย่างเปิดเผย',
+              });
               this.showDialogue(v.name, role, reply);
             },
           },
@@ -668,6 +677,11 @@ export class Chapter6Engine {
             label: 'คาดคั้นตรงๆ ถึงพิรุธของเจ้าตัว',
             action: () => {
               const reply = isHost ? v.replies.press.suspect : v.replies.press.innocent;
+              adjustNpcRelation('ch6', v.id, {
+                trustDelta: -1,
+                suspicionDelta: isHost ? 2 : 0,
+                note: isHost ? 'หน้าเปลี่ยนสี/กลบเกลื่อนเวลา 02:00' : 'ยืนยันความบริสุทธิ์ชัดเจน',
+              });
               if (isHost) {
                 this.state.sanity = Math.max(15, this.state.sanity - 4);
                 this.sound.playPheePopGrowl();
@@ -682,6 +696,11 @@ export class Chapter6Engine {
             label: 'ลองยื่นกระเทียมกับสายสิญจน์ใกล้ๆ ดูปฏิกิริยา',
             action: () => {
               const reply = isHost ? v.replies.test.suspect : v.replies.test.innocent;
+              adjustNpcRelation('ch6', v.id, {
+                trustDelta: isHost ? -3 : 1,
+                suspicionDelta: isHost ? 4 : 0,
+                note: isHost ? 'สะดุ้งถอยหนีกลิ่นกระเทียม/สายสิญจน์!' : 'จับสายสิญจน์และดมกระเทียมได้ปกติ',
+              });
               if (isHost) {
                 this.state.sanity = Math.max(15, this.state.sanity - 6);
                 this.sound.playScare();
@@ -752,10 +771,12 @@ export class Chapter6Engine {
   }
 
   private openAccuseModal(): void {
-    const btns = VILLAGERS.map(
-      (v) =>
-        `<button type="button" class="menu-start-btn ch6-accuse-btn" data-vid="${v.id}" style="margin:6px 0;width:100%;text-align:left;">ชี้ตัว: ${v.name}</button>`
-    ).join('');
+    const btns = VILLAGERS.map((v) => {
+      const rel = getNpcRelation('ch6', v.id);
+      const badge = formatRelationBadge(rel);
+      const noteLine = rel.notes.length > 0 ? `<br><small style="opacity:0.82;">${rel.notes.join(' • ')}</small>` : '';
+      return `<button type="button" class="menu-start-btn ch6-accuse-btn" data-vid="${v.id}" style="margin:6px 0;width:100%;text-align:left;">ชี้ตัว: ${v.name} <span style="float:right;font-size:0.82rem;">[${badge}]</span>${noteLine}</button>`;
+    }).join('');
     this.openModal(
       'พิธีจับพิรุธและชี้ตัวผีปอบ',
       `<p style="margin-bottom:10px;">เบาะแสที่พบ: <strong>${this.state.cluesFound.length}/3</strong> • หากชี้ตัวถูกต้อง หมอธรรมจะลงอาคมทำให้อ่อนแรงลง!</p>${btns}`

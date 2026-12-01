@@ -10,6 +10,8 @@ import {
 } from '../data/chapter3Data';
 import { DialogueLine, EndingType, FloorIndex, TimePeriod, WeatherType } from '../types';
 import { CutscenePlayer, IsaanCutsceneId } from '../ui/CutscenePlayer';
+import { clearDialogueHistory } from '../ui/DialogueEnhancer';
+import { adjustNpcRelation, resetChapterRelations } from './NpcTrustSystem';
 import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
 import { renderSharedInventoryBar } from '../ui/InventoryBar';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
@@ -226,6 +228,8 @@ export class Chapter3Engine {
   }
 
   public startNewGame(): void {
+    resetChapterRelations('ch3');
+    clearDialogueHistory();
     this.sound.init();
     this.sound.playUIClick();
     this.state = this.createNewState();
@@ -1089,7 +1093,9 @@ export class Chapter3Engine {
               },
               {
                 label: 'ทำไมต้องเจาะจงห้องดนตรีไทยชั้น 3 ด้วยล่ะพี่? เคยมีคนขึ้นไปแล้วไม่ลงมาเหรอ?',
-                action: () =>
+                action: () => {
+                  const rel = adjustNpcRelation('ch3', 'kong_bully', { suspicionDelta: 2, note: 'สังเกตพิรุธไอ้ก้องเรื่องห้องดนตรีชั้น 3' });
+                  this.showToast(`🔍 จับพิรุธไอ้ก้องได้ (ความสงสัย ${rel.suspicion})`);
                   this.startDialogue([
                     {
                       speaker: 'ไอ้ก้อง (ชะงักไปเสี้ยววิ ก่อนทำกลบเกลื่อน)',
@@ -1097,7 +1103,8 @@ export class Chapter3Engine {
                       portrait: 'tom',
                       text: 'พ... พูดมากน่ะ! กูแค่ท้าวัดใจเฉยๆ ไม่มีอะไรหรอก! แน่จริงคืนนี้หลัง 19:30 ก็ขึ้นไปพิสูจน์เองสิวะ!',
                     },
-                  ]),
+                  ]);
+                },
               },
             ],
           },

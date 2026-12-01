@@ -1,5 +1,6 @@
 import { SoundEngine } from './audio/SoundEngine';
-import { bindVoiceToggleButton, stopVoiceActing } from './audio/VoiceActor';
+import { bindVoiceAudioBus, bindVoiceToggleButton, stopVoiceActing } from './audio/VoiceActor';
+import { bindGlobalDialogueEnhancements, clearDialogueHistory } from './ui/DialogueEnhancer';
 import { mountGhostPreviewGallery } from './ui/GhostPreviewGallery';
 import { bindSettingsMenu } from './ui/SettingsMenu';
 
@@ -65,6 +66,7 @@ function exitToMainMenu(): void {
     sessionStorage.removeItem('reuan_chan_active_session');
   } catch {}
   stopVoiceActing();
+  clearDialogueHistory();
   teardownActiveEngines();
   document.getElementById('hud-top')?.classList.add('hidden');
   document.getElementById('hud-extra')?.classList.add('hidden');
@@ -286,7 +288,9 @@ btnContinueCh6.addEventListener('click', () => {
   launchChapter6(true);
 });
 
+bindVoiceAudioBus(() => sharedSound.getVoiceBus());
 bindVoiceToggleButton();
+bindGlobalDialogueEnhancements();
 bindSettingsMenu(sharedSound, exitToMainMenu);
 mountGhostPreviewGallery(sharedSound);
 
