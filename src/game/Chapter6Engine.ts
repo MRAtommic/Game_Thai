@@ -8,6 +8,24 @@ const CH6_SAVE_KEY = 'reuan_chan_ch6_save_v1';
 
 type VillagerId = 'villager_a' | 'villager_b' | 'villager_c' | 'villager_d';
 
+interface Ch6DialogueChoice {
+  label: string;
+  action: () => void;
+}
+
+interface Ch6DialogueLine {
+  speaker: string;
+  role: string;
+  text: string;
+  choices?: Ch6DialogueChoice[];
+}
+
+interface VillagerReplySet {
+  polite: { innocent: string; suspect: string };
+  press: { innocent: string; suspect: string };
+  test: { innocent: string; suspect: string };
+}
+
 interface VillagerInfo {
   id: VillagerId;
   name: string;
@@ -18,6 +36,7 @@ interface VillagerInfo {
   innocentAct2: string;
   suspectAct2: string;
   hintAboutMe: string;
+  replies: VillagerReplySet;
 }
 
 const VILLAGERS: VillagerInfo[] = [
@@ -37,6 +56,20 @@ const VILLAGERS: VillagerInfo[] = [
     innocentAct2: 'เสียงกรีดร้องเมื่อกี้มาจากป่าไผ่แน่ๆ! ป้าเห็นเงาคนตัวสั่นวิ่งสวนมาทางนี้... รีบไปดูเถอะพ่อหนุ่ม!',
     suspectAct2: 'มะ... ไม่ใช่ป้านะ! เสียงร้องนั่นป้าไม่ได้ทำ... แต่อย่าเข้าใกล้ป้าเกินไป เดี๋ยวป้าอดใจไม่ไหว...',
     hintAboutMe: 'มีคนเห็น "ป้าสาย" แอบล้างคราบแดงๆ ที่มือหลังร้านตลาดตอนตีสอง และทำหน้าพะอืดพะอมเมื่อได้กลิ่นกระเทียม',
+    replies: {
+      polite: {
+        innocent: 'ป้านั่งเก็บร้านจนดึกจริงๆ ลูก เห็นแต่คนเดินลัดเลาะไปทางซุ้มป่าช้าหลังตลาด ลองไปดูรอยเท้าแถวโต๊ะไม้หรือถามน้าเขียวดูสิ',
+        suspect: 'ก็... ก็ป้านอนแต่หัวค่ำ! ไก่หายก็คงหมาคาบไปกินแหละน่า อย่าไปขุดคุ้ยให้เสียขวัญชาวบ้านเลยพ่อหนุ่ม!',
+      },
+      press: {
+        innocent: 'แหม พูดจาเป็นตำรวจเชียว! มือป้ามีแต่คราบน้ำปลาพริกแกงไม่ได้เปื้อนเลือดสักหน่อย เอ้า ดูใกล้ๆ เลยก็ได้!',
+        suspect: 'ว้าย! พูดอะไรปรักปรำคนแก่! ตีสองป้าแค่... แค่ลุกมาล้างมือล้างไม้เท่านั้นเอง อย่ามาจ้องตาป้าแบบนั้นนะ!!',
+      },
+      test: {
+        innocent: 'กระเทียมสดดีจังลูก หอมฉุนใช้ได้เลย เอามาผัดกะเพราตอนเย็นคงอร่อย... เอ๊ะ แล้วสายสิญจน์นี่ของหลวงพี่หรือหมอธรรมล่ะ?',
+        suspect: 'อ่อก!! เอาออกไปเดี๋ยวนี้!! กลิ่นกระเทียมบ้าบออะไรเนี่ย ป้าแสบจมูกจนจะอ้วกอยู่แล้ว!!',
+      },
+    },
   },
   {
     id: 'villager_b',
@@ -54,6 +87,20 @@ const VILLAGERS: VillagerInfo[] = [
     innocentAct2: 'ดูนั่นสิ! หมอกเริ่มลงจัดผิดปกติแล้ว ใครบางคนในหมู่บ้านกำลังจะคุมสติไม่อยู่แน่ๆ รีบไปเช็กกับหมอธรรมเร็ว!',
     suspectAct2: 'แฮ่ก... กลิ่นเลือดจากป่าไผ่มันลอยมาถึงนี่เลยว่ะ... ท้องข้ามันปั่นป่วนไปหมดแล้ว!',
     hintAboutMe: 'มีคนเห็น "ลุงมิ่ง" ยืนตัวสั่นตาขวางอยู่หน้าซุ้มประตูป่าช้าตอนโพล้เพล้ และหลบแสงไฟฉายตลอดเวลา',
+    replies: {
+      polite: {
+        innocent: 'ลุงวิดน้ำเข้านาเสร็จก็รีบเข้าเรือนเลยหล่า แต่ตอนเดินผ่านเล้าไก่ท้ายทุ่ง เห็นไม้เล้าโดนฉีกเหมือนโดนสัตว์ร้ายกัด ลองแวะไปดูเถอะ',
+        suspect: 'ก็... ก็ข้าไปไล่นกไล่หนูแถวคันนานั่นแหละ ทำไมต้องรายงานเอ็งทุกฝีก้าวด้วยวะ!',
+      },
+      press: {
+        innocent: 'เอ็งสงสัยลุงเรอะ? ลุงอยู่นี่มาสี่สิบปีไม่เคยทำร้ายใคร ถ้าอยากรู้ความจริงก็ลองไปส่องรอยเล็บตรงท้ายนาดูเอง!',
+        suspect: 'หุบปากนะไอ้หนุ่ม!! ข้าแค่ปวดหัวเลยตาขวาง... อย่ามาต้อนข้าจนมุม เดี๋ยวจะหาว่าคนแก่ไม่เตือน!',
+      },
+      test: {
+        innocent: 'อืม สายสิญจน์ของหมอธรรมนี่ขลังดีแฮะ จับแล้วอุ่นใจ... ส่วนกระเทียมนี่ลุงก็เคี้ยวกินกับข้าวทุกวันอยู่แล้ว',
+        suspect: 'ฮึ่ย!! ถอยไป!! อย่าเอาเส้นสายสิญจน์บ้าๆ นั่นมาแตะตัวข้า!! ผิวข้ามันแสบเหมือนโดนน้ำกรดราด!!',
+      },
+    },
   },
   {
     id: 'villager_c',
@@ -71,6 +118,20 @@ const VILLAGERS: VillagerInfo[] = [
     innocentAct2: 'เมื่อกี้มีเงาคลานสี่ขาพุ่งผ่านซุ้มประตูเข้าไปในป่าไผ่! น้าตัวแข็งทื่อขยับไม่ออกเลย!',
     suspectAct2: 'ใกล้ค่ำแล้ว... ในป่าช้านี่มันเงียบดีนะ เหมาะแก่การฉีกเนื้อกินเงียบๆ เลยว่าไหม!',
     hintAboutMe: 'มีคนได้กลิ่นคาวเลือดสดคลุ้งมาจาก "น้าเขียว" แถมแกไม่ยอมก้าวเข้าใกล้วงสายสิญจน์ศาลาหมอธรรมเลย',
+    replies: {
+      polite: {
+        innocent: 'น้าเตรียมฟืนเผาศพไว้ข้างเมรุตั้งแต่เย็น หากเอ็งกลัวก็ไปขอน้ำมนต์หรือข้าวสารเสกจากหมอธรรมติดตัวไว้ก่อนมืดนะ',
+        suspect: 'ไม่มีอะไรหรอกน่า... ดินหลุมศพมันแค่ยุบเพราะฝนเซาะ คิดมากไปเองทั้งนั้นแหละไอ้หนุ่ม',
+      },
+      press: {
+        innocent: 'ไอ้หนุ่ม คิดว่าสัปเหร่ออย่างน้าเป็นผีหรือไง? เล็บน้าดำเพราะดินป่าช้า ไม่ได้เปื้อนเลือดไก่! ลองไปดูหลุมศพข้างในสิ!',
+        suspect: 'เหอะๆ... ตาไวดีนี่หว่า แต่วันนี้ในป่าช้ามีแค่น้ากับเอ็งสองคน... ลองเดาดูสิว่าใครจะรอดออกไปก่อนมืด!',
+      },
+      test: {
+        innocent: 'โห กลิ่นว่านกระเทียมกับสายสิญจน์แรงดีจัง น้าพกไว้กันผีป่าช้าเหมือนกัน เอ็งกำไว้ให้แน่นๆ นะคืนนี้',
+        suspect: 'กร๊อดด... ชักช้า! เอาสายสิญจน์เน่าๆ นั่นออกไปให้พ้นหน้าน้า!! อย่ามาลองดีกับของสูงแถวป่าช้านะโว้ย!',
+      },
+    },
   },
   {
     id: 'villager_d',
@@ -88,6 +149,20 @@ const VILLAGERS: VillagerInfo[] = [
     innocentAct2: 'กรี๊ดด!! พี่ได้ยินเสียงร้องจากป่าไผ่ไหมคะ?! หนูขาอ่อนไปหมดแล้ว!',
     suspectAct2: 'ฮิๆ... เสียงร้องนั่นน่าอร่อยจังเลยนะคะพี่... รอฟ้ามืดอีกนิดเถอะ เดี๋ยวหนูจะไปหาถึงที่เลย!',
     hintAboutMe: 'มีคนเห็น "อีคำ" ยืนจ้องเล้าไก่ตาไม่กะพริบกลางดึก และเงาของเธอบนพื้นดินไม่ยอมขยับตามตัว',
+    replies: {
+      polite: {
+        innocent: 'หนูอยู่ช่วยแม่สีข้าวตั้งแต่เช้าจริงๆ ค่ะพี่ ถ้าพี่จะเดินเข้าป่าไผ่ระวังต้นตะเคียนกลางดงด้วยนะคะ ชาวบ้านลือว่ามันแรงมาก',
+        suspect: 'หนูก็อยู่แต่ในโรงสีนี่แหละค่ะ... เอ๊ะ ทำไมพี่จ้องปากหนูจัง มีอะไรติดอยู่หรือคะ? ฮิๆ',
+      },
+      press: {
+        innocent: 'พี่กล่าวหาหนูแบบนี้ได้ไงคะ?! หนูตัวแค่นี้จะไปฉีกไก่ดิบๆ กินได้ยังไง พี่ลองดูเงาหนูบนพื้นก็ได้มันยังขยับตามปกติเลย!',
+        suspect: 'ว้าย... พี่ชายดุจังเลยนะคะ แต่ยิ่งพี่บีบคั้นหนู... ข้างในตัวหนูมันยิ่งอยากฉีกอกพี่ออกมาดูจังเลยค่ะ ฮิๆ!!',
+      },
+      test: {
+        innocent: 'ว้าย กลิ่นกระเทียมฉุนจังเลยค่ะพี่! แต่หนูไม่กลัวหรอกค่ะ แม่หนูยังแขวนกระเทียมไว้หน้าประตูบ้านตั้งหลายพวงเลย',
+        suspect: 'กรี๊ด!! เอาสายสิญจน์ออกไป!! แสบตา!! อย่าเอาขยะพวกนั้นมาโดนตัวหนูนะ... เดี๋ยวหนูจะกัดให้คอขาดเลย!!',
+      },
+    },
   },
 ];
 
@@ -164,10 +239,12 @@ export class Chapter6Engine {
   private dSpeaker = document.getElementById('dialogue-speaker')!;
   private dRole = document.getElementById('dialogue-role')!;
   private dText = document.getElementById('dialogue-text')!;
+  private dChoices = document.getElementById('dialogue-choices')!;
   private dNext = document.getElementById('dialogue-continue')!;
   private touchMoveDir: -1 | 0 | 1 = 0;
   private dialogueActive = false;
-  private dialogueQueue: { speaker: string; role: string; text: string }[] = [];
+  private dialogueHasChoices = false;
+  private dialogueQueue: Ch6DialogueLine[] = [];
   private dialogueDoneCb?: () => void;
   private act2Triggered = false;
   private phase2Triggered = false;
@@ -341,32 +418,63 @@ export class Chapter6Engine {
     this.startDialogue([{ speaker, role, text }]);
   }
 
-  private startDialogue(lines: { speaker: string; role: string; text: string }[], onDone?: () => void): void {
+  private renderDialogueLine(line: Ch6DialogueLine): void {
+    this.dSpeaker.textContent = line.speaker;
+    this.dRole.textContent = line.role;
+    this.dText.textContent = line.text;
+    this.dChoices.innerHTML = '';
+
+    if (line.choices && line.choices.length > 0) {
+      this.dialogueHasChoices = true;
+      this.dNext.classList.add('hidden');
+      line.choices.forEach((ch) => {
+        const btn = document.createElement('button');
+        btn.className = 'choice-btn';
+        btn.textContent = `> ${ch.label}`;
+        btn.addEventListener('click', () => {
+          this.sound.playUIClick();
+          this.dialogueHasChoices = false;
+          this.dChoices.innerHTML = '';
+          this.dNext.classList.remove('hidden');
+          this.dialogueQueue = [];
+          this.dialogueActive = false;
+          this.dialogueOverlay.classList.add('hidden');
+          stopVoiceActing();
+          ch.action();
+        });
+        this.dChoices.appendChild(btn);
+      });
+    } else {
+      this.dialogueHasChoices = false;
+      this.dNext.classList.remove('hidden');
+    }
+
+    speakDialogueLine(line.speaker, line.role, line.text);
+  }
+
+  private startDialogue(lines: Ch6DialogueLine[], onDone?: () => void): void {
     if (!lines.length) {
       onDone?.();
       return;
     }
     this.dialogueQueue = lines.slice(1);
     this.dialogueDoneCb = onDone;
-    const first = lines[0];
     this.dialogueActive = true;
-    this.dSpeaker.textContent = first.speaker;
-    this.dRole.textContent = first.role;
-    this.dText.textContent = first.text;
     this.dialogueOverlay.classList.remove('hidden');
-    speakDialogueLine(first.speaker, first.role, first.text);
+    this.renderDialogueLine(lines[0]);
   }
 
   private closeDialogue(): void {
+    if (this.dialogueHasChoices) return;
     stopVoiceActing();
     if (this.dialogueQueue.length > 0) {
       const next = this.dialogueQueue.shift()!;
-      this.dSpeaker.textContent = next.speaker;
-      this.dRole.textContent = next.role;
-      this.dText.textContent = next.text;
-      speakDialogueLine(next.speaker, next.role, next.text);
+      this.renderDialogueLine(next);
       return;
     }
+    this.dialogueHasChoices = false;
+    this.dChoices.innerHTML = '';
+    this.dNext.classList.remove('hidden');
     this.dialogueActive = false;
     this.dialogueOverlay.classList.add('hidden');
     const cb = this.dialogueDoneCb;
@@ -500,15 +608,7 @@ export class Chapter6Engine {
         if (Math.abs(x - v.x) < 2.4) {
           return {
             label: `สอบถาม ${v.name}`,
-            run: () => {
-              const isHost = v.id === this.state.hostId;
-              if (this.act2Triggered) {
-                this.showDialogue(v.name, 'ชาวบ้านบ้านดง (ตื่นตระหนก)', isHost ? v.suspectAct2 : v.innocentAct2);
-              } else {
-                const arr = isHost ? v.suspectAct1 : v.innocentAct1;
-                this.startDialogue(arr.map((t) => ({ speaker: v.name, role: 'ชาวบ้านบ้านดง', text: t })));
-              }
-            },
+            run: () => this.talkToVillager(v),
           };
         }
       }
@@ -542,6 +642,70 @@ export class Chapter6Engine {
     if (act) act.run();
   }
 
+  private talkToVillager(v: VillagerInfo): void {
+    const isHost = v.id === this.state.hostId;
+    const role = this.act2Triggered ? 'ชาวบ้านบ้านดง (ตื่นตระหนก)' : 'ชาวบ้านบ้านดง';
+    const opening = this.act2Triggered
+      ? isHost
+        ? v.suspectAct2
+        : v.innocentAct2
+      : (isHost ? v.suspectAct1 : v.innocentAct1).join('\n\n');
+
+    this.startDialogue([
+      {
+        speaker: v.name,
+        role,
+        text: opening,
+        choices: [
+          {
+            label: 'ถามดีๆ เรื่องเหตุการณ์เมื่อคืนและเบาะแสแถวนี้',
+            action: () => {
+              const reply = isHost ? v.replies.polite.suspect : v.replies.polite.innocent;
+              this.showDialogue(v.name, role, reply);
+            },
+          },
+          {
+            label: 'คาดคั้นตรงๆ ถึงพิรุธของเจ้าตัว',
+            action: () => {
+              const reply = isHost ? v.replies.press.suspect : v.replies.press.innocent;
+              if (isHost) {
+                this.state.sanity = Math.max(15, this.state.sanity - 4);
+                this.sound.playPheePopGrowl();
+                this.world.triggerHorrorPulse(0.35);
+                this.updateHUD();
+                this.saveGame();
+              }
+              this.showDialogue(v.name, isHost ? `${v.name} (หน้าเปลี่ยนสี)` : role, reply);
+            },
+          },
+          {
+            label: 'ลองยื่นกระเทียมกับสายสิญจน์ใกล้ๆ ดูปฏิกิริยา',
+            action: () => {
+              const reply = isHost ? v.replies.test.suspect : v.replies.test.innocent;
+              if (isHost) {
+                this.state.sanity = Math.max(15, this.state.sanity - 6);
+                this.sound.playScare();
+                this.world.triggerHorrorPulse(0.5);
+                this.updateHUD();
+                this.saveGame();
+                this.showToast(`⚠️ ${v.name} สะดุ้งเฮือกและถอยหนีกลิ่นกระเทียมกับสายสิญจน์!!`, true);
+              }
+              this.showDialogue(
+                v.name,
+                isHost ? '⚠️ ปฏิกิริยาผิดปกติ!' : `${role} (ไม่มีพิรุธ)`,
+                reply
+              );
+            },
+          },
+          {
+            label: 'ขอตัวไปสืบต่อ',
+            action: () => {},
+          },
+        ],
+      },
+    ]);
+  }
+
   private interactMorTham(): void {
     if (this.state.transformed) {
       if (this.state.holyCharms < 3) {
@@ -555,6 +719,39 @@ export class Chapter6Engine {
       return;
     }
 
+    this.startDialogue([
+      {
+        speaker: 'หมอธรรมเสือ',
+        role: 'หมอธรรมประจำบ้านดง',
+        text:
+          this.state.cluesFound.length === 0
+            ? 'เอ็งยังไม่มีหลักฐานเลยไอ้หนุ่ม... ตะวันใกล้ตกดินแล้ว จะให้ข้าร่ายอาคมชี้ตัวเลย หรืออยากฟังวิธีจับพิรุธผีปอบก่อน?'
+            : `ตอนนี้เอ็งเก็บหลักฐานได้ ${this.state.cluesFound.length}/3 จุดแล้ว มั่นใจแล้วหรือยังว่าใครถูกผีปอบสิง?`,
+        choices: [
+          {
+            label: 'ถามวิธีจับพิรุธผีปอบจากปากชาวบ้าน',
+            action: () => {
+              this.showDialogue(
+                'หมอธรรมเสือ',
+                'หมอธรรมประจำบ้านดง',
+                'จำคำข้าไว้นะ: คนถูกปอบสิงจะกลัวแสงจ้า ไม่กล้าเข้าใกล้สายสิญจน์ พะอืดพะอมกลิ่นกระเทียม และถ้าเอ็งคาดคั้นมันตรงๆ ตาหรือน้ำเสียงมันจะเปลี่ยนไป! ไปลองทดสอบชาวบ้านทั้ง 4 คนดู แล้วตรวจรอยเล็บแถวเล้าไก่ ตลาด ป่าไผ่ และป่าช้าด้วย!'
+              );
+            },
+          },
+          {
+            label: 'ขอดูเบาะแสที่รวบรวมได้และพร้อมชี้ตัวผู้ต้องสงสัย',
+            action: () => this.openAccuseModal(),
+          },
+          {
+            label: 'ขอตัวไปสืบต่อก่อน',
+            action: () => {},
+          },
+        ],
+      },
+    ]);
+  }
+
+  private openAccuseModal(): void {
     const btns = VILLAGERS.map(
       (v) =>
         `<button type="button" class="menu-start-btn ch6-accuse-btn" data-vid="${v.id}" style="margin:6px 0;width:100%;text-align:left;">ชี้ตัว: ${v.name}</button>`
