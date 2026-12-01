@@ -424,6 +424,8 @@ export class IsaanWorld {
   private shootBeamMat: THREE.MeshBasicMaterial;
   private shootFlashLight: THREE.PointLight;
   private shootFxTimer = 0;
+  private shotgunPelletMeshes: THREE.Mesh[] = [];
+  private shotgunGroup: THREE.Group;
   private placedThornsMesh: THREE.Group;
 
   // Sacred Thai Sai Sin Protective Ring (ลานวัดป่า)
@@ -740,6 +742,34 @@ export class IsaanWorld {
     this.shootBeamMesh.visible = false;
     this.shootFlashLight = new THREE.PointLight('#facc15', 0, 9, 1.5);
     this.scene.add(this.shootBeamMesh, this.shootFlashLight);
+
+    // 5-pellet shotgun spread tracers
+    for (let i = 0; i < 5; i++) {
+      const pMesh = new THREE.Mesh(new THREE.BoxGeometry(1, 0.045, 0.045), this.shootBeamMat);
+      pMesh.visible = false;
+      this.shotgunPelletMeshes.push(pMesh);
+      this.scene.add(pMesh);
+    }
+
+    // 3D Pump-Action Shotgun held by player in Krasue Hunt mode
+    this.shotgunGroup = new THREE.Group();
+    const woodMat = new THREE.MeshStandardMaterial({ color: '#5c2d16', roughness: 0.72 });
+    const steelMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.35, metalness: 0.78 });
+    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.06), woodMat);
+    stock.position.set(-0.18, -0.02, 0);
+    stock.rotation.z = 0.14;
+    const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.085, 0.065), steelMat);
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.62, 8), steelMat);
+    barrel.rotation.z = Math.PI / 2;
+    barrel.position.set(0.36, 0.03, 0);
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.46, 8), steelMat);
+    tube.rotation.z = Math.PI / 2;
+    tube.position.set(0.28, -0.015, 0);
+    const pump = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.055, 0.065), woodMat);
+    pump.position.set(0.28, -0.02, 0);
+    this.shotgunGroup.add(stock, receiver, barrel, tube, pump);
+    this.shotgunGroup.visible = false;
+    this.scene.add(this.shotgunGroup);
 
     // Rain particles spanning expanded -115 .. +130 world
     this.rainPositions = new Float32Array(this.rainCount * 6);
@@ -2575,6 +2605,26 @@ export class IsaanWorld {
     this.shootFxTimer = 0.14;
   }
 
+  public triggerShotgunBlast(fromX: number, facing: 1 | -1, hitX?: number): void {
+    const dist = hitX !== undefined ? Math.max(1.2, Math.abs(hitX - fromX)) : 12.5;
+    const muzzleX = fromX + facing * 0.72;
+    const angles = [-0.14, -0.07, 0, 0.07, 0.14];
+    this.shotgunPelletMeshes.forEach((pMesh, idx) => {
+      const ang = angles[idx] ?? 0;
+      const pLen = dist * (0.92 + (idx % 2) * 0.08);
+      pMesh.scale.set(pLen, 1, 1);
+      pMesh.rotation.z = ang * facing;
+      pMesh.position.set(muzzleX + facing * (pLen * 0.5), 1.24 + Math.sin(ang) * pLen * 0.35, 0.72);
+      pMesh.visible = true;
+    });
+    this.shootBeamMat.color.set('#fb923c');
+    this.shootBeamMat.opacity = 1.0;
+    this.shootFlashLight.color.set('#fb923c');
+    this.shootFlashLight.position.set(muzzleX, 1.32, 0.85);
+    this.shootFlashLight.intensity = 12.0;
+    this.shootFxTimer = 0.16;
+  }
+
   public triggerSaiSinFlash(): void {
     this.saiSinFlash = 1.6;
   }
@@ -2597,15 +2647,21 @@ export class IsaanWorld {
     krasueChasing: boolean,
     krasueX: number,
     mood: VillageMood = 'festive',
-    showBaiSri = false
+    showBaiSri = false,
+    showShotgun = false
   ): void {
     this.animClock += dt;
     if (this.shootFxTimer > 0) {
       this.shootFxTimer = Math.max(0, this.shootFxTimer - dt);
-      const t = this.shootFxTimer / 0.14;
+      const t = this.shootFxTimer / 0.16;
       this.shootBeamMat.opacity = t * 0.95;
-      this.shootFlashLight.intensity = t * 6.0;
-      if (this.shootFxTimer <= 0) this.shootBeamMesh.visible = false;
+      this.shootFlashLight.intensity = t * 10.0;
+      if (this.shootFxTimer <= 0) {
+        this.shootBeamMesh.visible = false;
+        this.shotgunPelletMeshes.forEach((p) => {
+          p.visible = false;
+        });
+      }
     }
     const isInside = currentRoom !== 'outside';
     this.baiSriGroup.visible = showBaiSri && currentRoom === 'stilt_house';
@@ -2663,6 +2719,14 @@ export class IsaanWorld {
         : this.charFrames.noom[walkFrame];
     pMat.transparent = true;
     this.setMeshFacing(this.playerMesh, playerFacing);
+
+    this.shotgunGroup.visible = showShotgun && !riding;
+    if (this.shotgunGroup.visible) {
+      const recoil = this.shootFxTimer > 0 ? -playerFacing * 0.12 : 0;
+      this.shotgunGroup.position.set(playerX + playerFacing * 0.22 + recoil, py + 0.08, playerZ + 0.14);
+      this.shotgunGroup.scale.x = playerFacing;
+      this.shotgunGroup.rotation.z = this.shootFxTimer > 0 ? playerFacing * 0.18 : 0;
+    }
 
     const bezelX = playerX + playerFacing * (riding ? 0.78 : 0.62);
     const bezelY = py + (riding ? 0.14 : 0.23);

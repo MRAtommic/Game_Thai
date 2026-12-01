@@ -111,6 +111,16 @@ function launchChapter2(continueSave: boolean): void {
   else ch2.startNewGame();
 }
 
+function launchKrasueHunt(): void {
+  try {
+    sessionStorage.removeItem('reuan_chan_active_session');
+  } catch {}
+  teardownActiveEngines();
+  const canvas = replaceFreshCanvas();
+  ch2 = new Chapter2Engine(canvas, sharedSound, exitToMainMenu);
+  ch2.startKrasueHuntMode();
+}
+
 function launchChapter3(continueSave: boolean): void {
   try {
     sessionStorage.removeItem('reuan_chan_active_session');
@@ -151,6 +161,8 @@ function launchChapter5(continueSave: boolean): void {
 
 const btnStart = document.getElementById('btn-start-game')!;
 const btnContinue = document.getElementById('btn-continue-game')!;
+document.getElementById('btn-start-krasue-hunt')?.addEventListener('click', () => launchKrasueHunt());
+
 const btnStartCh2 = document.getElementById('btn-start-ch2')!;
 const btnContinueCh2 = document.getElementById('btn-continue-ch2')!;
 const btnStartCh3 = document.getElementById('btn-start-ch3')!;

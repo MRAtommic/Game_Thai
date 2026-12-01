@@ -502,29 +502,35 @@ export class SoundEngine {
 
   public playDoorCreak(): void {
     if (!this.ctx || !this.masterGain) return;
-    if (this.pack.playSfx('door_creak', 0.68, 0.05)) return;
+    if (this.pack.playSfx('door_creak', 0.58, 0.04)) return;
     const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(190, now);
-    osc.frequency.linearRampToValueAtTime(260, now + 0.25);
-    osc.frequency.linearRampToValueAtTime(160, now + 0.55);
 
-    const filter = this.ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.value = 520;
-    filter.Q.value = 5;
+    // 1. Crisp metallic latch click
+    const latch = this.ctx.createOscillator();
+    const latchGain = this.ctx.createGain();
+    latch.type = 'triangle';
+    latch.frequency.setValueAtTime(1650, now);
+    latch.frequency.exponentialRampToValueAtTime(340, now + 0.025);
+    latchGain.gain.setValueAtTime(0.08, now);
+    latchGain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+    latch.connect(latchGain);
+    latchGain.connect(this.masterGain);
+    latch.start(now);
+    latch.stop(now + 0.04);
 
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.09, now + 0.08);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
-
-    osc.connect(filter);
-    filter.connect(gain);
-    gain.connect(this.masterGain);
-    osc.start(now);
-    osc.stop(now + 0.6);
+    // 2. Soft wooden door frame thud
+    const thud = this.ctx.createOscillator();
+    const thudGain = this.ctx.createGain();
+    thud.type = 'sine';
+    thud.frequency.setValueAtTime(115, now + 0.28);
+    thud.frequency.exponentialRampToValueAtTime(52, now + 0.39);
+    thudGain.gain.setValueAtTime(0.001, now + 0.28);
+    thudGain.gain.linearRampToValueAtTime(0.14, now + 0.295);
+    thudGain.gain.exponentialRampToValueAtTime(0.001, now + 0.41);
+    thud.connect(thudGain);
+    thudGain.connect(this.masterGain);
+    thud.start(now + 0.28);
+    thud.stop(now + 0.42);
   }
 
   public playSwitchClick(): void {
@@ -721,6 +727,84 @@ export class SoundEngine {
     slideGain.connect(this.masterGain);
     slide.start(now + 0.015);
     slide.stop(now + 0.07);
+  }
+
+  public playShotgunBlast(): void {
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+
+    // 1) Heavy 12-gauge boom + wide reverberant tail
+    const len = Math.floor(this.ctx.sampleRate * 0.56);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const t = i / len;
+      const env = i < 260 ? 1.0 : Math.pow(Math.max(0, 1 - t), 2.7);
+      ch[i] = (Math.random() * 2 - 1) * env;
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(3800, now);
+    lp.frequency.exponentialRampToValueAtTime(220, now + 0.42);
+
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.95, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
+    src.connect(lp);
+    lp.connect(g);
+    g.connect(this.masterGain);
+    src.start(now);
+
+    // 2) Deep chest-punch sub thump
+    const thump = this.ctx.createOscillator();
+    const thumpG = this.ctx.createGain();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(125, now);
+    thump.frequency.exponentialRampToValueAtTime(28, now + 0.16);
+    thumpG.gain.setValueAtTime(0.88, now);
+    thumpG.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    thump.connect(thumpG);
+    thumpG.connect(this.masterGain);
+    thump.start(now);
+    thump.stop(now + 0.2);
+
+    // 3) Pump-action "chk-chk" rack at +0.26s / +0.34s
+    [0.26, 0.34].forEach((offset, idx) => {
+      if (!this.ctx || !this.masterGain) return;
+      const pump = this.ctx.createOscillator();
+      const pumpG = this.ctx.createGain();
+      pump.type = 'triangle';
+      pump.frequency.setValueAtTime(idx === 0 ? 1450 : 1850, now + offset);
+      pump.frequency.exponentialRampToValueAtTime(420, now + offset + 0.04);
+      pumpG.gain.setValueAtTime(0.16, now + offset);
+      pumpG.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.045);
+      pump.connect(pumpG);
+      pumpG.connect(this.masterGain);
+      pump.start(now + offset);
+      pump.stop(now + offset + 0.05);
+    });
+  }
+
+  public playShotgunReload(): void {
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    [0, 0.12, 0.26].forEach((offset, idx) => {
+      if (!this.ctx || !this.masterGain) return;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(idx === 2 ? 1750 : 980 + idx * 180, now + offset);
+      osc.frequency.exponentialRampToValueAtTime(320, now + offset + 0.04);
+      g.gain.setValueAtTime(0.14, now + offset);
+      g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.045);
+      osc.connect(g);
+      g.connect(this.masterGain);
+      osc.start(now + offset);
+      osc.stop(now + offset + 0.05);
+    });
   }
 
   public playZombieGroan(): void {

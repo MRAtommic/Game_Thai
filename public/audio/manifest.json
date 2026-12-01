@@ -5,7 +5,7 @@
     "footstep_wet": "./audio/sfx/footstep_wet.mp3",
     "switch_click": "./audio/sfx/switch_click.mp3",
     "ui_click": "./audio/sfx/ui_click.mp3",
-    "door_creak": "./audio/sfx/door_creak.mp3",
+    "door_creak": "./audio/sfx/door_creak.wav",
     "thunder": "./audio/sfx/thunder.mp3",
     "scare": "./audio/sfx/scare.mp3",
     "heartbeat": "./audio/sfx/heartbeat.mp3",

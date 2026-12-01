@@ -142,6 +142,12 @@ export class Chapter2Engine {
   private krasueHitsRemaining = 3;
   private krasueStunTimer = 0;
   private shootCooldown = 0;
+  private huntMode = false;
+  private huntWave = 1;
+  private readonly huntMaxWaves = 5;
+  private shotgunMag = 6;
+  private shotgunReserve = 24;
+  private reloadTimer = 0;
 
   private activeDialogue: DialogueLine[] = [];
   private dialogueIndex = 0;
@@ -227,6 +233,7 @@ export class Chapter2Engine {
   }
 
   public startNewGame(): void {
+    this.huntMode = false;
     this.sound.init();
     this.sound.playUIClick();
     this.state = this.createNewState();
@@ -254,7 +261,79 @@ export class Chapter2Engine {
     });
   }
 
+  public startKrasueHuntMode(): void {
+    this.huntMode = true;
+    this.huntWave = 1;
+    this.shotgunMag = 6;
+    this.shotgunReserve = 24;
+    this.reloadTimer = 0;
+    this.sound.init();
+    this.sound.playUIClick();
+
+    this.state = {
+      ...this.createNewState(),
+      gameMinutes: 22 * 60 + 15,
+      day: 3,
+      weather: 'windy',
+      x: 2.0,
+      sanity: 100,
+      flashlightOn: true,
+      inventory: ['inhaler', 'bicycle', 'holy_knife', 'camera'],
+      flags: {
+        ...DEFAULT_CH2_FLAGS(),
+        sawKrasueAtWindow: true,
+        saiSinPrepared: true,
+        placedThornsAtWindow: true,
+      },
+    };
+    this.currentRoom = 'outside';
+    this.ridingBike = false;
+    this.beginPlay();
+    this.spawnHuntWave(1);
+    this.showToast('🔫 ด่านล่ากระสือ (Wave 1/5) — กด [G] ยิงปืนลูกซอง | [R] รีโหลด | [F] ไฟฉาย | [B] จักรยาน!');
+  }
+
+  private spawnHuntWave(wave: number): void {
+    this.huntWave = wave;
+    const dir = Math.random() > 0.5 ? 1 : -1;
+    this.krasueX = Math.max(CH2_MIN_X + 6, Math.min(CH2_MAX_X - 6, this.state.x + dir * (10 + wave * 1.5)));
+    this.krasueShowTimer = 4.0;
+    this.krasueChase = true;
+    this.krasueChaseTimer = 999;
+    this.krasueHitsRemaining = 3 + wave * 2;
+    this.krasueStunTimer = 0;
+    this.krasueCooldown = 0;
+    this.sound.playScare();
+    this.chaseBanner.classList.remove('hidden');
+    const cLabel = this.chaseBanner.querySelector('span:last-child');
+    if (cLabel) {
+      cLabel.textContent = `🔥 ล่ากระสือ Wave ${wave}/${this.huntMaxWaves} — กด [G] ยิงลูกซอง (${this.shotgunMag}/6) | [R] รีโหลด!`;
+    }
+    this.updateHUD();
+  }
+
+  private reloadShotgun(): void {
+    if (!this.huntMode || this.reloadTimer > 0) return;
+    if (this.shotgunMag >= 6) {
+      this.showToast('กระสุนลูกซองเต็มรังเพลิงแล้ว (6/6)');
+      return;
+    }
+    if (this.shotgunReserve <= 0) {
+      this.showToast('กระสุนสำรองหมด! กำจัดกระสือเพื่อรับกระสุนเพิ่ม', true);
+      return;
+    }
+    const need = 6 - this.shotgunMag;
+    const take = Math.min(need, this.shotgunReserve);
+    this.shotgunMag += take;
+    this.shotgunReserve -= take;
+    this.reloadTimer = 0.72;
+    this.sound.playShotgunReload();
+    this.showToast(`🔫 รีโหลดลูกซอง ${this.shotgunMag}/6 (สำรอง ${this.shotgunReserve})`);
+    this.updateHUD();
+  }
+
   public continueGame(): void {
+    this.huntMode = false;
     this.sound.init();
     this.sound.playUIClick();
     try {
@@ -360,6 +439,7 @@ export class Chapter2Engine {
   }
 
   private saveGame(silent = true): void {
+    if (this.huntMode) return;
     try {
       const toSave = this.currentRoom === 'outside' ? this.state : { ...this.state, x: this.outsideReturnX };
       localStorage.setItem(CH2_SAVE_KEY, JSON.stringify(toSave));
@@ -430,7 +510,8 @@ export class Chapter2Engine {
           if (this.state.inventory.includes('bicycle')) this.toggleBicycle();
           else this.showToast('ยังไม่มีจักรยาน — ลองเก็บจักรยานที่จอดอยู่ข้างบ้านไม้ยกสูง (ซ้ายมือ)');
         } else if (code === 'KeyR') {
-          this.openRulesModal();
+          if (this.huntMode) this.reloadShotgun();
+          else this.openRulesModal();
         } else if (code === 'KeyN') {
           this.openNotebookModal();
         } else if (code === 'KeyM') {
@@ -2048,11 +2129,58 @@ export class Chapter2Engine {
   }
 
   private shootKrasue(): void {
-    if (this.shootCooldown > 0 || this.modalOpen || this.activeDialogue.length > 0 || this.cutscene.isPlaying()) return;
+    if (this.shootCooldown > 0 || this.reloadTimer > 0 || this.modalOpen || this.activeDialogue.length > 0 || this.cutscene.isPlaying()) return;
     if (this.currentRoom !== 'outside') {
-      this.showToast('ยิงปืนแก๊ปได้เฉพาะตอนอยู่กลางแจ้งด้านนอกเท่านั้น!');
+      this.showToast(this.huntMode ? 'ออกไปยิงปืนลูกซองกลางแจ้งด้านนอก!' : 'ยิงปืนแก๊ปได้เฉพาะตอนอยู่กลางแจ้งด้านนอกเท่านั้น!');
       return;
     }
+
+    if (this.huntMode) {
+      if (this.shotgunMag <= 0) {
+        this.reloadShotgun();
+        return;
+      }
+      this.shotgunMag -= 1;
+      this.shootCooldown = 0.56;
+      this.sound.playShotgunBlast();
+
+      const krasueVisible = this.krasueChase || this.krasueShowTimer > 0;
+      const dx = this.krasueX - this.state.x;
+      const inFront = Math.sign(dx) === this.facing || Math.abs(dx) < 1.35;
+      if (krasueVisible && inFront && Math.abs(dx) <= 14.5) {
+        this.world.triggerShotgunBlast(this.state.x, this.facing, this.krasueX);
+        this.sound.playZombieHit();
+        const dmg = Math.abs(dx) <= 6.5 ? 2 : 1;
+        this.krasueHitsRemaining = Math.max(0, this.krasueHitsRemaining - dmg);
+        const pushDir = dx >= 0 ? 1 : -1;
+        this.krasueX = Math.max(CH2_MIN_X + 2, Math.min(CH2_MAX_X - 2, this.krasueX + pushDir * 4.4));
+        this.krasueStunTimer = 0.85;
+
+        if (this.krasueHitsRemaining <= 0) {
+          this.krasueChase = false;
+          this.krasueShowTimer = 0;
+          this.chaseBanner.classList.add('hidden');
+          this.sound.playClueChime();
+          this.adjustSanity(18);
+          this.shotgunReserve += 6;
+          if (this.huntWave >= this.huntMaxWaves) {
+            this.showHuntVictoryModal();
+          } else {
+            const nextW = this.huntWave + 1;
+            this.showToast(`💥 ปราบกระสือ Wave ${this.huntWave}/${this.huntMaxWaves} สำเร็จ! (+6 กระสุน, +18 สติ)`);
+            this.krasueCooldown = 2.5;
+            this.huntWave = nextW;
+          }
+        } else {
+          this.showToast(`💥 ลูกซองเข้าเป้า! (-${dmg} HP กระสือ, เหลือ ${this.krasueHitsRemaining})`);
+        }
+      } else {
+        this.world.triggerShotgunBlast(this.state.x, this.facing);
+      }
+      this.updateHUD();
+      return;
+    }
+
     this.shootCooldown = 0.42;
     this.sound.playGunshot();
 
@@ -3077,15 +3205,50 @@ export class Chapter2Engine {
     this.sanityOverlay.classList.toggle('low-sanity', this.state.sanity <= 55 && this.state.sanity > 25);
     this.sanityOverlay.classList.toggle('critical-sanity', this.state.sanity <= 25);
 
-    const g = this.getNavigationGuide();
-    this.hudQuest.textContent = `เป้าหมาย: ${g.text}`;
-    this.hudNav.textContent = g.direction;
+    if (this.huntMode) {
+      const dx = this.krasueX - this.state.x;
+      this.hudQuest.textContent = `🎯 ล่ากระสือ Wave ${this.huntWave}/${this.huntMaxWaves} • HP กระสือ: ${this.krasueHitsRemaining}`;
+      this.hudNav.textContent =
+        Math.abs(dx) < 3.5 ? '🔥 กระสืออยู่ใกล้! กด [G] ยิง!' : dx < 0 ? '⬅️ กระสืออยู่ทางซ้าย' : '➡️ กระสืออยู่ทางขวา';
+    } else {
+      const g = this.getNavigationGuide();
+      this.hudQuest.textContent = `เป้าหมาย: ${g.text}`;
+      this.hudNav.textContent = g.direction;
+    }
     this.updateExtraHud();
   }
 
   private updateExtraHud(): void {
     if (!this.hudExtra) return;
+    if (this.huntMode) {
+      this.hudExtra.textContent = `🔫 ลูกซอง: ${this.shotgunMag}/6 (สำรอง ${this.shotgunReserve}) • [R] รีโหลด • 🏃 ${Math.round(this.stamina)}%`;
+      return;
+    }
     this.hudExtra.textContent = `💰 ${this.state.baht ?? 120} ฿ • 🏃 ${Math.round(this.stamina)}% • 🔋 ${Math.round(this.state.battery ?? 100)}%`;
+  }
+
+  private showHuntVictoryModal(): void {
+    this.openModal(
+      '🏆 ล่ากระสือสำเร็จครบ 5 ระลอก!',
+      `
+      <div class="rules-list" style="text-align:center;line-height:1.7;">
+        <p style="font-size:1.1rem;color:#fbbf24;">คุณใช้ปืนลูกซองปราบฝูงผีกระสือกลางทุ่งอีสานจนสิ้นซาก!</p>
+        <p>สติคงเหลือ: <strong>${Math.round(this.state.sanity)}%</strong> • กระสุนคงเหลือ: <strong>${this.shotgunMag + this.shotgunReserve} นัด</strong></p>
+        <div style="display:flex;gap:10px;justify-content:center;margin-top:16px;">
+          <button type="button" id="hunt-replay-btn" class="menu-start-btn">ล่าอีกรอบ</button>
+          <button type="button" id="hunt-exit-btn" class="menu-link-btn">กลับหน้าหลัก</button>
+        </div>
+      </div>
+    `
+    );
+    document.getElementById('hunt-replay-btn')?.addEventListener('click', () => {
+      this.closeModal();
+      this.startKrasueHuntMode();
+    });
+    document.getElementById('hunt-exit-btn')?.addEventListener('click', () => {
+      this.closeModal();
+      this.onExitToMenu();
+    });
   }
 
   private showToast(msg: string, horror = false): void {
@@ -3213,25 +3376,26 @@ export class Chapter2Engine {
       }
 
       if (this.shootCooldown > 0) this.shootCooldown -= dt;
+      if (this.reloadTimer > 0) this.reloadTimer -= dt;
       if (this.krasueStunTimer > 0) this.krasueStunTimer -= dt;
       if (this.krasueCooldown > 0) this.krasueCooldown -= dt;
       if (this.krasueShowTimer > 0 && !this.krasueChase) this.krasueShowTimer -= dt;
 
       const period = this.world.getTimePeriod(this.state.gameMinutes);
       const inSaiSin =
+        !this.huntMode &&
         this.state.flags.saiSinPrepared &&
         this.currentRoom === 'outside' &&
         this.state.x >= 29.0 &&
         this.state.x <= 34.6;
       const safe =
         this.currentRoom !== 'outside' ||
-        inSaiSin ||
-        (this.state.x >= -5.5 && this.state.x <= 6.5);
+        (!this.huntMode && (inSaiSin || (this.state.x >= -5.5 && this.state.x <= 6.5)));
 
       if (this.krasueChase) {
         if (safe) {
           this.krasueChase = false;
-          this.krasueCooldown = 12;
+          this.krasueCooldown = this.huntMode ? 1.5 : 12;
           this.chaseBanner.classList.add('hidden');
           if (inSaiSin) {
             this.world.triggerSaiSinFlash();
@@ -3246,21 +3410,30 @@ export class Chapter2Engine {
         } else {
           this.krasueChaseTimer -= dt;
           const dir = this.state.x >= this.krasueX ? 1 : -1;
+          const spd = this.huntMode ? 2.85 + this.huntWave * 0.25 : 3.1;
           if (this.krasueStunTimer <= 0) {
-            this.krasueX += dir * 3.1 * dt;
+            this.krasueX += dir * spd * dt;
           }
           this.krasueShowTimer = 1.0;
           if (Math.abs(this.krasueX - this.state.x) < 0.85) {
-            this.krasueChase = false;
-            this.krasueCooldown = 14;
-            this.chaseBanner.classList.add('hidden');
-            this.triggerScare(32, 'ผีกระสือพุ่งเฉียดตัวพร้อมกลิ่นคาวคลุ้ง!', this.state.x - dir * 3);
+            if (this.huntMode) {
+              this.krasueStunTimer = 1.2;
+              this.triggerScare(26, 'ผีกระสือพุ่งเฉียดตัว! รีบถอยแล้วยิงลูกซองสวน!', this.state.x - dir * 4.5);
+              this.krasueX = Math.max(CH2_MIN_X + 3, Math.min(CH2_MAX_X - 3, this.state.x - dir * 6.5));
+            } else {
+              this.krasueChase = false;
+              this.krasueCooldown = 14;
+              this.chaseBanner.classList.add('hidden');
+              this.triggerScare(32, 'ผีกระสือพุ่งเฉียดตัวพร้อมกลิ่นคาวคลุ้ง!', this.state.x - dir * 3);
+            }
           } else if (this.krasueChaseTimer <= 0) {
             this.krasueChase = false;
             this.krasueCooldown = 12;
             this.chaseBanner.classList.add('hidden');
           }
         }
+      } else if (this.huntMode && canMove && !safe && this.krasueCooldown <= 0 && this.huntWave <= this.huntMaxWaves) {
+        this.spawnHuntWave(this.huntWave);
       } else if (
         this.state.flags.sawKrasueAtWindow &&
         canMove &&
@@ -3336,7 +3509,8 @@ export class Chapter2Engine {
         this.krasueChase,
         this.krasueX,
         villageMood,
-        this.state.flags.banishedKrasue
+        this.state.flags.banishedKrasue,
+        this.huntMode
       );
     }
   }
