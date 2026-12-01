@@ -738,7 +738,7 @@ export class Chapter6Engine {
             if (distToPlayer < 6.4) {
               this.pheePopAiState = 'telegraph';
               this.pheePopAiTimer = 0.65;
-              this.sound.playScare();
+              this.sound.playPheePopGrowl();
               this.showToast('👁️ ผีปอบหมอบเตรียมกระโจน! กด [G] ยิงสวนหรือวิ่งหนี!', true);
             }
           } else if (this.pheePopAiState === 'telegraph') {
@@ -792,14 +792,20 @@ export class Chapter6Engine {
       }
 
       this.updateHUD();
-      const villagerStates: Ch6VillagerRenderState[] = VILLAGERS.map((v) => ({
-        id: v.id,
-        x: v.x,
-        facing: this.state.x >= v.x ? 1 : -1,
-        visible: !(this.state.transformed && v.id === this.state.hostId),
-        moving: false,
-        eyesRed: v.id === this.state.hostId && litByFlashlight,
-      }));
+      const tSec = now * 0.001;
+      const villagerStates: Ch6VillagerRenderState[] = VILLAGERS.map((v, idx) => {
+        const vx = v.x + Math.sin(tSec * 0.55 + idx * 1.7) * 2.2;
+        const movingV = Math.abs(Math.cos(tSec * 0.55 + idx * 1.7)) > 0.25;
+        const nearPlayer = Math.abs(this.state.x - vx) < 2.6;
+        return {
+          id: v.id,
+          x: vx,
+          facing: nearPlayer ? (this.state.x >= vx ? 1 : -1) : Math.cos(tSec * 0.55 + idx * 1.7) >= 0 ? 1 : -1,
+          visible: !(this.state.transformed && v.id === this.state.hostId),
+          moving: !nearPlayer && movingV,
+          eyesRed: v.id === this.state.hostId && litByFlashlight,
+        };
+      });
 
       this.world.update(
         dt,

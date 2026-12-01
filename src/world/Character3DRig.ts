@@ -31,6 +31,7 @@ export interface HumanRigColors {
   hat?: string;
   bandolier?: boolean;
   sash?: string;
+  sarong?: boolean;
 }
 
 export function create3DHumanRig(cols: HumanRigColors): Human3DRig {
@@ -107,11 +108,20 @@ export function create3DHumanRig(cols: HumanRigColors): Human3DRig {
   const eyeMat = new THREE.MeshBasicMaterial({ color: '#09090b' });
   const eyeLights: THREE.Mesh[] = [];
   [-0.06, 0.06].forEach((ez) => {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), eyeMat.clone());
-    eye.position.set(0.145, 0.015, ez);
-    head.add(eye);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.015, 0.055), hairMat);
+    brow.position.set(0.15, 0.055, ez);
+    const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), new THREE.MeshBasicMaterial({ color: '#f8fafc' }));
+    sclera.position.set(0.142, 0.015, ez);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.019, 8, 8), eyeMat.clone());
+    eye.position.set(0.154, 0.015, ez);
+    head.add(brow, sclera, eye);
     eyeLights.push(eye);
   });
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.045, 0.025), skinMat);
+  nose.position.set(0.16, -0.015, 0);
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.014, 0.065), new THREE.MeshBasicMaterial({ color: '#7c2d12' }));
+  mouth.position.set(0.152, -0.075, 0);
+  head.add(nose, mouth);
 
   if (cols.hat) {
     const hatMat = new THREE.MeshStandardMaterial({ color: cols.hat, roughness: 0.85 });
@@ -159,6 +169,23 @@ export function create3DHumanRig(cols: HumanRigColors): Human3DRig {
   const legL = makeLeg(-0.095);
   const legR = makeLeg(0.095);
   body.add(legL, legR);
+
+  if (cols.sarong) {
+    const sarong = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 0.23, 0.56, 12),
+      new THREE.MeshStandardMaterial({ color: cols.pants, roughness: 0.85 })
+    );
+    sarong.scale.set(0.88, 1.0, 0.72);
+    sarong.position.y = 0.48;
+    sarong.castShadow = true;
+    const hem = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.228, 0.234, 0.05, 12),
+      new THREE.MeshStandardMaterial({ color: '#fbbf24', roughness: 0.7 })
+    );
+    hem.scale.set(0.88, 1.0, 0.72);
+    hem.position.y = 0.22;
+    body.add(sarong, hem);
+  }
 
   return { root, body, head, armL, armR, legL, legR, handAnchor, eyeLights };
 }

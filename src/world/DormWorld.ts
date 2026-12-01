@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PostBloomRenderer } from './PostBloom';
+import { animateHuman3DRig, create3DHumanRig, Human3DRig } from './Character3DRig';
 import { FloorIndex, RoomId, TimePeriod, WeatherType } from '../types';
 import { getQualityPreset } from '../ui/SettingsMenu';
 import { buildRealisticCar, buildRealisticMotorcycle } from './VehicleModels';
@@ -363,9 +364,12 @@ export class DormWorld {
 
     this.playerMesh = this.makeLitCharacter(this.charFrames.player[0], 1.5, 2.25);
     this.playerMesh.position.set(-11.2, 0.94, 0.45);
+    this.playerMesh.visible = false;
+    this.playerRig = create3DHumanRig({ skin: '#dfa97e', shirt: '#1e3a5f', pants: '#0f172a', hair: '#09090b' });
+    this.playerRig.root.position.set(-11.2, 0, 0.45);
     this.playerShadow = this.makeFloorShadow(shadowTex, 0.56);
     this.playerShadow.position.set(-11.2, 0.018, 0.45);
-    this.scene.add(this.playerMesh, this.playerShadow);
+    this.scene.add(this.playerMesh, this.playerRig.root, this.playerShadow);
 
     this.siaMansion = buildSiaMansionWorld(this.charFrames, shadowTex);
     this.scene.add(this.siaMansion.group);
@@ -2615,7 +2619,10 @@ export class DormWorld {
     pMat.map = showTorch ? this.playerFlashFrames[walkFrame] : this.charFrames.player[walkFrame];
     pMat.transparent = true;
     pMat.opacity = isHidden ? 0.45 : 1.0;
-    this.setMeshFacing(this.playerMesh, playerFacing);
+    this.playerMesh.visible = false;
+    this.playerRig.root.visible = !isHidden;
+    this.playerRig.root.position.set(playerX, yBase, playerZ);
+    animateHuman3DRig(this.playerRig, this.animClock, isMoving, playerFacing, showTorch, 0, isSneaking);
 
     const bezelX = playerX + playerFacing * 0.62;
     const bezelY = footGroundedY + 0.22;
@@ -3085,6 +3092,7 @@ export class DormWorld {
   };
 
   private postBloom?: PostBloomRenderer;
+  private playerRig!: Human3DRig;
 
   public resize(): void {
     this.updateCameraFraming(true);

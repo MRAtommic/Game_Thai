@@ -807,6 +807,36 @@ export class SoundEngine {
     });
   }
 
+  public playPheePopGrowl(): void {
+    if (!this.ctx || !this.masterGain) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(115, now);
+    osc.frequency.exponentialRampToValueAtTime(58, now + 0.55);
+    osc2.type = 'square';
+    osc2.frequency.setValueAtTime(215, now);
+    osc2.frequency.linearRampToValueAtTime(340, now + 0.22);
+    osc2.frequency.exponentialRampToValueAtTime(140, now + 0.55);
+
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(920, now);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.24, now + 0.06);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+    osc.connect(lp);
+    osc2.connect(lp);
+    lp.connect(g);
+    g.connect(this.masterGain);
+    osc.start(now);
+    osc2.start(now);
+    osc.stop(now + 0.6);
+    osc2.stop(now + 0.6);
+  }
+
   public playZombieGroan(): void {
     if (!this.ctx || !this.masterGain) return;
     const now = this.ctx.currentTime;

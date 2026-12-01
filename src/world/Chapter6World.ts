@@ -677,10 +677,10 @@ export class Chapter6World {
     this.scene.add(this.morThamRig.root);
 
     const vPalettes = {
-      villager_a: { skin: '#d29b70', shirt: '#991b1b', pants: '#1e293b', hair: '#1c1917' },
+      villager_a: { skin: '#d29b70', shirt: '#991b1b', pants: '#450a0a', hair: '#1c1917', sarong: true },
       villager_b: { skin: '#dfa97e', shirt: '#b45309', pants: '#172554', hair: '#0f172a', hat: '#d4a373' },
       villager_c: { skin: '#c98e62', shirt: '#1d4ed8', pants: '#1c1917', hair: '#334155' },
-      villager_d: { skin: '#e0ad86', shirt: '#7e22ce', pants: '#18181b', hair: '#1c1917' },
+      villager_d: { skin: '#e0ad86', shirt: '#7e22ce', pants: '#3b0764', hair: '#1c1917', sarong: true },
     };
     (['villager_a', 'villager_b', 'villager_c', 'villager_d'] as const).forEach((vk) => {
       const rig = create3DHumanRig(vPalettes[vk]);
