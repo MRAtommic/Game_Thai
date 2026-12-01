@@ -36,7 +36,9 @@ export type IsaanCutsceneId =
   | 'ayutthaya_purify'
   | 'lanna_arrival'
   | 'palanquin_parade'
-  | 'lanna_reunion';
+  | 'lanna_reunion'
+  | 'phee_pop_intro'
+  | 'phee_pop_victory';
 
 interface CutsceneMeta {
   title: string;
@@ -331,6 +333,24 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
       'แหวนเงินสลักชื่อ "ไอ้มิ่ง" ถูกวางเคียงคู่ "ปิ่นหยกเจ้านางบัวคำ" บนขันดอกข้าวตอกดอกไม้...',
       'แสงโคมแดงอันโศกเศร้าค่อยๆ แปรเปลี่ยนเป็นสีทองนวลตาใต้ร่มโพธิ์วัดเชิงดอย',
       'เจ้านางและบ่าวคนรักโค้งคำนับอำลา ก่อนเสียงกลองวิญญาณจะสงบลงตลอดกาลในแสงรุ่งอรุณ!',
+    ],
+  },
+  phee_pop_intro: {
+    title: '🎬 บทนำ บทที่ 6 — เงาผีปอบป่าช้าบ้านดง',
+    durationMs: 4900,
+    captions: [
+      'หมอกเย็นปกคลุมป่าช้าและเรือนไม้บ้านดง... มีเสียงหมาหอนเกรียวตั้งแต่หัวค่ำ',
+      'ผีปอบแฝงตัวอยู่ในร่างชาวบ้าน 1 ใน 4 คน — หากส่องไฟฉายโดนตาจะวาวแดงฉาน!',
+      'จงสืบเบาะแสและชี้ตัวก่อนฟ้ามืด ก่อนที่มันจะกลายร่างวิ่งสี่ขาออกขย้ำทั้งหมู่บ้าน!',
+    ],
+  },
+  phee_pop_victory: {
+    title: '🎬 ปิดบทที่ 6 — สิ้นเสียงกรีดร้องผีปอบป่าช้า',
+    durationMs: 4900,
+    captions: [
+      'กระสุนลูกซองอาคมนัดสุดท้ายเจาะทะลุร่างผีปอบกลางลานป่าช้า!!',
+      'ไอหมอกสีเลือดสลายตัวไปพร้อมเสียงกรีดร้องโหยหวนใต้แสงจันทร์',
+      'หมอธรรมและชาวบ้านดงรอดพ้นคำสาป — ความสงบกลับคืนสู่หมู่บ้านอีกครั้ง!',
     ],
   },
 };
@@ -863,6 +883,12 @@ export class CutscenePlayer {
         break;
       case 'lanna_reunion':
         this.drawLannaScene(ctx, w, h, p, t, 'reunion');
+        break;
+      case 'phee_pop_intro':
+        this.drawPheePopScene(ctx, w, h, p, t, 'intro');
+        break;
+      case 'phee_pop_victory':
+        this.drawPheePopScene(ctx, w, h, p, t, 'victory');
         break;
     }
     ctx.restore();
@@ -2449,5 +2475,49 @@ export class CutscenePlayer {
       this.drawDustMotes(ctx, w, h, t, '254, 240, 138', 22, 0.55);
     }
     this.drawForegroundFraming(ctx, w, h, p, '#05070c');
+  }
+
+  private drawPheePopScene(ctx: CanvasRenderingContext2D, w: number, h: number, p: number, t: number, mode: 'intro' | 'victory'): void {
+    this.applyCameraTransform(ctx, w, h, 1.03 + p * 0.08, -p * 16, 0, mode === 'intro' && p > 0.55 ? 2 : 0);
+    const sky = ctx.createLinearGradient(0, 0, 0, h * 0.72);
+    if (mode === 'intro') {
+      sky.addColorStop(0, '#070810');
+      sky.addColorStop(1, '#3b0a0a');
+    } else {
+      sky.addColorStop(0, '#0f172a');
+      sky.addColorStop(1, '#d97706');
+    }
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, h);
+
+    this.drawGlowOrb(ctx, 730, 110, 175, mode === 'intro' ? '239, 68, 68' : '253, 224, 71', 0.55);
+    this.drawParallaxHills(ctx, w, 325, '#111827', '#090d16');
+    this.drawPerspectiveFloor(ctx, w, h, 385, mode === 'intro' ? '#241814' : '#2d241b', '#0b0908', 10);
+    this.drawMistLayer(ctx, w, 378, 95, mode === 'intro' ? '239, 68, 68' : '253, 224, 71', 0.2, t, 15);
+
+    // Cemetery crematorium & grave markers silhouette
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(640, 220, 120, 165);
+    ctx.beginPath();
+    ctx.moveTo(620, 225);
+    ctx.lineTo(700, 150);
+    ctx.lineTo(780, 225);
+    ctx.closePath();
+    ctx.fill();
+
+    if (mode === 'intro') {
+      // Glowing red eyes lurking in the bamboo mist!
+      this.drawGlowOrb(ctx, 565, 290, 60, '239, 68, 68', 0.55 + Math.sin(t * 10) * 0.25);
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(556, 290, 4, 0, Math.PI * 2);
+      ctx.arc(574, 290, 4, 0, Math.PI * 2);
+      ctx.fill();
+      this.drawDustMotes(ctx, w, h, t, '248, 113, 113', 20, 0.45);
+    } else {
+      this.drawGodRay(ctx, 730, 90, 90, 460, 440, 380, '253, 224, 71', 0.28);
+      this.drawDustMotes(ctx, w, h, t, '254, 240, 138', 24, 0.55);
+    }
+    this.drawForegroundFraming(ctx, w, h, p, '#050608');
   }
 }

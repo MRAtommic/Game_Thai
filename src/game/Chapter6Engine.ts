@@ -1,5 +1,6 @@
 import { SoundEngine } from '../audio/SoundEngine';
 import { speakDialogueLine, stopVoiceActing } from '../audio/VoiceActor';
+import { CutscenePlayer } from '../ui/CutscenePlayer';
 import { CH6_MAX_X, CH6_MIN_X, Ch6VillagerRenderState, Chapter6World } from '../world/Chapter6World';
 
 const CH6_SAVE_KEY = 'reuan_chan_ch6_save_v1';
@@ -73,6 +74,7 @@ interface Ch6SaveState {
 export class Chapter6Engine {
   private world: Chapter6World;
   private sound: SoundEngine;
+  private cutscene = new CutscenePlayer();
   private onExitToMenu: () => void;
   private ac = new AbortController();
 
@@ -92,6 +94,11 @@ export class Chapter6Engine {
   private pheePopAiTimer = 0;
   private hitstopTimer = 0;
   private isHiding = false;
+  private insideRoom: 'outside' | 'mor_tham_house' = 'outside';
+  private outsideReturnX = -41.5;
+  private saiSinUsesLeft = 2;
+  private saiSinBreakTimer = 0;
+  private stepTimer = 0;
   private shootCooldown = 0;
   private reloadTimer = 0;
   private dogHowlCd = 0;
@@ -145,8 +152,8 @@ export class Chapter6Engine {
       hostId,
       cluesFound: [],
       accusedId: null,
-      shotgunMag: 6,
-      shotgunReserve: 24,
+      shotgunMag: 2,
+      shotgunReserve: 4,
       holyCharms: 3,
       pheePopHp: 10,
       transformed: false,
@@ -160,11 +167,13 @@ export class Chapter6Engine {
     this.pheePopX = 36;
     this.saveGame();
     this.beginPlay();
-    this.showDialogue(
-      'หมอธรรมบุญ',
-      'ผู้เฒ่าประจำหมู่บ้านบ้านดง',
-      'คืนนี้ผีปอบออกอาละวาด! กลางวันให้รีบสืบเบาะแสและคุยจับพิรุธชาวบ้าน 4 คน แล้วมาชี้ตัวที่ข้าก่อนฟ้ามืด พอค่ำมันจะกลายร่างวิ่งสี่ขา — ใช้ปืนลูกซอง [G] กับข้าวสารเสก [Q] สกัดมันให้ได้!'
-    );
+    this.cutscene.play('phee_pop_intro', () => {
+      this.showDialogue(
+        'หมอธรรมบุญ',
+        'ผู้เฒ่าประจำหมู่บ้านบ้านดง',
+        'คืนนี้ผีปอบออกอาละวาด! กลางวันให้รีบสืบเบาะแสและคุยจับพิรุธชาวบ้าน 4 คน แล้วมาชี้ตัวที่ข้าก่อนฟ้ามืด กระสุนลูกซองมีจำกัด — แวะขึ้นเรือนข้า (-41.5) หรือลังในป่าช้า (+41.5) เพื่อเก็บกระสุนเพิ่ม!'
+      );
+    });
   }
 
   public continueGame(): void {
@@ -214,6 +223,8 @@ export class Chapter6Engine {
   }
 
   public destroy(): void {
+    this.cutscene.stop();
+    stopVoiceActing();
     this.running = false;
     cancelAnimationFrame(this.rafId);
     this.ac.abort();
@@ -322,6 +333,65 @@ export class Chapter6Engine {
 
   private getNearestAction(): { label: string; run: () => void } | null {
     const x = this.state.x;
+    if (this.insideRoom === 'mor_tham_house') {
+      if (x < -3.6) {
+        return {
+          label: 'ลงบันไดออกจากเรือนหมอธรรม',
+          run: () => {
+            this.sound.playDoorCreak();
+            this.insideRoom = 'outside';
+            this.state.x = this.outsideReturnX;
+          },
+        };
+      }
+      if (Math.abs(x - -2.5) < 2.0 && !this.state.cluesFound.includes('ammo_house')) {
+        return {
+          label: 'เก็บกระสุนลูกซองอาคมในลังไม้ (+6 นัด)',
+          run: () => {
+            this.state.cluesFound.push('ammo_house');
+            this.state.shotgunReserve += 6;
+            this.sound.playPickup();
+            this.showToast('🔫 ได้รับกระสุนลูกซองอาคม +6 นัด!');
+          },
+        };
+      }
+      if (Math.abs(x - 3.2) < 2.0) {
+        return {
+          label: 'จุดธูปบูชาหิ้งอาคมหมอธรรม (+20 สติ)',
+          run: () => {
+            this.state.sanity = Math.min(100, this.state.sanity + 20);
+            this.sound.playClueChime();
+            this.showToast('🙏 จิตใจสงบลง (+20 สติ)');
+          },
+        };
+      }
+      return null;
+    }
+
+    if (Math.abs(x - -42) < 2.2) {
+      return {
+        label: 'ขึ้นบันไดเข้าเรือนหมอธรรม',
+        run: () => {
+          this.sound.playDoorCreak();
+          this.outsideReturnX = x;
+          this.insideRoom = 'mor_tham_house';
+          this.state.x = -4.2;
+        },
+      };
+    }
+
+    if (Math.abs(x - 41.5) < 2.2 && !this.state.cluesFound.includes('ammo_cemetery')) {
+      return {
+        label: 'เก็บกระสุนลูกซองตกข้างหลุมศพ (+6 นัด)',
+        run: () => {
+          this.state.cluesFound.push('ammo_cemetery');
+          this.state.shotgunReserve += 6;
+          this.sound.playPickup();
+          this.showToast('🔫 เก็บกระสุนลูกซองข้างหลุมศพ +6 นัด!');
+        },
+      };
+    }
+
     if (Math.abs(x - -38) < 2.4) {
       return {
         label: this.state.transformed ? 'ขอข้าวสารเสกเพิ่มในวงสายสิญจน์' : 'คุยกับหมอธรรม / ชี้ตัวผู้ต้องสงสัยผีปอบ',
@@ -517,24 +587,26 @@ export class Chapter6Engine {
     this.chaseBanner.classList.add('hidden');
     this.sound.playClueChime();
     localStorage.removeItem(CH6_SAVE_KEY);
-    this.openModal(
-      '🏆 ปราบผีปอบป่าช้าบ้านดงสำเร็จ!',
-      `<div style="text-align:center;line-height:1.7;">
-        <p style="color:#fbbf24;font-size:1.1rem;">เสียงกรีดร้องของผีปอบสงบลงใต้แสงจันทร์ ชาวบ้านดงปลอดภัยแล้ว!</p>
-        <p>สติคงเหลือ: <strong>${Math.round(this.state.sanity)}%</strong> • เบาะแสที่พบ: <strong>${this.state.cluesFound.length}/3</strong></p>
-        <div style="display:flex;gap:10px;justify-content:center;margin-top:16px;">
-          <button type="button" id="ch6-replay" class="menu-start-btn">เล่นใหม่ (สุ่มคนร้ายใหม่)</button>
-          <button type="button" id="ch6-exit" class="menu-link-btn">กลับหน้าหลัก</button>
-        </div>
-      </div>`
-    );
-    document.getElementById('ch6-replay')?.addEventListener('click', () => {
-      this.closeModal();
-      this.startNewGame();
-    });
-    document.getElementById('ch6-exit')?.addEventListener('click', () => {
-      this.closeModal();
-      this.onExitToMenu();
+    this.cutscene.play('phee_pop_victory', () => {
+      this.openModal(
+        '🏆 ปราบผีปอบป่าช้าบ้านดงสำเร็จ!',
+        `<div style="text-align:center;line-height:1.7;">
+          <p style="color:#fbbf24;font-size:1.1rem;">เสียงกรีดร้องของผีปอบสงบลงใต้แสงจันทร์ ชาวบ้านดงปลอดภัยแล้ว!</p>
+          <p>สติคงเหลือ: <strong>${Math.round(this.state.sanity)}%</strong> • เบาะแสที่พบ: <strong>${this.state.cluesFound.length}/3</strong></p>
+          <div style="display:flex;gap:10px;justify-content:center;margin-top:16px;">
+            <button type="button" id="ch6-replay" class="menu-start-btn">เล่นใหม่ (สุ่มคนร้ายใหม่)</button>
+            <button type="button" id="ch6-exit" class="menu-link-btn">กลับหน้าหลัก</button>
+          </div>
+        </div>`
+      );
+      document.getElementById('ch6-replay')?.addEventListener('click', () => {
+        this.closeModal();
+        this.startNewGame();
+      });
+      document.getElementById('ch6-exit')?.addEventListener('click', () => {
+        this.closeModal();
+        this.onExitToMenu();
+      });
     });
   }
 
@@ -584,8 +656,16 @@ export class Chapter6Engine {
         if (this.isHiding) this.isHiding = false;
         this.facing = dir > 0 ? 1 : -1;
         const speed = sprint ? 7.2 : 4.8;
-        this.state.x = Math.max(CH6_MIN_X, Math.min(CH6_MAX_X, this.state.x + dir * speed * dt));
+        const minB = this.insideRoom === 'mor_tham_house' ? -5.2 : CH6_MIN_X;
+        const maxB = this.insideRoom === 'mor_tham_house' ? 5.2 : CH6_MAX_X;
+        this.state.x = Math.max(minB, Math.min(maxB, this.state.x + dir * speed * dt));
         if (sprint) this.stamina = Math.max(0, this.stamina - dt * 20);
+        this.stepTimer -= dt;
+        if (this.stepTimer <= 0) {
+          this.stepTimer = sprint ? 0.28 : 0.42;
+          const surf = this.insideRoom === 'mor_tham_house' ? 'wood' : this.state.x > 28 ? 'stone' : 'dirt';
+          this.sound.playFootstep(surf as 'wood' | 'concrete' | 'wet');
+        }
       } else {
         this.stamina = Math.min(100, this.stamina + dt * 22);
       }
@@ -620,19 +700,33 @@ export class Chapter6Engine {
         this.eyesFlared = false;
       }
 
+      if (this.saiSinBreakTimer > 0) {
+        this.saiSinBreakTimer = Math.max(0, this.saiSinBreakTimer - dt);
+        if (this.saiSinBreakTimer <= 0) {
+          this.saiSinUsesLeft = 2;
+          this.showToast('✨ หมอธรรมสวดซ่อมวงสายสิญจน์กลับมาคุ้มภัยแล้ว!');
+        }
+      }
+
       // Phee Pop Stalk -> Telegraph -> Pounce AI at night
-      if (this.state.transformed) {
+      if (this.state.transformed && this.insideRoom === 'outside') {
         if (this.dogHowlCd <= 0) {
           this.dogHowlCd = 13;
           this.sound.playDogHowl();
         }
-        const inSaiSin = Math.abs(this.state.x - -38) < 2.8;
+        const inSaiSin = this.saiSinUsesLeft > 0 && Math.abs(this.state.x - -38) < 2.8;
         if (inSaiSin && Math.abs(this.pheePopX - -38) < 4.2) {
           this.world.triggerSaiSinFlash();
           this.pheePopStunTimer = 1.4;
           this.pheePopAiState = 'stalk';
           this.pheePopX = -31;
-          this.showToast('✨ วงสายสิญจน์ศาลาหมอธรรมส่องแสงขวางผีปอบไว้!');
+          this.saiSinUsesLeft -= 1;
+          if (this.saiSinUsesLeft <= 0) {
+            this.saiSinBreakTimer = 18;
+            this.showToast('💥 วงสายสิญจน์ขาดสะบั้นชั่วคราว! รีบหนีหรือยิงสกัด 18 วินาที!', true);
+          } else {
+            this.showToast(`✨ วงสายสิญจน์ส่องแสงขวางผีปอบไว้! (ทนได้อีก ${this.saiSinUsesLeft} ครั้ง)`);
+          }
         } else if (this.pheePopStunTimer <= 0) {
           const pDir = this.state.x >= this.pheePopX ? 1 : -1;
           const distToPlayer = Math.abs(this.pheePopX - this.state.x);
@@ -717,7 +811,10 @@ export class Chapter6Engine {
         villagerStates,
         this.state.transformed,
         this.pheePopX,
-        this.pheePopStunTimer > 0
+        this.pheePopStunTimer > 0,
+        this.isHiding,
+        this.pheePopAiState,
+        this.insideRoom
       );
     }
   }

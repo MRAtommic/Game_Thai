@@ -1,6 +1,14 @@
 import * as THREE from 'three';
-import { Ch6CharKind, createCh6CharacterTexture } from '../art/Chapter6Sprites';
+import {
+  animateHuman3DRig,
+  animatePheePop3DRig,
+  create3DHumanRig,
+  create3DPheePopRig,
+  Human3DRig,
+  PheePop3DRig,
+} from './Character3DRig';
 import { build25DBananaClump, build25DStreetTree } from './NatureModels';
+import { PostBloomRenderer } from './PostBloom';
 
 export const CH6_MIN_X = -50;
 export const CH6_MAX_X = 50;
@@ -38,7 +46,11 @@ export class Chapter6World {
   private scene: THREE.Scene;
   private camera: THREE.PerspectiveCamera;
   private renderer: THREE.WebGLRenderer;
+  private postBloom!: PostBloomRenderer;
   private animClock = 0;
+
+  private exteriorGroup = new THREE.Group();
+  private morThamRoomGroup = new THREE.Group();
 
   private ambientLight!: THREE.AmbientLight;
   private hemiLight!: THREE.HemisphereLight;
@@ -48,17 +60,16 @@ export class Chapter6World {
   private flashBeamMesh!: THREE.Mesh;
   private moonGroup!: THREE.Group;
 
-  private playerMesh!: THREE.Mesh;
+  private playerRig!: Human3DRig;
   private playerShadow!: THREE.Mesh;
   private shotgunGroup!: THREE.Group;
-  private morThamMesh!: THREE.Mesh;
-  private villagerMeshes = new Map<string, THREE.Mesh>();
+  private morThamRig!: Human3DRig;
+  private villagerRigs = new Map<string, Human3DRig>();
   private villagerEyeLights = new Map<string, THREE.PointLight>();
-  private pheePopMesh!: THREE.Mesh;
+  private pheePopRig!: PheePop3DRig;
   private pheePopShadow!: THREE.Mesh;
   private pheePopLight!: THREE.PointLight;
 
-  private frames = new Map<Ch6CharKind, THREE.CanvasTexture[]>();
   private pelletMeshes: THREE.Mesh[] = [];
   private pelletMat!: THREE.MeshBasicMaterial;
   private muzzleLight!: THREE.PointLight;
@@ -94,38 +105,41 @@ export class Chapter6World {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.15;
 
-    this.preloadFrames();
+    this.scene.add(this.exteriorGroup, this.morThamRoomGroup);
+    this.morThamRoomGroup.visible = false;
+
     this.buildLights();
     this.buildTerrainAndSky();
     this.buildVillageZone();
     this.buildMarketZone();
     this.buildUtilityPoles();
     this.buildBambooAndCemeteryZone();
+    this.buildMorThamInterior();
     this.buildCharacters();
     this.buildAtmosphere();
+    this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.36, 0.45, 0.84);
   }
 
-  private preloadFrames(): void {
-    const kinds: Ch6CharKind[] = ['hunter', 'mor_tham', 'villager_a', 'villager_b', 'villager_c', 'villager_d', 'phee_pop'];
-    kinds.forEach((k) => {
-      const arr: THREE.CanvasTexture[] = [];
-      for (let f = 0; f < 4; f++) arr.push(createCh6CharacterTexture(k, f));
-      this.frames.set(k, arr);
-    });
-  }
-
-  private makeSpriteMesh(tex: THREE.CanvasTexture, w: number, h: number): THREE.Mesh {
-    const mat = new THREE.MeshStandardMaterial({
-      map: tex,
-      transparent: true,
-      alphaTest: 0.12,
-      roughness: 0.72,
-      side: THREE.DoubleSide,
-    });
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    return mesh;
+  private buildMorThamInterior(): void {
+    const floorMat = new THREE.MeshStandardMaterial({ color: '#452412', roughness: 0.85 });
+    const wallMat = new THREE.MeshStandardMaterial({ color: '#2b180d', roughness: 0.9 });
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 7), floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(14, 4.2, 0.2), wallMat);
+    backWall.position.set(0, 2.1, -3.2);
+    const altar = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.9, 1.0), new THREE.MeshStandardMaterial({ color: '#78350f', roughness: 0.7 }));
+    altar.position.set(3.2, 0.45, -2.2);
+    const candle = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.32, 8), new THREE.MeshBasicMaterial({ color: '#fde68a' }));
+    candle.position.set(3.2, 1.05, -2.2);
+    const lamp = new THREE.PointLight('#fbbf24', 12, 14, 1.2);
+    lamp.position.set(0, 2.9, -0.5);
+    const crate = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.55, 0.65), new THREE.MeshStandardMaterial({ color: '#854d0e', roughness: 0.8 }));
+    crate.position.set(-2.5, 0.28, -2.0);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.4, 0.14), new THREE.MeshStandardMaterial({ color: '#5c2d16' }));
+    door.position.set(-5.2, 1.2, -3.05);
+    this.morThamRoomGroup.position.set(-200, 0, 0);
+    this.morThamRoomGroup.add(floor, backWall, altar, candle, lamp, crate, door);
   }
 
   private makeContactShadow(r = 0.65): THREE.Mesh {
@@ -611,10 +625,16 @@ export class Chapter6World {
   }
 
   private buildCharacters(): void {
-    this.playerMesh = this.makeSpriteMesh(this.frames.get('hunter')![0], 1.45, 2.18);
-    this.playerMesh.position.set(-6, 1.09, 0.65);
+    this.playerRig = create3DHumanRig({
+      skin: '#dfa97e',
+      shirt: '#1e3a2f',
+      pants: '#1c1917',
+      hair: '#09090b',
+      bandolier: true,
+    });
+    this.playerRig.root.position.set(-6, 0, 0.65);
     this.playerShadow = this.makeContactShadow(0.62);
-    this.scene.add(this.playerMesh, this.playerShadow);
+    this.scene.add(this.playerRig.root, this.playerShadow);
 
     this.shotgunGroup = new THREE.Group();
     const wood = new THREE.MeshStandardMaterial({ color: '#5c2d16', roughness: 0.7 });
@@ -629,7 +649,8 @@ export class Chapter6World {
     const pump = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.055, 0.065), wood);
     pump.position.set(0.28, -0.02, 0);
     this.shotgunGroup.add(stock, rec, barrel, pump);
-    this.scene.add(this.shotgunGroup);
+    this.shotgunGroup.rotation.z = -1.32;
+    this.playerRig.handAnchor.add(this.shotgunGroup);
 
     this.pelletMat = new THREE.MeshBasicMaterial({ color: '#fb923c', transparent: true, opacity: 0, depthWrite: false });
     for (let i = 0; i < 5; i++) {
@@ -641,26 +662,38 @@ export class Chapter6World {
     this.muzzleLight = new THREE.PointLight('#fb923c', 0, 12, 1.4);
     this.scene.add(this.muzzleLight);
 
-    this.morThamMesh = this.makeSpriteMesh(this.frames.get('mor_tham')![0], 1.42, 2.15);
-    this.morThamMesh.position.set(-38, 1.08, -0.7);
-    this.scene.add(this.morThamMesh);
+    this.morThamRig = create3DHumanRig({
+      skin: '#c68e66',
+      shirt: '#f1f5f9',
+      pants: '#334155',
+      hair: '#cbd5e1',
+      sash: '#eab308',
+    });
+    this.morThamRig.root.position.set(-38, 0, -0.7);
+    this.scene.add(this.morThamRig.root);
 
+    const vPalettes = {
+      villager_a: { skin: '#d29b70', shirt: '#991b1b', pants: '#1e293b', hair: '#1c1917' },
+      villager_b: { skin: '#dfa97e', shirt: '#b45309', pants: '#172554', hair: '#0f172a', hat: '#d4a373' },
+      villager_c: { skin: '#c98e62', shirt: '#1d4ed8', pants: '#1c1917', hair: '#334155' },
+      villager_d: { skin: '#e0ad86', shirt: '#7e22ce', pants: '#18181b', hair: '#1c1917' },
+    };
     (['villager_a', 'villager_b', 'villager_c', 'villager_d'] as const).forEach((vk) => {
-      const vm = this.makeSpriteMesh(this.frames.get(vk)![0], 1.4, 2.12);
-      this.villagerMeshes.set(vk, vm);
-      this.scene.add(vm);
+      const rig = create3DHumanRig(vPalettes[vk]);
+      this.villagerRigs.set(vk, rig);
+      this.scene.add(rig.root);
 
       const eyeLight = new THREE.PointLight('#ef4444', 0, 4.5, 1.5);
       this.villagerEyeLights.set(vk, eyeLight);
       this.scene.add(eyeLight);
     });
 
-    this.pheePopMesh = this.makeSpriteMesh(this.frames.get('phee_pop')![0], 1.78, 2.05);
-    this.pheePopMesh.visible = false;
+    this.pheePopRig = create3DPheePopRig();
+    this.pheePopRig.root.visible = false;
     this.pheePopShadow = this.makeContactShadow(0.75);
     this.pheePopShadow.visible = false;
     this.pheePopLight = new THREE.PointLight('#ef4444', 0, 9, 1.3);
-    this.scene.add(this.pheePopMesh, this.pheePopShadow, this.pheePopLight);
+    this.scene.add(this.pheePopRig.root, this.pheePopShadow, this.pheePopLight);
   }
 
   private buildAtmosphere(): void {
@@ -767,6 +800,7 @@ export class Chapter6World {
     this.camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.postBloom.resize(window.innerWidth, window.innerHeight);
   }
 
   public update(
@@ -779,22 +813,29 @@ export class Chapter6World {
     villagers: Ch6VillagerRenderState[],
     pheePopActive: boolean,
     pheePopX: number,
-    pheePopStunned: boolean
+    pheePopStunned: boolean,
+    isHiding = false,
+    pheePopAiState: 'stalk' | 'telegraph' | 'pounce' = 'stalk',
+    insideRoom: 'outside' | 'mor_tham_house' = 'outside'
   ): void {
     this.animClock += dt;
+    const isInside = insideRoom === 'mor_tham_house';
+    this.morThamRoomGroup.visible = isInside;
+    const worldX = isInside ? -200 + Math.max(-5.5, Math.min(5.5, playerX)) : playerX;
+
     const hr = (gameMinutes % 1440) / 60;
     const isNight = hr >= 18.5 || hr < 5.5;
     const isSunset = hr >= 17.2 && hr < 18.5;
 
-    const skyCol = isNight ? '#0a0e1a' : isSunset ? '#431407' : '#3b526b';
+    const skyCol = isInside ? '#140c08' : isNight ? '#0a0e1a' : isSunset ? '#431407' : '#3b526b';
     (this.scene.background as THREE.Color).set(skyCol);
     (this.scene.fog as THREE.FogExp2).color.set(skyCol);
-    (this.scene.fog as THREE.FogExp2).density = isNight ? 0.026 : 0.012;
-    this.ambientLight.intensity = isNight ? 0.55 : isSunset ? 0.72 : 1.0;
-    this.dirLight.intensity = isNight ? 0.45 : isSunset ? 0.95 : 1.35;
+    (this.scene.fog as THREE.FogExp2).density = isInside ? 0.01 : isNight ? 0.026 : 0.012;
+    this.ambientLight.intensity = isInside ? 0.65 : isNight ? 0.55 : isSunset ? 0.72 : 1.0;
+    this.dirLight.intensity = isInside ? 0.3 : isNight ? 0.45 : isSunset ? 0.95 : 1.35;
     this.dirLight.color.set(isNight ? '#cbd5e1' : isSunset ? '#fb923c' : '#fef3c7');
-    this.moonGroup.visible = isNight || isSunset;
-    this.moonGroup.position.x = playerX + 14;
+    this.moonGroup.visible = !isInside && (isNight || isSunset);
+    this.moonGroup.position.x = worldX + 14;
 
     this.torchLights.forEach((tl) => {
       tl.light.intensity = tl.base * (isNight ? 1.35 : 0.55) + Math.sin(this.animClock * 11 + tl.phase) * 0.65;
@@ -816,27 +857,19 @@ export class Chapter6World {
       this.fireflies.geometry.attributes.position.needsUpdate = true;
     }
 
-    const pf = moving ? Math.floor(this.animClock * 9) % 4 : 0;
-    const pMat = this.playerMesh.material as THREE.MeshStandardMaterial;
-    pMat.map = this.frames.get('hunter')![pf];
-    this.playerMesh.position.set(playerX, 1.09, 0.65);
-    this.playerMesh.scale.x = facing;
-    this.playerShadow.position.set(playerX, 0.025, 0.65);
-
-    const recoil = this.shootFxTimer > 0 ? -facing * 0.14 : 0;
-    this.shotgunGroup.position.set(playerX + facing * 0.25 + recoil, 1.15, 0.78);
-    this.shotgunGroup.scale.x = facing;
-    this.shotgunGroup.rotation.z = this.shootFxTimer > 0 ? facing * 0.2 : 0;
+    this.playerRig.root.position.set(worldX, 0, 0.65);
+    this.playerShadow.position.set(worldX, 0.025, 0.65);
+    const recoilT = this.shootFxTimer / 0.16;
+    animateHuman3DRig(this.playerRig, this.animClock, moving, facing, !isHiding, recoilT, isHiding);
+    animateHuman3DRig(this.morThamRig, this.animClock, false, playerX >= -38 ? 1 : -1, false, 0, false);
 
     if (this.shootFxTimer > 0) {
       this.shootFxTimer = Math.max(0, this.shootFxTimer - dt);
       const t = this.shootFxTimer / 0.16;
       this.pelletMat.opacity = t;
       this.muzzleLight.intensity = t * 14;
-      this.playerMesh.rotation.z = facing * t * 0.08;
       if (this.shootFxTimer <= 0) {
         this.pelletMeshes.forEach((m) => (m.visible = false));
-        this.playerMesh.rotation.z = 0;
       }
     }
 
@@ -879,40 +912,37 @@ export class Chapter6World {
 
     this.flashlight.visible = flashlightOn;
     this.flashBeamMesh.visible = flashlightOn;
-    this.flashlight.position.set(playerX + facing * 0.45, 1.28, 0.75);
-    this.flashTarget.position.set(playerX + facing * 8.5, 0.95, 0.1);
-    this.flashBeamMesh.position.set(playerX + facing * 0.55, 1.25, 0.72);
+    this.flashlight.position.set(worldX + facing * 0.45, isHiding ? 0.92 : 1.28, 0.75);
+    this.flashTarget.position.set(worldX + facing * 8.5, 0.95, 0.1);
+    this.flashBeamMesh.position.set(worldX + facing * 0.55, isHiding ? 0.9 : 1.25, 0.72);
     this.flashBeamMesh.scale.x = facing;
 
     villagers.forEach((v) => {
-      const vm = this.villagerMeshes.get(v.id);
+      const vr = this.villagerRigs.get(v.id);
       const el = this.villagerEyeLights.get(v.id);
-      if (!vm || !el) return;
-      vm.visible = v.visible;
-      if (v.visible) {
-        const vf = v.moving ? Math.floor(this.animClock * 6) % 4 : 0;
-        (vm.material as THREE.MeshStandardMaterial).map = this.frames.get(v.id)![vf];
-        vm.position.set(v.x, 1.06, -0.65);
-        vm.scale.x = v.facing;
+      if (!vr || !el) return;
+      vr.root.visible = !isInside && v.visible;
+      if (vr.root.visible) {
+        vr.root.position.set(v.x, 0, -0.65);
+        animateHuman3DRig(vr, this.animClock, v.moving, v.facing, false, 0, false);
         el.position.set(v.x, 1.48, -0.45);
-        el.intensity = v.eyesRed ? 3.8 + Math.sin(this.animClock * 16) * 1.2 : 0;
+        el.intensity = v.eyesRed ? 4.4 + Math.sin(this.animClock * 16) * 1.4 : 0;
+        vr.eyeLights?.forEach((em) => {
+          (em.material as THREE.MeshBasicMaterial).color.set(v.eyesRed ? '#ff2222' : '#09090b');
+        });
       } else {
         el.intensity = 0;
       }
     });
 
-    this.pheePopMesh.visible = pheePopActive;
-    this.pheePopShadow.visible = pheePopActive;
-    if (pheePopActive) {
-      const zf = Math.floor(this.animClock * 10) % 4;
-      const pm = this.pheePopMesh.material as THREE.MeshStandardMaterial;
-      pm.map = this.frames.get('phee_pop')![zf];
-      pm.emissive.set(pheePopStunned ? '#991b1b' : '#2a0404');
-      this.pheePopMesh.position.set(pheePopX, 0.98, 0.55);
-      this.pheePopMesh.scale.x = playerX >= pheePopX ? 1 : -1;
+    this.pheePopRig.root.visible = !isInside && pheePopActive;
+    this.pheePopShadow.visible = !isInside && pheePopActive;
+    if (this.pheePopRig.root.visible) {
+      this.pheePopRig.root.position.set(pheePopX, 0, 0.55);
+      animatePheePop3DRig(this.pheePopRig, this.animClock, playerX >= pheePopX ? 1 : -1, pheePopAiState, pheePopStunned);
       this.pheePopShadow.position.set(pheePopX, 0.025, 0.55);
-      this.pheePopLight.position.set(pheePopX, 1.25, 0.7);
-      this.pheePopLight.intensity = 5.2 + Math.sin(this.animClock * 14) * 1.6;
+      this.pheePopLight.position.set(pheePopX, 1.15, 0.7);
+      this.pheePopLight.intensity = pheePopAiState === 'telegraph' ? 8.5 : 5.4 + Math.sin(this.animClock * 14) * 1.6;
     } else {
       this.pheePopLight.intensity = 0;
     }
@@ -924,12 +954,13 @@ export class Chapter6World {
       sx = (Math.random() - 0.5) * 0.26;
       sy = (Math.random() - 0.5) * 0.22;
     }
-    this.camera.position.x += (playerX + facing * 1.15 - this.camera.position.x) * Math.min(1, dt * 6);
+    this.camera.position.x += (worldX + facing * 1.15 - this.camera.position.x) * Math.min(1, dt * 6);
     this.camera.lookAt(this.camera.position.x + sx, 1.45 + sy, -0.8);
-    this.renderer.render(this.scene, this.camera);
+    this.postBloom.render();
   }
 
   public dispose(): void {
+    this.postBloom.dispose();
     this.renderer.dispose();
   }
 }

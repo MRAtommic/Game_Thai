@@ -1,13 +1,11 @@
 import { SoundEngine } from './audio/SoundEngine';
 import { bindVoiceToggleButton, stopVoiceActing } from './audio/VoiceActor';
-import { Chapter2Engine } from './game/Chapter2Engine';
-import { Chapter3Engine } from './game/Chapter3Engine';
-import { Chapter4Engine } from './game/Chapter4Engine';
-import { Chapter5Engine } from './game/Chapter5Engine';
-import { Chapter6Engine } from './game/Chapter6Engine';
-import { GameEngine } from './game/GameEngine';
 import { mountGhostPreviewGallery } from './ui/GhostPreviewGallery';
 import { bindSettingsMenu } from './ui/SettingsMenu';
+
+interface DestroyableEngine {
+  destroy(): void;
+}
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
@@ -15,12 +13,7 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 const sharedSound = new SoundEngine();
-let ch1: GameEngine | null = null;
-let ch2: Chapter2Engine | null = null;
-let ch3: Chapter3Engine | null = null;
-let ch4: Chapter4Engine | null = null;
-let ch5: Chapter5Engine | null = null;
-let ch6: Chapter6Engine | null = null;
+let activeEngine: DestroyableEngine | null = null;
 let deferredInstallPrompt: BeforeInstallPromptEvent | null = null;
 
 const isCoarseTouch = () =>
@@ -63,18 +56,8 @@ function replaceFreshCanvas(): HTMLCanvasElement {
 }
 
 function teardownActiveEngines(): void {
-  ch1?.destroy();
-  ch1 = null;
-  ch2?.destroy();
-  ch2 = null;
-  ch3?.destroy();
-  ch3 = null;
-  ch4?.destroy();
-  ch4 = null;
-  ch5?.destroy();
-  ch5 = null;
-  ch6?.destroy();
-  ch6 = null;
+  activeEngine?.destroy();
+  activeEngine = null;
 }
 
 function exitToMainMenu(): void {
@@ -96,82 +79,96 @@ function exitToMainMenu(): void {
   syncTitleButtons();
 }
 
-function launchChapter1(continueSave: boolean): void {
+async function launchChapter1(continueSave: boolean): Promise<void> {
   teardownActiveEngines();
   const canvas = replaceFreshCanvas();
-  ch1 = new GameEngine(canvas, sharedSound, () => launchChapter2(false), exitToMainMenu);
-  if (continueSave) ch1.continueGame();
-  else ch1.startNewGame();
+  const { GameEngine } = await import('./game/GameEngine');
+  const eng = new GameEngine(canvas, sharedSound, () => void launchChapter2(false), exitToMainMenu);
+  activeEngine = eng;
+  if (continueSave) eng.continueGame();
+  else eng.startNewGame();
 }
 
-function launchChapter2(continueSave: boolean): void {
+async function launchChapter2(continueSave: boolean): Promise<void> {
   try {
     sessionStorage.removeItem('reuan_chan_active_session');
   } catch {}
   teardownActiveEngines();
   const canvas = replaceFreshCanvas();
-  ch2 = new Chapter2Engine(canvas, sharedSound, exitToMainMenu);
-  if (continueSave) ch2.continueGame();
-  else ch2.startNewGame();
+  const { Chapter2Engine } = await import('./game/Chapter2Engine');
+  const eng = new Chapter2Engine(canvas, sharedSound, exitToMainMenu);
+  activeEngine = eng;
+  if (continueSave) eng.continueGame();
+  else eng.startNewGame();
 }
 
-function launchKrasueHunt(): void {
+async function launchKrasueHunt(): Promise<void> {
   try {
     sessionStorage.removeItem('reuan_chan_active_session');
   } catch {}
   teardownActiveEngines();
   const canvas = replaceFreshCanvas();
-  ch2 = new Chapter2Engine(canvas, sharedSound, exitToMainMenu);
-  ch2.startKrasueHuntMode();
+  const { Chapter2Engine } = await import('./game/Chapter2Engine');
+  const eng = new Chapter2Engine(canvas, sharedSound, exitToMainMenu);
+  activeEngine = eng;
+  eng.startKrasueHuntMode();
 }
 
-function launchChapter3(continueSave: boolean): void {
+async function launchChapter3(continueSave: boolean): Promise<void> {
   try {
     sessionStorage.removeItem('reuan_chan_active_session');
   } catch {}
   teardownActiveEngines();
   const canvas = replaceFreshCanvas();
-  ch3 = new Chapter3Engine(canvas, sharedSound, exitToMainMenu);
-  if (continueSave) ch3.continueGame();
-  else ch3.startNewGame();
+  const { Chapter3Engine } = await import('./game/Chapter3Engine');
+  const eng = new Chapter3Engine(canvas, sharedSound, exitToMainMenu);
+  activeEngine = eng;
+  if (continueSave) eng.continueGame();
+  else eng.startNewGame();
 }
 
-function launchChapter4(continueSave: boolean): void {
+async function launchChapter4(continueSave: boolean): Promise<void> {
   try {
     sessionStorage.removeItem('reuan_chan_active_session');
   } catch {}
   teardownActiveEngines();
   const canvas = replaceFreshCanvas();
-  ch4 = new Chapter4Engine(canvas, sharedSound, exitToMainMenu);
-  if (continueSave) ch4.continueGame();
-  else ch4.startNewGame();
+  const { Chapter4Engine } = await import('./game/Chapter4Engine');
+  const eng = new Chapter4Engine(canvas, sharedSound, exitToMainMenu);
+  activeEngine = eng;
+  if (continueSave) eng.continueGame();
+  else eng.startNewGame();
 }
 
-function launchChapter5(continueSave: boolean): void {
+async function launchChapter5(continueSave: boolean): Promise<void> {
   try {
     sessionStorage.removeItem('reuan_chan_active_session');
   } catch {}
   try {
     teardownActiveEngines();
     const canvas = replaceFreshCanvas();
-    ch5 = new Chapter5Engine(canvas, sharedSound, exitToMainMenu);
-    if (continueSave) ch5.continueGame();
-    else ch5.startNewGame();
+    const { Chapter5Engine } = await import('./game/Chapter5Engine');
+    const eng = new Chapter5Engine(canvas, sharedSound, exitToMainMenu);
+    activeEngine = eng;
+    if (continueSave) eng.continueGame();
+    else eng.startNewGame();
   } catch (err) {
     console.error('Chapter 5 launch failed:', err);
     alert(`ไม่สามารถเปิด Chapter 5 ได้: ${err instanceof Error ? err.message : String(err)}`);
   }
 }
 
-function launchChapter6(continueSave: boolean): void {
+async function launchChapter6(continueSave: boolean): Promise<void> {
   try {
     sessionStorage.removeItem('reuan_chan_active_session');
   } catch {}
   teardownActiveEngines();
   const canvas = replaceFreshCanvas();
-  ch6 = new Chapter6Engine(canvas, sharedSound, exitToMainMenu);
-  if (continueSave) ch6.continueGame();
-  else ch6.startNewGame();
+  const { Chapter6Engine } = await import('./game/Chapter6Engine');
+  const eng = new Chapter6Engine(canvas, sharedSound, exitToMainMenu);
+  activeEngine = eng;
+  if (continueSave) eng.continueGame();
+  else eng.startNewGame();
 }
 
 const btnStart = document.getElementById('btn-start-game')!;
