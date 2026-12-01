@@ -474,25 +474,42 @@ export class CutscenePlayer {
     dir: 1 | -1 = 1,
     rotDeg = 0,
     shadowAlpha = 0.45,
-    reflectionAlpha = 0
+    reflectionAlpha = 0,
+    castSkew = 0.42
   ): void {
     const dw = sprite.width * scale;
     const dh = sprite.height * scale;
 
     if (reflectionAlpha > 0) {
       ctx.save();
-      ctx.translate(footX, footY);
-      ctx.scale(dir, -0.36);
+      ctx.translate(footX, footY + 2);
+      ctx.scale(dir, -0.34);
       ctx.globalAlpha = reflectionAlpha;
       ctx.drawImage(sprite, -dw / 2, -dh, dw, dh);
       ctx.restore();
     }
 
     if (shadowAlpha > 0) {
+      // Soft contact shadow + angled directional cast shadow for 3D grounding
       ctx.save();
-      ctx.fillStyle = `rgba(0,0,0,${shadowAlpha})`;
+      ctx.translate(footX, footY);
+      ctx.transform(1, 0, castSkew, 0.24, 0, 0);
+      const sg = ctx.createLinearGradient(0, 0, 0, -dh * 0.9);
+      sg.addColorStop(0, `rgba(0,0,0,${shadowAlpha * 0.72})`);
+      sg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = sg;
       ctx.beginPath();
-      ctx.ellipse(footX, footY, dw * 0.28, dh * 0.055, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, -dh * 0.35, dw * 0.26, dh * 0.42, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      const cg = ctx.createRadialGradient(footX, footY, 2, footX, footY, dw * 0.34);
+      cg.addColorStop(0, `rgba(0,0,0,${shadowAlpha})`);
+      cg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = cg;
+      ctx.beginPath();
+      ctx.ellipse(footX, footY, dw * 0.34, dh * 0.06, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -502,6 +519,119 @@ export class CutscenePlayer {
     ctx.rotate((rotDeg * Math.PI) / 180);
     ctx.scale(dir, 1);
     ctx.drawImage(sprite, -dw / 2, -dh, dw, dh);
+    ctx.restore();
+  }
+
+  private drawMistLayer(
+    ctx: CanvasRenderingContext2D,
+    w: number,
+    y: number,
+    bandH: number,
+    rgb: string,
+    alpha: number,
+    t: number,
+    speed = 18
+  ): void {
+    ctx.save();
+    for (let i = 0; i < 6; i++) {
+      const mx = ((i * 220 + t * speed * (i % 2 === 0 ? 1 : -0.6)) % (w + 340)) - 170;
+      const my = y + Math.sin(t * 0.8 + i * 1.4) * 8;
+      const g = ctx.createRadialGradient(mx, my, 10, mx, my, bandH);
+      g.addColorStop(0, `rgba(${rgb}, ${alpha})`);
+      g.addColorStop(0.55, `rgba(${rgb}, ${alpha * 0.4})`);
+      g.addColorStop(1, `rgba(${rgb}, 0)`);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(mx, my, bandH * 1.85, bandH * 0.52, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  private drawVolumetricRain(
+    ctx: CanvasRenderingContext2D,
+    w: number,
+    h: number,
+    floorY: number,
+    t: number,
+    count = 64
+  ): void {
+    ctx.save();
+    ctx.lineWidth = 1.4;
+    for (let r = 0; r < count; r++) {
+      const layer = r % 3;
+      const speed = 520 + layer * 180;
+      const rx = ((r * 97 + t * (140 + layer * 50)) % (w + 140)) - 70;
+      const ry = (r * 71 + t * speed) % (h + 40);
+      ctx.strokeStyle = `rgba(186, 230, 253, ${0.14 + layer * 0.1})`;
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx - 9 - layer * 3, ry + 22 + layer * 9);
+      ctx.stroke();
+
+      if (r % 4 === 0) {
+        const phase = (t * 2.4 + r * 0.37) % 1;
+        const px = ((r * 131) % (w - 80)) + 40;
+        const py = floorY + 18 + ((r * 43) % Math.max(24, h - floorY - 30));
+        ctx.strokeStyle = `rgba(186, 230, 253, ${(1 - phase) * 0.28})`;
+        ctx.beginPath();
+        ctx.ellipse(px, py, 3 + phase * 14, 1 + phase * 4, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  private drawDustMotes(
+    ctx: CanvasRenderingContext2D,
+    w: number,
+    h: number,
+    t: number,
+    rgb: string,
+    count = 18,
+    maxAlpha = 0.45
+  ): void {
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    for (let i = 0; i < count; i++) {
+      const px = ((i * 73 + t * (12 + (i % 4) * 6)) % (w + 40)) - 20;
+      const py = ((i * 59 + Math.sin(t * 1.4 + i) * 35) % (h - 60)) + 30;
+      const r = 1.4 + (i % 3) * 1.1;
+      const a = maxAlpha * (0.45 + 0.55 * Math.sin(t * 3 + i * 1.9));
+      ctx.fillStyle = `rgba(${rgb}, ${a})`;
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  private drawForegroundFraming(ctx: CanvasRenderingContext2D, w: number, h: number, p: number, col = '#05070c'): void {
+    ctx.save();
+    ctx.fillStyle = col;
+    const shift = p * 28;
+    // Left overhanging branches / silhouette frame
+    ctx.beginPath();
+    ctx.moveTo(-20, 0);
+    ctx.lineTo(130 - shift, 0);
+    ctx.quadraticCurveTo(78 - shift, 58, 22 - shift, 96);
+    ctx.quadraticCurveTo(58 - shift, 145, 0, 210);
+    ctx.closePath();
+    ctx.fill();
+    // Right silhouette frame
+    ctx.beginPath();
+    ctx.moveTo(w + 20, 0);
+    ctx.lineTo(w - 115 + shift, 0);
+    ctx.quadraticCurveTo(w - 64 + shift, 66, w - 16 + shift, 118);
+    ctx.quadraticCurveTo(w - 46 + shift, 168, w + 20, 230);
+    ctx.closePath();
+    ctx.fill();
+    // Bottom dark foreground lip for depth
+    const fg = ctx.createLinearGradient(0, h - 55, 0, h);
+    fg.addColorStop(0, 'rgba(0,0,0,0)');
+    fg.addColorStop(1, 'rgba(3,5,10,0.68)');
+    ctx.fillStyle = fg;
+    ctx.fillRect(0, h - 55, w, 55);
     ctx.restore();
   }
 
@@ -737,12 +867,19 @@ export class CutscenePlayer {
     }
     ctx.restore();
 
-    // Cinema vignette & warm/cold grade polish
-    const vg = ctx.createRadialGradient(w / 2, h / 2, h * 0.34, w / 2, h / 2, w * 0.64);
+    // Cinema vignette, subtle anamorphic edge & atmospheric grade polish
+    const vg = ctx.createRadialGradient(w / 2, h / 2, h * 0.3, w / 2, h / 2, w * 0.64);
     vg.addColorStop(0, 'rgba(0,0,0,0)');
-    vg.addColorStop(1, 'rgba(0,0,0,0.6)');
+    vg.addColorStop(0.7, 'rgba(0,0,0,0.22)');
+    vg.addColorStop(1, 'rgba(0,0,0,0.72)');
     ctx.fillStyle = vg;
     ctx.fillRect(0, 0, w, h);
+
+    // Subtle film scan/grain shimmer
+    ctx.fillStyle = 'rgba(255,255,255,0.018)';
+    for (let y = (Math.floor(t * 24) % 4); y < h; y += 6) {
+      ctx.fillRect(0, y, w, 1);
+    }
   }
 
   // ==================== ISAAN CHAPTER 2 CINEMATIC SCENES ====================
@@ -1662,135 +1799,283 @@ export class CutscenePlayer {
   }
 
   private drawDormArrival(ctx: CanvasRenderingContext2D, w: number, h: number, p: number, t: number): void {
-    this.applyCameraTransform(ctx, w, h, 1 + p * 0.08, (1 - p) * 26, 0);
-    const sky = ctx.createLinearGradient(0, 0, 0, h * 0.72);
-    sky.addColorStop(0, '#070b18');
-    sky.addColorStop(1, '#1c243b');
+    this.applyCameraTransform(ctx, w, h, 1 + p * 0.08, (1 - p) * 28, 0);
+    const sky = ctx.createLinearGradient(0, 0, 0, h * 0.74);
+    sky.addColorStop(0, '#040711');
+    sky.addColorStop(0.55, '#0f172a');
+    sky.addColorStop(1, '#1e293b');
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, h);
 
-    // Distant Bangkok skyline + 3-story Reuan Chan Dormitory silhouette
-    ctx.fillStyle = '#0f172a';
-    [80, 190, 820, 960].forEach((bx, i) => ctx.fillRect(bx, 110 + (i % 2) * 35, 95, 290));
-    ctx.fillStyle = '#252b34';
-    ctx.fillRect(280, 82, 520, 310);
-    // Warm dorm hallway lights & shuttered 304 window
+    // Pale moon behind drifting storm clouds
+    this.drawGlowOrb(ctx, 130, 86, 125, '148, 163, 184', 0.25);
+    this.drawMistLayer(ctx, w, 125, 110, '51, 65, 85', 0.22, t, 14);
+
+    // Distant Bangkok skyline with lit window grids (parallax)
+    const skyShift = -p * 18;
+    ctx.fillStyle = '#090e1a';
+    [
+      { x: 40, y: 120, bw: 90, bh: 270 },
+      { x: 140, y: 88, bw: 78, bh: 302 },
+      { x: 785, y: 100, bw: 96, bh: 290 },
+      { x: 890, y: 135, bw: 85, bh: 255 },
+    ].forEach((b, idx) => {
+      ctx.fillStyle = '#090e1a';
+      ctx.fillRect(b.x + skyShift, b.y, b.bw, b.bh);
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.22)';
+      for (let wy = b.y + 18; wy < 365; wy += 22) {
+        for (let wx = b.x + skyShift + 12; wx < b.x + skyShift + b.bw - 12; wx += 18) {
+          if ((wx + wy + idx) % 5 === 0) ctx.fillRect(wx, wy, 7, 10);
+        }
+      }
+    });
+
+    // 3-story Reuan Chan Dormitory with architectural depth, balconies & flickering sign
+    const dormX = 278;
+    const dormY = 74;
+    ctx.fillStyle = '#181c24';
+    ctx.fillRect(dormX - 14, dormY + 8, 536, 310); // side shadow depth
+    const wallG = ctx.createLinearGradient(dormX, dormY, dormX, 390);
+    wallG.addColorStop(0, '#2a313d');
+    wallG.addColorStop(1, '#1b2029');
+    ctx.fillStyle = wallG;
+    ctx.fillRect(dormX, dormY, 518, 318);
+    // Roof cornice & corrugated awning
+    ctx.fillStyle = '#0f131a';
+    ctx.fillRect(dormX - 16, dormY - 12, 550, 18);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(dormX + 14, dormY + 245, 490, 12);
+
+    // Dorm floors, recessed windows, balcony railings & AC units
     for (let fl = 0; fl < 3; fl++) {
+      const fy = 108 + fl * 88;
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.fillRect(dormX + 12, fy + 52, 494, 8);
       for (let rm = 0; rm < 4; rm++) {
+        const rx = dormX + 42 + rm * 114;
         const is304 = fl === 0 && rm === 3;
-        ctx.fillStyle = is304 ? 'rgba(239,68,68,0.22)' : 'rgba(255,210,125,0.65)';
-        ctx.fillRect(325 + rm * 112, 115 + fl * 92, 58, 42);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(rx - 4, fy - 4, 66, 50);
+        ctx.fillStyle = is304
+          ? `rgba(220, 38, 38, ${0.24 + Math.sin(t * 7) * 0.08})`
+          : rm === 1 && fl === 1
+            ? 'rgba(253, 224, 71, 0.72)'
+            : 'rgba(255, 210, 125, 0.35)';
+        ctx.fillRect(rx, fy, 58, 42);
+        // Window muntins & balcony railing
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(rx + 28, fy, 2, 42);
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(rx + 64, fy + 24, 18, 14); // AC outdoor unit
       }
     }
-    this.drawPerspectiveFloor(ctx, w, h, 388, '#1e242e', '#0d1118');
 
-    // Warm spirit house + glowing guard booth
-    ctx.fillStyle = '#5a3a22';
-    ctx.fillRect(145, 290, 96, 102);
-    ctx.fillStyle = '#fde68a';
-    ctx.fillRect(160, 305, 66, 44);
-    this.drawGlowOrb(ctx, 193, 330, 120, '255, 200, 100', 0.35 + Math.sin(t * 4) * 0.05);
+    // Flickering Thai Neon Sign "หอพักเรือนจันทร์"
+    const neonOn = Math.sin(t * 19) > -0.7;
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(435, 38, 205, 30);
+    ctx.strokeStyle = neonOn ? '#f59e0b' : '#451a03';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(435, 38, 205, 30);
+    ctx.fillStyle = neonOn ? '#fde68a' : '#78350f';
+    ctx.font = 'bold 14px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('หอพักเรือนจันทร์ ซอย 9', 538, 58);
+    if (neonOn) this.drawGlowOrb(ctx, 538, 54, 95, '245, 158, 11', 0.28);
 
-    this.drawSprite(ctx, this.getCh1Sprite('uncle', 0), 210, 412, 0.78, 1, 0, 0);
+    // Wet asphalt alley with perspective & puddle reflections
+    this.drawPerspectiveFloor(ctx, w, h, 390, '#181e28', '#090c12', 10);
+    this.drawMistLayer(ctx, w, 390, 95, '100, 116, 139', 0.16, t, -12);
+
+    // Thai utility pole & sagging power lines
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(92, 45, 12, 355);
+    ctx.fillRect(72, 72, 52, 6);
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.lineWidth = 2;
+    [76, 86, 98].forEach((wy) => {
+      ctx.beginPath();
+      ctx.moveTo(98, wy);
+      ctx.quadraticCurveTo(210, wy + 24, 300, wy + 8);
+      ctx.stroke();
+    });
+    // Streetlamp volumetric cone
+    this.drawGlowOrb(ctx, 128, 72, 45, '253, 224, 71', 0.65);
+    this.drawGodRay(ctx, 128, 74, 18, 155, 420, 210, '253, 224, 71', 0.14);
+
+    // Detailed Guard Booth with tiled roof & warm interior
+    ctx.fillStyle = '#3f2616';
+    ctx.fillRect(142, 294, 102, 102);
+    ctx.fillStyle = '#78350f';
+    ctx.beginPath();
+    ctx.moveTo(130, 296);
+    ctx.lineTo(193, 268);
+    ctx.lineTo(256, 296);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#fef08a';
+    ctx.fillRect(158, 308, 70, 44);
+    this.drawGlowOrb(ctx, 193, 330, 145, '255, 196, 92', 0.42 + Math.sin(t * 4) * 0.06);
+
+    // Uncle Chai + Ton walking on wet ground with puddle reflection!
+    this.drawSprite(ctx, this.getCh1Sprite('uncle', 0), 214, 412, 0.78, 1, 0, 0.45, 0.16);
     const walkX = 760 - p * 340;
     const walkFrame = Math.floor(t * 7) % 4;
-    this.drawSprite(ctx, this.getCh1Sprite('player', walkFrame), walkX, 418, 0.85, -1, 0, Math.abs(Math.sin(t * 14)) * -4);
+    this.drawSprite(
+      ctx,
+      this.getCh1Sprite('player', walkFrame),
+      walkX,
+      418 - Math.abs(Math.sin(t * 14)) * 3,
+      0.86,
+      -1,
+      0,
+      0.55,
+      0.22
+    );
 
-    // Diagonal night rain streaks across scene
-    ctx.strokeStyle = 'rgba(186, 230, 253, 0.28)';
-    ctx.lineWidth = 1.5;
-    for (let r = 0; r < 52; r++) {
-      const rx = ((r * 89 + t * 180) % (w + 120)) - 60;
-      const ry = ((r * 67 + t * 620) % h);
-      ctx.beginPath();
-      ctx.moveTo(rx, ry);
-      ctx.lineTo(rx - 10, ry + 28);
-      ctx.stroke();
-    }
+    this.drawVolumetricRain(ctx, w, h, 392, t, 70);
+    this.drawForegroundFraming(ctx, w, h, p, '#04060b');
   }
 
   private drawDormSpiritShrine(ctx: CanvasRenderingContext2D, w: number, h: number, p: number, t: number): void {
     this.applyCameraTransform(ctx, w, h, 1.02 + Math.sin(p * Math.PI) * 0.06, 0, -4 * p);
     const bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, '#090e1c');
+    bg.addColorStop(0, '#060a16');
+    bg.addColorStop(0.65, '#132030');
     bg.addColorStop(1, '#1a2634');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
-    this.drawPerspectiveFloor(ctx, w, h, 392, '#222a33', '#0e131b');
 
-    // Ornate Thai Spirit House pedestal + multi-tier gold/crimson roof
-    ctx.fillStyle = '#d4c4a1';
-    ctx.fillRect(508, 255, 24, 138);
-    ctx.fillRect(468, 244, 104, 14);
-    ctx.fillStyle = '#efe3c8';
-    ctx.fillRect(482, 188, 76, 56);
-    ctx.fillStyle = '#8f2424';
+    // Moonlight shaft + courtyard tree silhouettes
+    this.drawGodRay(ctx, 180, 0, 120, 480, 420, 340, '148, 163, 184', 0.12);
+    ctx.fillStyle = '#09101a';
+    ctx.fillRect(88, 60, 34, 340);
     ctx.beginPath();
-    ctx.moveTo(465, 190);
-    ctx.lineTo(520, 146);
-    ctx.lineTo(575, 190);
+    ctx.arc(105, 85, 82, 0, Math.PI * 2);
+    ctx.arc(165, 110, 62, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Courtyard stone wall & dorm fence background
+    ctx.fillStyle = '#18202c';
+    ctx.fillRect(0, 290, w, 105);
+    ctx.fillStyle = '#0f172a';
+    for (let fx = 40; fx < w; fx += 44) {
+      ctx.fillRect(fx, 245, 6, 52);
+    }
+    this.drawPerspectiveFloor(ctx, w, h, 392, '#1f2833', '#0b1017', 10);
+    this.drawMistLayer(ctx, w, 390, 90, '148, 163, 184', 0.18, t, 14);
+
+    // Ornate Thai Spirit House pedestal + multi-tier gold/crimson roof + garland
+    ctx.fillStyle = '#b8a682';
+    ctx.fillRect(506, 255, 28, 138);
+    ctx.fillStyle = '#d4c4a1';
+    ctx.fillRect(510, 255, 14, 138);
+    ctx.fillRect(462, 244, 116, 14);
+    ctx.fillStyle = '#efe3c8';
+    ctx.fillRect(482, 186, 76, 58);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(505, 198, 30, 44);
+    // Tiered crimson roof + golden chofah spire
+    ctx.fillStyle = '#7f1d1d';
+    ctx.beginPath();
+    ctx.moveTo(462, 190);
+    ctx.lineTo(520, 144);
+    ctx.lineTo(578, 190);
     ctx.closePath();
     ctx.fill();
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
     ctx.fillStyle = '#facc15';
     ctx.beginPath();
-    ctx.moveTo(510, 146);
-    ctx.lineTo(520, 114);
-    ctx.lineTo(530, 146);
+    ctx.moveTo(511, 146);
+    ctx.lineTo(520, 108);
+    ctx.lineTo(529, 146);
     ctx.closePath();
     ctx.fill();
+    // Flower garland (พวงมาลัย)
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(520, 244, 22, 0.15, Math.PI - 0.15);
+    ctx.stroke();
 
-    // Red Fanta + glowing incense embers & rising golden smoke ribbons
+    // Red Fanta with straw + flickering candles + incense smoke
     ctx.fillStyle = '#dc2626';
-    ctx.fillRect(542, 224, 10, 20);
-    this.drawGlowOrb(ctx, 520, 210, 175, '251, 191, 36', 0.42 + Math.sin(t * 5) * 0.12);
-    for (let s = 0; s < 14; s++) {
-      const sy = 232 - ((t * 55 + s * 16) % 160);
-      const sx = 520 + Math.sin(t * 2.5 + s) * 14;
-      ctx.fillStyle = `rgba(253, 230, 138, ${Math.max(0, 0.35 - (232 - sy) / 480)})`;
+    ctx.fillRect(544, 224, 10, 20);
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(549, 224);
+    ctx.lineTo(555, 214);
+    ctx.stroke();
+
+    const candlePulse = 0.46 + Math.sin(t * 7) * 0.12;
+    this.drawGlowOrb(ctx, 520, 212, 190, '251, 191, 36', candlePulse);
+    for (let s = 0; s < 18; s++) {
+      const sy = 232 - ((t * 52 + s * 14) % 165);
+      const sx = 520 + Math.sin(t * 2.5 + s) * 16;
+      ctx.fillStyle = `rgba(253, 230, 138, ${Math.max(0, 0.36 - (232 - sy) / 480)})`;
       ctx.beginPath();
-      ctx.arc(sx, sy, 4 + (232 - sy) * 0.04, 0, Math.PI * 2);
+      ctx.arc(sx, sy, 4 + (232 - sy) * 0.045, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    this.drawSprite(ctx, this.getCh1Sprite('player', 0), 400, 412, 0.88, 1, 0, 0);
+    this.drawSprite(ctx, this.getCh1Sprite('player', 0), 395, 412, 0.88, 1, 0, 0.5, 0.12);
     if (p > 0.32) {
+      const fade = Math.sin(((p - 0.32) / 0.68) * Math.PI);
       ctx.save();
-      ctx.globalAlpha = Math.sin(((p - 0.32) / 0.68) * Math.PI) * 0.72;
-      this.drawGlowOrb(ctx, 690, 290, 130, '186, 230, 253', 0.4);
-      this.drawSprite(ctx, this.getCh1Sprite('prim', 0), 690, 404, 0.86, -1, 0, Math.sin(t * 3) * 6);
+      ctx.globalAlpha = fade * 0.78;
+      this.drawGlowOrb(ctx, 695, 290, 155, '186, 230, 253', 0.45);
+      this.drawSprite(ctx, this.getCh1Sprite('prim', 0), 695, 404 + Math.sin(t * 3) * 5, 0.86, -1, 0, 0);
       ctx.restore();
     }
+    this.drawDustMotes(ctx, w, h, t, '253, 230, 138', 16, 0.42);
+    this.drawForegroundFraming(ctx, w, h, p, '#050810');
   }
 
   private drawDormBathGhost(ctx: CanvasRenderingContext2D, w: number, h: number, p: number, t: number): void {
-    const flicker = Math.sin(t * 28) > -0.35 ? 1 : 0.25;
-    const shakeX = p > 0.48 && p < 0.8 ? (Math.random() - 0.5) * 7 : 0;
-    this.applyCameraTransform(ctx, w, h, 1.04 + p * 0.1, shakeX, 0);
+    const flicker = Math.sin(t * 28) > -0.35 ? 1 : 0.22;
+    const shakeX = p > 0.48 && p < 0.82 ? (Math.random() - 0.5) * 8 : 0;
+    this.applyCameraTransform(ctx, w, h, 1.04 + p * 0.11, shakeX, 0);
 
-    ctx.fillStyle = '#0f171b';
+    const wallG = ctx.createLinearGradient(0, 0, 0, 385);
+    wallG.addColorStop(0, '#0a1114');
+    wallG.addColorStop(1, '#162226');
+    ctx.fillStyle = wallG;
     ctx.fillRect(0, 0, w, h);
-    // Green-white cracked bathroom tiles + mirror frame
-    ctx.strokeStyle = 'rgba(148,163,184,0.14)';
+
+    // Full tiled grid (vertical + horizontal grout) + damp water stains
+    ctx.strokeStyle = 'rgba(148,163,184,0.13)';
+    ctx.lineWidth = 1.5;
     for (let x = 0; x < w; x += 48) {
       ctx.beginPath();
-      ctx.moveTo(x, 40);
+      ctx.moveTo(x, 38);
       ctx.lineTo(x, 385);
       ctx.stroke();
     }
-    this.drawPerspectiveFloor(ctx, w, h, 385, '#1e292b', '#0b1013');
+    for (let y = 38; y < 385; y += 42) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+    this.drawPerspectiveFloor(ctx, w, h, 385, '#192427', '#090e10', 11);
 
-    // Overhead flickering fluorescent bar
-    ctx.fillStyle = `rgba(224, 242, 254, ${0.85 * flicker})`;
-    ctx.fillRect(420, 46, 200, 12);
-    this.drawGlowOrb(ctx, 520, 75, 220, '186, 230, 253', 0.28 * flicker);
+    // Overhead flickering fluorescent bar + volumetric cyan-green light cone
+    ctx.fillStyle = `rgba(224, 242, 254, ${0.88 * flicker})`;
+    ctx.fillRect(410, 44, 220, 12);
+    this.drawGlowOrb(ctx, 520, 75, 250, '186, 230, 253', 0.28 * flicker);
+    this.drawGodRay(ctx, 520, 56, 210, 520, 430, 520, '165, 243, 252', 0.14 * flicker);
 
-    // Cracked bathroom mirror + porcelain sink
+    // Cracked bathroom mirror with beveled frame, porcelain sink & pipework
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(386, 92, 268, 193);
     ctx.fillStyle = '#334155';
-    ctx.fillRect(390, 96, 260, 185);
+    ctx.fillRect(394, 100, 252, 177);
     ctx.fillStyle = '#475569';
     ctx.fillRect(402, 108, 236, 161);
-    ctx.fillStyle = '#e2e8f0';
-    ctx.fillRect(435, 305, 170, 32);
 
     // Reflection of Ton + sudden ghostly Prim looming inside mirror!
     ctx.save();
@@ -1799,15 +2084,41 @@ export class CutscenePlayer {
     ctx.clip();
     this.drawSprite(ctx, this.getCh1Sprite('player', 0), 475, 295, 0.72, 1, 0, 0);
     if (p > 0.35) {
-      ctx.globalAlpha = Math.min(0.92, (p - 0.35) * 2.2) * flicker;
-      this.drawGlowOrb(ctx, 555, 190, 110, '220, 38, 38', 0.45);
-      this.drawSprite(ctx, this.getCh1Sprite('prim_chase', Math.floor(t * 6) % 2), 560, 285, 0.76, -1, 0, 0);
+      ctx.globalAlpha = Math.min(0.95, (p - 0.35) * 2.2) * flicker;
+      this.drawGlowOrb(ctx, 555, 190, 130, '220, 38, 38', 0.52);
+      this.drawSprite(ctx, this.getCh1Sprite('prim_chase', Math.floor(t * 6) % 2), 560, 285, 0.78, -1, 0, 0);
     }
+    // Mirror cracks & dark blood/water seepage
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(418, 118);
+    ctx.lineTo(486, 168);
+    ctx.lineTo(548, 142);
+    ctx.moveTo(486, 168);
+    ctx.lineTo(512, 254);
+    ctx.stroke();
     ctx.restore();
 
-    // Floor drain highlight + foreground Ton backing away
-    this.drawGlowOrb(ctx, 735, 420, 85, '56, 189, 248', 0.35 + Math.sin(t * 5) * 0.15);
-    this.drawSprite(ctx, this.getCh1Sprite('player', 1), 275 - p * 45, 422, 0.92, 1, 0, 0);
+    // Porcelain sink + chrome faucet + under-sink trap pipe
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(514, 286, 12, 22);
+    ctx.fillRect(508, 342, 24, 46);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(432, 304, 176, 36);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(442, 340, 156, 10);
+
+    // Dripping water drop + floor drain highlight + wet floor reflection
+    const dropY = 312 + ((t * 140) % 105);
+    ctx.fillStyle = 'rgba(125, 211, 252, 0.75)';
+    ctx.beginPath();
+    ctx.arc(520, dropY, 3, 0, Math.PI * 2);
+    ctx.fill();
+    this.drawGlowOrb(ctx, 735, 424, 95, '56, 189, 248', 0.36 + Math.sin(t * 5) * 0.16);
+    this.drawMistLayer(ctx, w, 405, 85, '56, 189, 248', 0.12, t, 10);
+    this.drawSprite(ctx, this.getCh1Sprite('player', 1), 275 - p * 45, 422, 0.92, 1, 0, 0.55, 0.24);
+    this.drawForegroundFraming(ctx, w, h, p, '#04080a');
   }
 
   private drawDormTomConfront(ctx: CanvasRenderingContext2D, w: number, h: number, p: number, t: number): void {
@@ -1817,7 +2128,26 @@ export class CutscenePlayer {
     bg.addColorStop(1, '#070910');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
-    this.drawPerspectiveFloor(ctx, w, h, 385, '#251e28', '#0d090f');
+
+    // Dorm Room 204 interior walls, shuttered window & bed silhouette
+    ctx.fillStyle = '#121320';
+    ctx.fillRect(0, 0, w, 385);
+    ctx.fillStyle = '#1b1d30';
+    ctx.fillRect(150, 75, 130, 150);
+    // Moonlight window slats casting diagonal beam across room
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.25)';
+    for (let sy = 88; sy < 215; sy += 22) {
+      ctx.fillRect(160, sy, 110, 10);
+    }
+    this.drawGodRay(ctx, 215, 140, 110, 480, 430, 320, '148, 163, 184', 0.14);
+    // Bed frame on left
+    ctx.fillStyle = '#291a14';
+    ctx.fillRect(70, 290, 210, 95);
+    ctx.fillStyle = '#3b241a';
+    ctx.fillRect(70, 250, 18, 135);
+
+    this.drawPerspectiveFloor(ctx, w, h, 385, '#251e28', '#0d090f', 10);
+    this.drawMistLayer(ctx, w, 380, 80, '239, 68, 68', 0.12, t, 12);
 
     // Open rusted iron lockbox + glowing broken voice recorder in center
     ctx.fillStyle = '#475569';
@@ -1841,46 +2171,70 @@ export class CutscenePlayer {
       ctx.stroke();
     }
 
-    this.drawSprite(ctx, this.getCh1Sprite('player', 0), 340, 412, 0.88, 1, 0, 0);
+    this.drawSprite(ctx, this.getCh1Sprite('player', 0), 340, 412, 0.88, 1, 0, 0.5, 0.12);
     ctx.save();
-    ctx.globalAlpha = 0.3 + Math.sin(t * 4) * 0.16;
-    this.drawSprite(ctx, this.getCh1Sprite('tom', 0), 705, 406, 0.9, -1, 0, 0);
+    ctx.globalAlpha = 0.35 + Math.sin(t * 4) * 0.16;
+    this.drawGlowOrb(ctx, 705, 315, 130, '220, 38, 38', 0.25);
+    this.drawSprite(ctx, this.getCh1Sprite('tom', 0), 705, 406, 0.9, -1, 0, 0.35);
     ctx.restore();
+    this.drawDustMotes(ctx, w, h, t, '248, 113, 113', 14, 0.35);
   }
 
   private drawDormClimax304(ctx: CanvasRenderingContext2D, w: number, h: number, p: number, t: number): void {
     this.applyCameraTransform(ctx, w, h, 1 + p * 0.08, 0, 0);
     // Dark corridor slowly bathed in golden dawn & police siren light!
     const sky = ctx.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, p > 0.45 ? '#312e59' : '#0b1020');
-    sky.addColorStop(1, p > 0.45 ? '#7c3aed' : '#181c2c');
+    sky.addColorStop(0, p > 0.45 ? '#312e59' : '#090d1a');
+    sky.addColorStop(1, p > 0.45 ? '#6d28d9' : '#161b2e');
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, h);
 
-    // Police red-blue siren washes on left/right edges!
-    const blue = Math.floor(t * 6) % 2 === 0;
-    this.drawGlowOrb(ctx, 140, 210, 280, blue ? '59, 130, 246' : '239, 68, 68', 0.45);
-    this.drawGlowOrb(ctx, 900, 210, 280, blue ? '239, 68, 68' : '59, 130, 246', 0.45);
+    // Receding 3D corridor walls, ceiling beams & side doors
+    ctx.fillStyle = '#131726';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(280, 96);
+    ctx.lineTo(280, 392);
+    ctx.lineTo(0, h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(w, 0);
+    ctx.lineTo(680, 96);
+    ctx.lineTo(680, 392);
+    ctx.lineTo(w, h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#1d2236';
+    ctx.fillRect(280, 96, 400, 296);
 
-    this.drawPerspectiveFloor(ctx, w, h, 392, '#2d2938', '#14121b');
+    // Police red-blue siren volumetric washes on left/right edges!
+    const blue = Math.floor(t * 6) % 2 === 0;
+    this.drawGlowOrb(ctx, 140, 210, 290, blue ? '59, 130, 246' : '239, 68, 68', 0.48);
+    this.drawGlowOrb(ctx, 900, 210, 290, blue ? '239, 68, 68' : '59, 130, 246', 0.48);
+
+    this.drawPerspectiveFloor(ctx, w, h, 392, '#2d2938', '#110f18', 11);
+    this.drawMistLayer(ctx, w, 385, 85, '253, 224, 71', 0.14 + p * 0.12, t, 14);
 
     // Room 304 door opening + warm golden sunrise beam pouring into frame!
     ctx.fillStyle = '#090d16';
     ctx.fillRect(465, 132, 110, 260);
     ctx.fillStyle = '#78350f';
     ctx.fillRect(465, 132, Math.max(12, 110 * (1 - p * 0.85)), 260);
-    this.drawGlowOrb(ctx, 520, 240, 260, '251, 191, 36', 0.25 + p * 0.55);
+    this.drawGodRay(ctx, 520, 145, 95, 520, 500, 420, '253, 224, 71', 0.18 + p * 0.35);
+    this.drawGlowOrb(ctx, 520, 240, 270, '251, 191, 36', 0.25 + p * 0.55);
 
-    this.drawSprite(ctx, this.getCh1Sprite('police', 0), 210, 412, 0.86, 1, 0, 0);
-    this.drawSprite(ctx, this.getCh1Sprite('uncle', 0), 320, 414, 0.86, 1, 0, 0);
-    this.drawSprite(ctx, this.getCh1Sprite('player', Math.floor(t * 4) % 2), 435 + p * 35, 418, 0.88, 1, 0, 0);
+    this.drawSprite(ctx, this.getCh1Sprite('police', 0), 210, 412, 0.86, 1, 0, 0.5, 0.16);
+    this.drawSprite(ctx, this.getCh1Sprite('uncle', 0), 320, 414, 0.86, 1, 0, 0.5, 0.16);
+    this.drawSprite(ctx, this.getCh1Sprite('player', Math.floor(t * 4) % 2), 435 + p * 35, 418, 0.88, 1, 0, 0.55, 0.18);
 
     // Prim smiling calmly in golden peace before ascending
     ctx.save();
     ctx.globalAlpha = Math.max(0.15, Math.sin(p * Math.PI));
-    this.drawGlowOrb(ctx, 665, 280, 150, '254, 240, 138', 0.5);
+    this.drawGlowOrb(ctx, 665, 280, 165, '254, 240, 138', 0.52);
     this.drawSprite(ctx, this.getCh1Sprite('prim', 0), 665, 395 - p * 32, 0.88, -1, 0, 0);
     ctx.restore();
+    this.drawDustMotes(ctx, w, h, t, '254, 240, 138', 22, 0.5);
   }
 
   private getCh4Sprite(kind: Ch4CharacterKind, frame = 0): HTMLCanvasElement {
@@ -1902,55 +2256,98 @@ export class CutscenePlayer {
 
     const sky = ctx.createLinearGradient(0, 0, 0, h * 0.72);
     if (mode === 'life') {
-      sky.addColorStop(0, '#1e3a5f');
-      sky.addColorStop(1, '#d97706');
+      sky.addColorStop(0, '#172554');
+      sky.addColorStop(0.55, '#9a3412');
+      sky.addColorStop(1, '#f59e0b');
     } else if (mode === 'plague') {
-      sky.addColorStop(0, '#090b12');
+      sky.addColorStop(0, '#07080d');
       sky.addColorStop(1, '#7f1d1d');
     } else {
-      sky.addColorStop(0, '#1e293b');
-      sky.addColorStop(1, '#f59e0b');
+      sky.addColorStop(0, '#0f172a');
+      sky.addColorStop(0.55, '#4338ca');
+      sky.addColorStop(1, '#fbbf24');
     }
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, h);
 
-    // Distant Wat Mahathat Phra Prang silhouette & Ayutthaya brick city wall
-    ctx.fillStyle = mode === 'plague' ? '#1c1010' : '#451a03';
-    for (let tier = 0; tier < 5; tier++) {
-      const tw = 90 - tier * 16;
-      ctx.fillRect(480 - tw / 2, 260 - tier * 36, tw, 38);
+    this.drawParallaxHills(ctx, w, 295, mode === 'plague' ? '#1c0f12' : '#311a0c', '#1a0f08');
+
+    // Detailed Wat Mahathat Phra Prang silhouette with niches & crumbling brick battlements
+    const prangCol = mode === 'plague' ? '#1e0e10' : '#451a03';
+    ctx.fillStyle = prangCol;
+    for (let tier = 0; tier < 6; tier++) {
+      const tw = 104 - tier * 15;
+      const ty = 264 - tier * 34;
+      ctx.fillRect(480 - tw / 2, ty, tw, 36);
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.fillRect(480 - tw / 2 + 8, ty + 6, tw - 16, 4);
+      ctx.fillStyle = prangCol;
     }
-    ctx.fillStyle = '#7c2d12';
+    // Brick city wall with crenellations & arched gate
+    ctx.fillStyle = mode === 'plague' ? '#451212' : '#7c2d12';
     ctx.fillRect(0, 295, w, 90);
-    ctx.fillStyle = '#0f3b4c';
+    for (let bx = 12; bx < w; bx += 54) {
+      ctx.fillStyle = mode === 'plague' ? '#2c0a0a' : '#5a1e0a';
+      ctx.fillRect(bx, 282, 34, 15);
+    }
+    ctx.fillStyle = '#0c1118';
+    ctx.beginPath();
+    ctx.arc(480, 385, 38, Math.PI, 0);
+    ctx.fill();
+
+    // Shimmering Chao Phraya river with ripple highlights
+    const waterG = ctx.createLinearGradient(0, 385, 0, h);
+    waterG.addColorStop(0, mode === 'plague' ? '#290d11' : '#0f3b4c');
+    waterG.addColorStop(1, '#071720');
+    ctx.fillStyle = waterG;
     ctx.fillRect(0, 385, w, h - 385);
+    for (let ry = 398; ry < h - 10; ry += 18) {
+      ctx.fillStyle = mode === 'plague' ? 'rgba(239, 68, 68, 0.16)' : 'rgba(253, 224, 71, 0.16)';
+      ctx.fillRect(((ry * 13 + t * 40) % (w - 120)) + 20, ry, 75, 2);
+    }
+    this.drawMistLayer(
+      ctx,
+      w,
+      382,
+      95,
+      mode === 'plague' ? '220, 38, 38' : '253, 224, 71',
+      mode === 'plague' ? 0.2 : 0.16,
+      t,
+      16
+    );
 
     if (mode === 'life') {
-      // Sailing wooden Ayutthaya boat + golden sunshine
-      this.drawGlowOrb(ctx, 760, 120, 210, '253, 224, 71', 0.48);
+      // Sailing wooden Ayutthaya boat + golden sunshine + god rays
+      this.drawGlowOrb(ctx, 760, 120, 220, '253, 224, 71', 0.5);
+      this.drawGodRay(ctx, 760, 110, 80, 500, 440, 340, '253, 224, 71', 0.22);
       ctx.fillStyle = '#5c2d16';
       ctx.beginPath();
       ctx.moveTo(220 + p * 180, 405);
-      ctx.lineTo(440 + p * 180, 405);
-      ctx.lineTo(400 + p * 180, 448);
+      ctx.lineTo(445 + p * 180, 405);
+      ctx.lineTo(405 + p * 180, 448);
       ctx.lineTo(255 + p * 180, 448);
       ctx.closePath();
       ctx.fill();
-      this.drawSprite(ctx, this.getCh4Sprite('man', 0), 330 + p * 180, 412, 0.92, 1, 0, 0);
-      this.drawSprite(ctx, this.getCh4Sprite('phudsorn', 0), 720, 382, 0.88, -1, 0, 0);
+      this.drawSprite(ctx, this.getCh4Sprite('man', 0), 330 + p * 180, 412, 0.92, 1, 0, 0.35, 0.2);
+      this.drawSprite(ctx, this.getCh4Sprite('phudsorn', 0), 720, 382, 0.88, -1, 0, 0.45, 0.16);
+      this.drawDustMotes(ctx, w, h, t, '253, 224, 71', 16, 0.42);
     } else if (mode === 'plague') {
       // Rising Phee Ha zombies from mass grave glow & red alarm embers
-      this.drawGlowOrb(ctx, 560, 330, 240, '220, 38, 38', 0.55 + Math.sin(t * 9) * 0.2);
-      this.drawSprite(ctx, this.getCh4Sprite('phee_ha', Math.floor(t * 4) % 4), 590, 410 - p * 35, 0.96, -1, 0, 0);
-      this.drawSprite(ctx, this.getCh4Sprite('phee_ha', Math.floor(t * 4 + 1) % 4), 720, 418 - p * 25, 0.9, -1, 0, 0);
-      this.drawSprite(ctx, this.getCh4Sprite('man', 1), 280, 405, 0.94, 1, 0, 0);
+      this.drawGlowOrb(ctx, 560, 330, 260, '220, 38, 38', 0.58 + Math.sin(t * 9) * 0.2);
+      this.drawSprite(ctx, this.getCh4Sprite('phee_ha', Math.floor(t * 4) % 4), 590, 410 - p * 35, 0.96, -1, 0, 0.5, 0.2);
+      this.drawSprite(ctx, this.getCh4Sprite('phee_ha', Math.floor(t * 4 + 1) % 4), 720, 418 - p * 25, 0.9, -1, 0, 0.45, 0.16);
+      this.drawSprite(ctx, this.getCh4Sprite('man', 1), 280, 405, 0.94, 1, 0, 0.55, 0.18);
+      this.drawDustMotes(ctx, w, h, t, '248, 113, 113', 24, 0.55);
     } else {
       // Golden purification over Ayutthaya
-      this.drawGlowOrb(ctx, 480, 240, 280, '253, 224, 71', 0.65);
-      this.drawSprite(ctx, this.getCh4Sprite('monk_khong', 0), 310, 392, 0.9, 1, 0, 0);
-      this.drawSprite(ctx, this.getCh4Sprite('man', 0), 480, 395, 0.94, 1, 0, 0);
-      this.drawSprite(ctx, this.getCh4Sprite('phudsorn', 0), 640, 392, 0.88, -1, 0, 0);
+      this.drawGlowOrb(ctx, 480, 240, 290, '253, 224, 71', 0.68);
+      this.drawGodRay(ctx, 480, 0, 140, 480, 440, 460, '253, 224, 71', 0.26);
+      this.drawSprite(ctx, this.getCh4Sprite('monk_khong', 0), 310, 392, 0.9, 1, 0, 0.45, 0.18);
+      this.drawSprite(ctx, this.getCh4Sprite('man', 0), 480, 395, 0.94, 1, 0, 0.48, 0.18);
+      this.drawSprite(ctx, this.getCh4Sprite('phudsorn', 0), 640, 392, 0.88, -1, 0, 0.45, 0.18);
+      this.drawDustMotes(ctx, w, h, t, '254, 240, 138', 24, 0.52);
     }
+    this.drawForegroundFraming(ctx, w, h, p, '#070506');
   }
 
   private getCh5Sprite(kind: Ch5CharacterKind, frame = 0): HTMLCanvasElement {
@@ -1968,45 +2365,89 @@ export class CutscenePlayer {
 
     const sky = ctx.createLinearGradient(0, 0, 0, h * 0.72);
     if (mode === 'arrival') {
-      sky.addColorStop(0, '#1e293b');
-      sky.addColorStop(1, '#c2410c');
+      sky.addColorStop(0, '#0f172a');
+      sky.addColorStop(0.55, '#7c2d12');
+      sky.addColorStop(1, '#ea580c');
     } else if (mode === 'parade') {
-      sky.addColorStop(0, '#090910');
+      sky.addColorStop(0, '#07070d');
       sky.addColorStop(1, '#7f1d1d');
     } else {
       sky.addColorStop(0, '#1e3a5f');
-      sky.addColorStop(1, '#f59e0b');
+      sky.addColorStop(0.6, '#b45309');
+      sky.addColorStop(1, '#fbbf24');
     }
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, h);
 
+    // Doi Suthep mountain parallax + distant Lanna Chedi spire
     this.drawParallaxHills(ctx, w, 305, '#1e293b', '#0f172a');
-    this.drawPerspectiveFloor(ctx, w, h, 382, mode === 'parade' ? '#1c1014' : '#2e3848', '#111827');
+    ctx.fillStyle = mode === 'parade' ? '#2c1014' : '#f59e0b';
+    ctx.beginPath();
+    ctx.moveTo(745, 255);
+    ctx.lineTo(762, 198);
+    ctx.lineTo(779, 255);
+    ctx.closePath();
+    ctx.fill();
 
-    // Ang Kaew lake reflection
-    ctx.fillStyle = mode === 'parade' ? 'rgba(127, 29, 29, 0.35)' : 'rgba(14, 116, 144, 0.4)';
-    ctx.fillRect(0, 305, w, 77);
+    // Ang Kaew lake with animated moonlight/lantern reflections
+    const lakeG = ctx.createLinearGradient(0, 305, 0, 384);
+    lakeG.addColorStop(0, mode === 'parade' ? '#450a0a' : '#0e4f63');
+    lakeG.addColorStop(1, mode === 'parade' ? '#1c0609' : '#082f3c');
+    ctx.fillStyle = lakeG;
+    ctx.fillRect(0, 305, w, 79);
+    for (let wy = 315; wy < 378; wy += 12) {
+      ctx.fillStyle = mode === 'parade' ? 'rgba(239, 68, 68, 0.22)' : 'rgba(253, 224, 71, 0.22)';
+      ctx.fillRect(((wy * 17 + t * 35) % (w - 140)) + 40, wy, 68, 2);
+    }
 
-    // Red Bridge silhouette rail across scene
+    this.drawPerspectiveFloor(ctx, w, h, 382, mode === 'parade' ? '#1c1014' : '#2e3848', '#111827', 10);
+    this.drawMistLayer(
+      ctx,
+      w,
+      368,
+      95,
+      mode === 'parade' ? '239, 68, 68' : '253, 224, 71',
+      mode === 'parade' ? 0.22 : 0.16,
+      t,
+      15
+    );
+
+    // Red Wooden Bridge (สะพานแดง) with carved posts & hanging Lanna lanterns
+    ctx.fillStyle = '#7f1d1d';
+    ctx.fillRect(120, 353, 720, 14);
     ctx.fillStyle = '#991b1b';
-    ctx.fillRect(140, 355, 680, 12);
-    for (let rx = 160; rx <= 800; rx += 95) {
-      ctx.fillRect(rx, 325, 10, 42);
+    ctx.fillRect(120, 353, 720, 5);
+    for (let rx = 150; rx <= 810; rx += 95) {
+      ctx.fillStyle = '#7f1d1d';
+      ctx.fillRect(rx, 318, 12, 50);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(rx - 2, 314, 16, 5);
+      // Hanging Lanna paper lantern (โคมล้านนา)
+      ctx.fillStyle = mode === 'parade' ? '#ef4444' : '#fde047';
+      ctx.fillRect(rx + 2, 324, 8, 13);
+      this.drawGlowOrb(ctx, rx + 6, 330, 32, mode === 'parade' ? '239, 68, 68' : '253, 224, 71', 0.35);
     }
 
     if (mode === 'arrival') {
-      this.drawGlowOrb(ctx, 740, 125, 180, '253, 224, 71', 0.45);
-      this.drawSprite(ctx, this.getCh5Sprite('nuea', Math.floor(t * 4) % 4), 240 + p * 170, 415, 0.9, 1, 0, 0.4);
-      this.drawSprite(ctx, this.getCh5Sprite('senior_ploy', 0), 690, 405, 0.88, -1, 0, 0.35);
+      this.drawGlowOrb(ctx, 740, 125, 200, '253, 224, 71', 0.48);
+      this.drawGodRay(ctx, 740, 115, 70, 520, 420, 290, '253, 224, 71', 0.18);
+      this.drawSprite(ctx, this.getCh5Sprite('nuea', Math.floor(t * 4) % 4), 240 + p * 170, 415, 0.9, 1, 0, 0.5, 0.18);
+      this.drawSprite(ctx, this.getCh5Sprite('senior_ploy', 0), 690, 405, 0.88, -1, 0, 0.45, 0.16);
+      this.drawDustMotes(ctx, w, h, t, '253, 224, 71', 16, 0.4);
     } else if (mode === 'parade') {
-      this.drawGlowOrb(ctx, 560 - p * 220, 295, 220, '239, 68, 68', 0.58 + Math.sin(t * 7) * 0.16);
-      this.drawSprite(ctx, this.getCh5Sprite('palanquin_ghost', Math.floor(t * 4) % 4), 760 - p * 340, 405, 0.96, -1, 0, 0.3);
-      this.drawSprite(ctx, this.getCh5Sprite('nuea', 0), 210, 418, 0.88, 1, 0, 0.4);
+      const px = 760 - p * 340;
+      this.drawGlowOrb(ctx, px - 120, 295, 240, '239, 68, 68', 0.62 + Math.sin(t * 7) * 0.16);
+      this.drawSprite(ctx, this.getCh5Sprite('palanquin_ghost', Math.floor(t * 4) % 4), px, 405, 0.98, -1, 0, 0.45, 0.2);
+      this.drawSprite(ctx, this.getCh5Sprite('nuea', 0), 210, 418, 0.88, 1, 0, 0.5, 0.16);
+      this.drawDustMotes(ctx, w, h, t, '248, 113, 113', 24, 0.52);
     } else {
-      this.drawGlowOrb(ctx, 480, 240, 250, '253, 224, 71', 0.62);
-      this.drawSprite(ctx, this.getCh5Sprite('monk_lanna', 0), 290, 406, 0.9, 1, 0, 0.35);
-      this.drawSprite(ctx, this.getCh5Sprite('nuea', 0), 460, 412, 0.9, 1, 0, 0.4);
+      this.drawGlowOrb(ctx, 480, 240, 270, '253, 224, 71', 0.66);
+      this.drawGodRay(ctx, 480, 0, 120, 480, 440, 420, '253, 224, 71', 0.24);
+      this.drawSprite(ctx, this.getCh5Sprite('monk_lanna', 0), 290, 406, 0.9, 1, 0, 0.45, 0.16);
+      this.drawSprite(ctx, this.getCh5Sprite('nuea', 0), 460, 412, 0.9, 1, 0, 0.48, 0.18);
       this.drawSprite(ctx, this.getCh5Sprite('jao_nang', 0), 660, 392 - p * 24, 0.92, -1, 0, 0);
+      this.drawDustMotes(ctx, w, h, t, '254, 240, 138', 22, 0.55);
     }
+    this.drawForegroundFraming(ctx, w, h, p, '#05070c');
   }
 }
