@@ -3,8 +3,8 @@ import { Ch6CharKind, createCh6CharacterTexture } from '../art/Chapter6Sprites';
 import { build25DBananaClump, build25DStreetTree } from './NatureModels';
 import { PostBloomRenderer } from './PostBloom';
 
-export const CH6_MIN_X = -50;
-export const CH6_MAX_X = 50;
+export const CH6_MIN_X = -120;
+export const CH6_MAX_X = 120;
 
 export interface Ch6VillagerRenderState {
   id: 'villager_a' | 'villager_b' | 'villager_c' | 'villager_d';
@@ -126,7 +126,7 @@ export class Chapter6World {
     this.scene.background = new THREE.Color('#161822');
     this.scene.fog = new THREE.FogExp2('#161822', 0.022);
 
-    this.camera = new THREE.PerspectiveCamera(44, window.innerWidth / Math.max(1, window.innerHeight), 0.1, 160);
+    this.camera = new THREE.PerspectiveCamera(44, window.innerWidth / Math.max(1, window.innerHeight), 0.1, 180);
     this.camera.position.set(0, 3.05, 10.6);
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -244,13 +244,14 @@ export class Chapter6World {
     );
 
     const grass = new THREE.Mesh(
-      new THREE.PlaneGeometry(136, 40),
+      new THREE.PlaneGeometry(268, 44),
       new THREE.MeshStandardMaterial({
         map: grassTex,
         normalMap: makeNormalFromCanvas(grassTex, 2.2),
         roughness: 0.94,
       })
     );
+    grassTex.repeat.set(52, 8);
     grass.rotation.x = -Math.PI / 2;
     grass.receiveShadow = true;
     this.scene.add(grass);
@@ -273,8 +274,9 @@ export class Chapter6World {
       1
     );
 
+    dirtTex.repeat.set(38, 1);
     const dirtRoad = new THREE.Mesh(
-      new THREE.PlaneGeometry(78, 4.4),
+      new THREE.PlaneGeometry(182, 4.4),
       new THREE.MeshStandardMaterial({
         map: dirtTex,
         normalMap: makeNormalFromCanvas(dirtTex, 2.8),
@@ -282,7 +284,7 @@ export class Chapter6World {
       })
     );
     dirtRoad.rotation.x = -Math.PI / 2;
-    dirtRoad.position.set(-16, 0.01, 0.35);
+    dirtRoad.position.set(-34, 0.01, 0.35);
     dirtRoad.receiveShadow = true;
     this.scene.add(dirtRoad);
 
@@ -306,8 +308,9 @@ export class Chapter6World {
       1
     );
 
+    stoneTex.repeat.set(18, 1);
     const stonePath = new THREE.Mesh(
-      new THREE.PlaneGeometry(36, 3.8),
+      new THREE.PlaneGeometry(70, 3.8),
       new THREE.MeshStandardMaterial({
         map: stoneTex,
         normalMap: makeNormalFromCanvas(stoneTex, 3.2),
@@ -315,9 +318,32 @@ export class Chapter6World {
       })
     );
     stonePath.rotation.x = -Math.PI / 2;
-    stonePath.position.set(38, 0.012, 0.35);
+    stonePath.position.set(92, 0.012, 0.35);
     stonePath.receiveShadow = true;
     this.scene.add(stonePath);
+
+    // Dark Creek + Wooden Bridge between Market & Bamboo Forest (x = +12 .. +26)
+    const water = new THREE.Mesh(
+      new THREE.PlaneGeometry(16, 28),
+      new THREE.MeshStandardMaterial({ color: '#081b24', roughness: 0.15, metalness: 0.65 })
+    );
+    water.rotation.x = -Math.PI / 2;
+    water.position.set(19, 0.018, 0);
+    const bridgeDeck = new THREE.Mesh(
+      new THREE.BoxGeometry(15.5, 0.18, 3.8),
+      new THREE.MeshStandardMaterial({ color: '#452412', roughness: 0.88 })
+    );
+    bridgeDeck.position.set(19, 0.14, 0.35);
+    bridgeDeck.receiveShadow = true;
+    this.scene.add(water, bridgeDeck);
+    for (let bx = 12; bx <= 26; bx += 2.8) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.95, 0.16), new THREE.MeshStandardMaterial({ color: '#2b180d' }));
+      post.position.set(bx, 0.55, -1.45);
+      this.scene.add(post);
+    }
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(15.5, 0.09, 0.12), new THREE.MeshStandardMaterial({ color: '#3b2010' }));
+    rail.position.set(19, 0.96, -1.45);
+    this.scene.add(rail);
 
     // Moon in sky
     this.moonGroup = new THREE.Group();
@@ -330,10 +356,10 @@ export class Chapter6World {
     this.moonGroup.position.set(18, 12.5, -28);
     this.scene.add(this.moonGroup);
 
-    // Background forested tree line instead of bare flat cones
-    for (let x = -54; x <= 54; x += 6.5) {
+    // Background forested tree line spanning full 240m map
+    for (let x = -124; x <= 124; x += 7.2) {
       const tree = build25DStreetTree({
-        dark: x > 18,
+        dark: x > 26,
         scale: 1.05 + (Math.abs(x * 7) % 3) * 0.25,
       });
       tree.position.set(x, 0, -9.5 - (Math.abs(x) % 3));
@@ -425,18 +451,45 @@ export class Chapter6World {
   }
 
   private buildVillageZone(): void {
-    this.addStiltHouse(-42, -3.7, '#facc15');
-    this.addStiltHouse(-28, -3.9, '#fb923c');
+    // 1. Paddies & Scarecrow (-116 .. -82)
+    const hayMat = new THREE.MeshStandardMaterial({ color: '#a16207', roughness: 0.92 });
+    const woodMat = new THREE.MeshStandardMaterial({ color: '#452412', roughness: 0.88 });
+    [-112, -104, -92].forEach((hx) => {
+      const hay = new THREE.Mesh(new THREE.ConeGeometry(1.15, 1.5, 9), hayMat);
+      hay.position.set(hx, 0.75, -3.6);
+      hay.castShadow = true;
+      this.scene.add(hay);
+    });
+    // Scarecrow at x = -98
+    const scPost = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 2.2, 6), woodMat);
+    scPost.position.set(-98, 1.1, -2.5);
+    const scArm = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.08, 0.08), woodMat);
+    scArm.position.set(-98, 1.75, -2.5);
+    const scHead = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), hayMat);
+    scHead.position.set(-98, 2.15, -2.5);
+    this.scene.add(scPost, scArm, scHead);
+    // Farmer hut + chicken coop at x = -106
+    const coop = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.35, 1.8), woodMat);
+    coop.position.set(-106, 0.68, -2.6);
+    const coopRoof = new THREE.Mesh(new THREE.ConeGeometry(2.0, 0.9, 4), hayMat);
+    coopRoof.rotation.y = Math.PI / 4;
+    coopRoof.position.set(-106, 1.8, -2.6);
+    this.scene.add(coop, coopRoof);
+
+    // 2. Village Stilt Houses (-76, -58 Mor Tham House, -42)
+    this.addStiltHouse(-76, -3.8, '#fb923c');
+    this.addStiltHouse(-58, -3.7, '#facc15');
+    this.addStiltHouse(-42, -3.9, '#fb923c');
 
     this.saiSinMat = new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0.6, side: THREE.DoubleSide });
     const ring = new THREE.Mesh(new THREE.RingGeometry(2.6, 2.88, 36), this.saiSinMat);
     ring.rotation.x = -Math.PI / 2;
-    ring.position.set(-38, 0.03, 0.3);
+    ring.position.set(-52, 0.03, 0.3);
     this.scene.add(ring);
 
     // Bamboo fences & clay water jars
     const fenceMat = new THREE.MeshStandardMaterial({ color: '#6b4f35', roughness: 0.88 });
-    [-47, -34, -21].forEach((fx) => {
+    [-82, -66, -48, -36].forEach((fx) => {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.09, 0.09), fenceMat);
       rail.position.set(fx, 0.72, -2.1);
       const rail2 = rail.clone();
@@ -450,7 +503,7 @@ export class Chapter6World {
     });
 
     const jarMat = new THREE.MeshStandardMaterial({ color: '#7c2d12', roughness: 0.52 });
-    [-45, -44.1, -31.5].forEach((jx) => {
+    [-73, -61, -45.5, -44.6].forEach((jx) => {
       const jar = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), jarMat);
       jar.scale.y = 1.22;
       jar.position.set(jx, 0.45, -1.7);
@@ -458,7 +511,7 @@ export class Chapter6World {
       this.scene.add(jar);
     });
 
-    [-48, -34, -22].forEach((tx, i) => {
+    [-110, -86, -68, -50, -38].forEach((tx, i) => {
       const banana = build25DBananaClump(0.95 + (i % 2) * 0.2);
       banana.position.set(tx, 0, -4.8);
       this.scene.add(banana);
@@ -487,7 +540,7 @@ export class Chapter6World {
     const poleMat = new THREE.MeshStandardMaterial({ color: '#2b190d', roughness: 0.9 });
     const crateMat = new THREE.MeshStandardMaterial({ color: '#854d0e', roughness: 0.82 });
 
-    [-11, -2, 7].forEach((sx, sIdx) => {
+    [-30, -16, -2].forEach((sx, sIdx) => {
       // Corrugated zinc roof supported by 4 real wooden posts!
       const awning = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.12, 3.0), zincMat);
       awning.position.set(sx, 2.75, -2.55);
@@ -556,16 +609,16 @@ export class Chapter6World {
       this.torchLights.push({ light: l, base: 5.8, phase: sx * 0.7 });
     });
 
-    // Spirit Shrine at x = 13.5
+    // Spirit Shrine at x = 8.5
     const shrinePost = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.5, 0.28), new THREE.MeshStandardMaterial({ color: '#d6cbb5' }));
-    shrinePost.position.set(13.5, 0.75, -2.3);
+    shrinePost.position.set(8.5, 0.75, -2.3);
     const shrineTop = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.75, 0.8), new THREE.MeshStandardMaterial({ color: '#fef3c7' }));
-    shrineTop.position.set(13.5, 1.85, -2.3);
+    shrineTop.position.set(8.5, 1.85, -2.3);
     const shrineRoof = new THREE.Mesh(new THREE.ConeGeometry(0.75, 0.65, 4), new THREE.MeshStandardMaterial({ color: '#991b1b' }));
     shrineRoof.rotation.y = Math.PI / 4;
-    shrineRoof.position.set(13.5, 2.52, -2.3);
+    shrineRoof.position.set(8.5, 2.52, -2.3);
     const shrineLight = new THREE.PointLight('#f59e0b', 3.5, 8, 1.4);
-    shrineLight.position.set(13.5, 2.1, -1.8);
+    shrineLight.position.set(8.5, 2.1, -1.8);
     this.scene.add(shrinePost, shrineTop, shrineRoof, shrineLight);
     this.torchLights.push({ light: shrineLight, base: 3.5, phase: 2.1 });
   }
@@ -573,7 +626,7 @@ export class Chapter6World {
   private buildUtilityPoles(): void {
     const poleMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.85 });
     const wireMat = new THREE.MeshBasicMaterial({ color: '#0f172a' });
-    const poles = [-36, -16, 4, 22];
+    const poles = [-90, -68, -46, -24, -2, 10];
 
     poles.forEach((px, idx) => {
       const pole = new THREE.Mesh(new THREE.BoxGeometry(0.22, 5.6, 0.22), poleMat);
@@ -604,72 +657,93 @@ export class Chapter6World {
   }
 
   private buildBambooAndCemeteryZone(): void {
+    // 1. Dense Haunted Bamboo & Takian Forest (+28 .. +56)
     const bMat = new THREE.MeshStandardMaterial({ color: '#2f5233', roughness: 0.72 });
-    for (let bx = 17.5; bx <= 27.5; bx += 2.2) {
+    for (let bx = 28; bx <= 56; bx += 2.6) {
       for (let k = 0; k < 3; k++) {
-        const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 6.2, 6), bMat);
-        stalk.position.set(bx + (k - 1) * 0.25, 3.1, -3.5 + (k % 2) * 0.25);
-        stalk.rotation.z = (k - 1) * 0.08;
+        const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 6.4, 6), bMat);
+        stalk.position.set(bx + (k - 1) * 0.28, 3.2, -3.4 + (k % 2) * 0.35);
+        stalk.rotation.z = (k - 1) * 0.09;
         stalk.castShadow = true;
         this.scene.add(stalk);
       }
     }
-
-    // Cemetery Archway (ซุ้มประตูป่าช้า) at x = 29.5
-    const stoneMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.9 });
-    const leftPillar = new THREE.Mesh(new THREE.BoxGeometry(0.58, 3.9, 0.58), stoneMat);
-    leftPillar.position.set(29.5, 1.95, -1.8);
-    const rightPillar = new THREE.Mesh(new THREE.BoxGeometry(0.58, 3.9, 0.58), stoneMat);
-    rightPillar.position.set(29.5, 1.95, 2.4);
-    const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.55, 5.0), stoneMat);
-    lintel.position.set(29.5, 3.95, 0.3);
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(1.1, 0.9, 4), new THREE.MeshStandardMaterial({ color: '#7f1d1d' }));
-    cap.rotation.y = Math.PI / 4;
-    cap.position.set(29.5, 4.65, 0.3);
-    this.scene.add(leftPillar, rightPillar, lintel, cap);
-
-    // Cemetery Grave Mounds & Markers (+32 .. +44)
-    const dirtMat = new THREE.MeshStandardMaterial({ color: '#27221e', roughness: 0.95 });
-    const markerMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.85 });
-    [33.5, 37, 40.5, 43.5].forEach((gx, idx) => {
-      const mound = new THREE.Mesh(new THREE.SphereGeometry(0.95, 10, 8), dirtMat);
-      mound.scale.set(1.3, 0.38, 0.85);
-      mound.position.set(gx, 0.12, idx % 2 === 0 ? -2.3 : -3.4);
-      const marker = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.05, 0.36), markerMat);
-      marker.position.set(gx - 0.8, 0.52, idx % 2 === 0 ? -2.3 : -3.4);
-      this.scene.add(mound, marker);
-
-      const tLight = new THREE.PointLight('#f97316', 4.2, 9, 1.5);
-      tLight.position.set(gx, 1.4, -1.8);
-      this.scene.add(tLight);
-      this.torchLights.push({ light: tLight, base: 4.2, phase: idx * 1.9 });
+    // Giant Takian Spirit Tree with 7-color cloth at x = +45
+    const takian = build25DStreetTree({ dark: true, scale: 1.55 });
+    takian.position.set(45, 0, -2.9);
+    this.scene.add(takian);
+    ['#ef4444', '#f59e0b', '#22c55e', '#3b82f6'].forEach((c, idx) => {
+      const cloth = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.4, 0.18, 10), new THREE.MeshBasicMaterial({ color: c }));
+      cloth.position.set(45, 1.15 + idx * 0.2, -2.9);
+      this.scene.add(cloth);
     });
 
-    // Detailed Thai Crematorium (เมรุเผาศพ) at x = 47 with stepped stairs, pillars & chofah
+    // 2. Cemetery Archway (ซุ้มประตูป่าช้า) at x = 58
+    const stoneMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.9 });
+    const leftPillar = new THREE.Mesh(new THREE.BoxGeometry(0.58, 3.9, 0.58), stoneMat);
+    leftPillar.position.set(58, 1.95, -1.8);
+    const rightPillar = new THREE.Mesh(new THREE.BoxGeometry(0.58, 3.9, 0.58), stoneMat);
+    rightPillar.position.set(58, 1.95, 2.4);
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.55, 5.0), stoneMat);
+    lintel.position.set(58, 3.95, 0.3);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(1.1, 0.9, 4), new THREE.MeshStandardMaterial({ color: '#7f1d1d' }));
+    cap.rotation.y = Math.PI / 4;
+    cap.position.set(58, 4.65, 0.3);
+    this.scene.add(leftPillar, rightPillar, lintel, cap);
+
+    // 3. Staggered Cemetery Grave Mounds, Tilted Markers & Stupas (+62 .. +92)
+    const dirtMat = new THREE.MeshStandardMaterial({ color: '#27221e', roughness: 0.95 });
+    const markerMat = new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.85 });
+    [63, 68, 72.5, 77, 81.5, 86, 90].forEach((gx, idx) => {
+      const mound = new THREE.Mesh(new THREE.SphereGeometry(0.95, 10, 8), dirtMat);
+      mound.scale.set(1.3, 0.38, 0.85);
+      mound.position.set(gx, 0.12, idx % 2 === 0 ? -2.3 : -3.5);
+      const marker = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.05, 0.36), markerMat);
+      marker.position.set(gx - 0.8, 0.52, idx % 2 === 0 ? -2.3 : -3.5);
+      marker.rotation.z = Math.sin(gx) * 0.14;
+      this.scene.add(mound, marker);
+
+      if (idx % 2 === 0) {
+        const tLight = new THREE.PointLight('#f97316', 4.4, 10, 1.45);
+        tLight.position.set(gx, 1.4, -1.8);
+        this.scene.add(tLight);
+        this.torchLights.push({ light: tLight, base: 4.4, phase: idx * 1.9 });
+      }
+    });
+
+    // 4. Old Cemetery Morgue Shed (โรงเก็บศพ) at x = 96
+    const morgue = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.3, 2.6), new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.9 }));
+    morgue.position.set(96, 1.15, -2.7);
+    const morgueRoof = new THREE.Mesh(new THREE.ConeGeometry(2.9, 1.1, 4), new THREE.MeshStandardMaterial({ color: '#475569' }));
+    morgueRoof.rotation.y = Math.PI / 4;
+    morgueRoof.position.set(96, 2.85, -2.7);
+    this.scene.add(morgue, morgueRoof);
+
+    // 5. Detailed Grand Crematorium (เมรุเผาศพ) at x = 110
     const creamMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.82 });
     const goldRoofMat = new THREE.MeshStandardMaterial({ color: '#b45309', roughness: 0.45, metalness: 0.35 });
-    const base = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.95, 4.8), creamMat);
-    base.position.set(47.2, 0.48, -3.2);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.95, 4.8), creamMat);
+    base.position.set(110, 0.48, -3.2);
     for (let st = 0; st < 4; st++) {
       const step = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.24, 0.45), creamMat);
-      step.position.set(47.2, 0.12 + st * 0.22, -0.35 - st * 0.3);
+      step.position.set(110, 0.12 + st * 0.22, -0.35 - st * 0.3);
       this.scene.add(step);
     }
     const hall = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.5, 3.2), creamMat);
-    hall.position.set(47.2, 2.15, -3.2);
+    hall.position.set(110, 2.15, -3.2);
     [-1.9, 1.9].forEach((px) => {
       const col = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 2.6, 8), creamMat);
-      col.position.set(47.2 + px, 2.15, -1.45);
+      col.position.set(110 + px, 2.15, -1.45);
       this.scene.add(col);
     });
     const roof = new THREE.Mesh(new THREE.ConeGeometry(3.5, 1.7, 4), goldRoofMat);
     roof.rotation.y = Math.PI / 4;
-    roof.position.set(47.2, 4.2, -3.2);
+    roof.position.set(110, 4.2, -3.2);
     const roof2 = new THREE.Mesh(new THREE.ConeGeometry(2.3, 1.1, 4), goldRoofMat);
     roof2.rotation.y = Math.PI / 4;
-    roof2.position.set(47.2, 5.1, -3.2);
+    roof2.position.set(110, 5.1, -3.2);
     const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.38, 2.6, 8), creamMat);
-    spire.position.set(47.2, 6.2, -3.2);
+    spire.position.set(110, 6.2, -3.2);
     this.scene.add(base, hall, roof, roof2, spire);
   }
 
@@ -728,7 +802,7 @@ export class Chapter6World {
     this.scene.add(this.muzzleLight);
 
     this.morThamMesh = this.makeSpriteMesh(this.frames.get('mor_tham')![0], 1.42, 2.15);
-    this.morThamMesh.position.set(-38, 1.08, -0.7);
+    this.morThamMesh.position.set(-52, 1.08, -0.7);
     this.scene.add(this.morThamMesh);
 
     (['villager_a', 'villager_b', 'villager_c', 'villager_d'] as const).forEach((vk) => {
@@ -750,15 +824,16 @@ export class Chapter6World {
   }
 
   private buildAtmosphere(): void {
+    // Mist across bamboo forest & cemetery
     const mistMat = new THREE.MeshBasicMaterial({ color: '#94a3b8', transparent: true, opacity: 0.14, depthWrite: false });
-    for (let i = 0; i < 8; i++) {
-      const mist = new THREE.Mesh(new THREE.PlaneGeometry(14, 2.2), mistMat);
-      mist.position.set(16 + i * 5.2, 0.75, -0.5 + (i % 2) * 0.9);
+    for (let i = 0; i < 16; i++) {
+      const mist = new THREE.Mesh(new THREE.PlaneGeometry(16, 2.2), mistMat);
+      mist.position.set(26 + i * 6.0, 0.75, -0.5 + (i % 2) * 0.9);
       this.mistMeshes.push(mist);
       this.scene.add(mist);
     }
 
-    const count = 90;
+    const count = 180;
     const pos = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
       pos[i * 3] = CH6_MIN_X + Math.random() * (CH6_MAX_X - CH6_MIN_X);
@@ -773,9 +848,9 @@ export class Chapter6World {
     );
     this.scene.add(this.fireflies);
 
-    // Foreground Parallax Silhouettes + Organic Ground Clutter (pebbles, fallen planks, leaves)
+    // Foreground Parallax Silhouettes + Organic Ground Clutter across full 240m map
     const fgMat = new THREE.MeshStandardMaterial({ color: '#070b0a', roughness: 0.98 });
-    for (let fx = -48; fx <= 48; fx += 6.2) {
+    for (let fx = -118; fx <= 118; fx += 6.5) {
       const blade = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.35 + (Math.abs(fx * 5) % 2) * 0.55, 4), fgMat);
       blade.position.set(fx + Math.sin(fx * 2.1) * 1.4, 0.65, 3.45 + (Math.abs(fx * 3) % 0.9));
       blade.rotation.z = Math.sin(fx * 1.7) * 0.22;
@@ -783,7 +858,7 @@ export class Chapter6World {
     }
     const rockMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.92 });
     const leafMat = new THREE.MeshStandardMaterial({ color: '#451a03', roughness: 0.88 });
-    for (let cx = -46; cx <= 46; cx += 3.7) {
+    for (let cx = -115; cx <= 115; cx += 4.5) {
       const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11 + (Math.abs(cx * 3) % 0.12), 0), rockMat);
       rock.position.set(cx + Math.cos(cx) * 0.9, 0.05, -1.5 + Math.sin(cx * 2.3) * 3.1);
       rock.rotation.set(cx, cx * 0.7, 0);
@@ -950,7 +1025,7 @@ export class Chapter6World {
     this.shotgunGroup.position.set(worldX + facing * 0.25 + recoil, 1.15, 0.78);
     this.shotgunGroup.scale.x = facing;
     this.shotgunGroup.rotation.z = this.shootFxTimer > 0 ? facing * 0.2 : 0;
-    this.morThamMesh.scale.x = playerX >= -38 ? 1 : -1;
+    this.morThamMesh.scale.x = playerX >= -52 ? 1 : -1;
 
     if (this.shootFxTimer > 0) {
       this.shootFxTimer = Math.max(0, this.shootFxTimer - dt);

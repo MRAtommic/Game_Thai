@@ -24,7 +24,7 @@ const VILLAGERS: VillagerInfo[] = [
   {
     id: 'villager_a',
     name: 'ป้าสาย (แม่ค้าตลาด)',
-    x: -11.5,
+    x: -29.0,
     facing: 1,
     innocentAct1: [
       'พ่อหนุ่มมาพอดีเลย! ตั้งแต่เมื่อคืนไก่ในเล้าหลังตลาดหายไปตั้งสามตัว เช้านี้ป้าเจอแค่ขนกับรอยเลือดเป็นทางยาวเลยลูก...',
@@ -41,8 +41,8 @@ const VILLAGERS: VillagerInfo[] = [
   {
     id: 'villager_b',
     name: 'ลุงมิ่ง (ชาวนา)',
-    x: -2.0,
-    facing: -1,
+    x: -94.0,
+    facing: 1,
     innocentAct1: [
       'ลุงเพิ่งเดินกลับมาจากคันนาเมื่อกี้ เห็นรอยเท้าแปลกๆ แถวซุ้มประตูป่าช้า... มันไม่ใช่รอยเท้าคนเดินธรรมดา แต่มันเป็นรอยตะกุยสี่ขา!',
       'สมัยลุงยังหนุ่ม เคยเจอผีปอบอาละวาดทีนึง มันชอบสิงคนที่จิตอ่อนแล้วออกหากินตอนพลบค่ำ ระวังตัวไว้เด้อหล่า!',
@@ -58,7 +58,7 @@ const VILLAGERS: VillagerInfo[] = [
   {
     id: 'villager_c',
     name: 'น้าเขียว (สัปเหร่อ)',
-    x: 24.5,
+    x: 56.0,
     facing: -1,
     innocentAct1: [
       'น้าเฝ้าซุ้มป่าช้าอยู่ตรงนี้ตั้งแต่เช้า แต่เมื่อคืนมีหลุมศพใหม่โดนคุ้ยดินจนกระจุย ทั้งที่ไม่มีหมาจรจัดหลงเข้ามาเลย',
@@ -75,7 +75,7 @@ const VILLAGERS: VillagerInfo[] = [
   {
     id: 'villager_d',
     name: 'อีคำ (สาวโรงสี)',
-    x: 8.2,
+    x: -3.5,
     facing: -1,
     innocentAct1: [
       'หนูกลัวจะตายอยู่แล้วพี่! เมื่อคืนตอนตีหนึ่งได้ยินเสียงเคี้ยวกร้วมๆ อยู่ข้างเล้าไก่ พอเปิดไฟดูก็เห็นแค่เงาหลังไวๆ',
@@ -186,7 +186,7 @@ export class Chapter6Engine {
     const hostId = hosts[Math.floor(Math.random() * hosts.length)];
     return {
       gameMinutes: 15 * 60 + 30,
-      x: -24,
+      x: -48,
       sanity: 100,
       flashlightOn: false,
       hostId,
@@ -204,10 +204,10 @@ export class Chapter6Engine {
     this.sound.init();
     this.sound.playUIClick();
     this.state = this.createNewState();
-    this.pheePopX = 36;
+    this.pheePopX = 76;
     this.act2Triggered = false;
     this.phase2Triggered = false;
-    this.introSweepTimer = 4.2;
+    this.introSweepTimer = 4.8;
     this.saveGame();
     this.beginPlay();
     this.sound.playPheePopGrowl();
@@ -424,7 +424,7 @@ export class Chapter6Engine {
       return null;
     }
 
-    if (Math.abs(x - -42) < 2.2) {
+    if (Math.abs(x - -58) < 2.2) {
       return {
         label: 'ขึ้นบันไดเข้าเรือนหมอธรรม',
         run: () => {
@@ -436,7 +436,19 @@ export class Chapter6Engine {
       };
     }
 
-    if (Math.abs(x - 41.5) < 2.2 && !this.state.cluesFound.includes('ammo_cemetery')) {
+    if (Math.abs(x - 96) < 2.4 && !this.state.cluesFound.includes('ammo_morgue')) {
+      return {
+        label: 'ค้นโรงเก็บศพเก่าป่าช้า (รับกระสุนลูกซอง +6 นัด)',
+        run: () => {
+          this.state.cluesFound.push('ammo_morgue');
+          this.state.shotgunReserve += 6;
+          this.sound.playPickup();
+          this.showToast('🔫 ค้นโรงเก็บศพพบกระสุนลูกซองอาคม +6 นัด!');
+        },
+      };
+    }
+
+    if (Math.abs(x - 84) < 2.2 && !this.state.cluesFound.includes('ammo_cemetery')) {
       return {
         label: 'เก็บกระสุนลูกซองตกข้างหลุมศพ (+6 นัด)',
         run: () => {
@@ -448,7 +460,7 @@ export class Chapter6Engine {
       };
     }
 
-    if (Math.abs(x - -38) < 2.4) {
+    if (Math.abs(x - -52) < 2.4) {
       return {
         label: this.state.transformed ? 'ขอข้าวสารเสกเพิ่มในวงสายสิญจน์' : 'คุยกับหมอธรรม / ชี้ตัวผู้ต้องสงสัยผีปอบ',
         run: () => this.interactMorTham(),
@@ -457,8 +469,10 @@ export class Chapter6Engine {
 
     if (this.state.transformed) {
       for (const spot of [
-        { x: -31.5, name: 'ตุ่มน้ำหลังบ้าน' },
-        { x: 22.5, name: 'กอไผ่ป่าช้า' },
+        { x: -61, name: 'ตุ่มน้ำหลังเรือนหมอธรรม' },
+        { x: -45, name: 'ตุ่มน้ำกลางบ้านดง' },
+        { x: 42, name: 'กอไผ่ดงตะเคียน' },
+        { x: 75, name: 'หลังเจดีย์อัฐิป่าช้า' },
       ]) {
         if (Math.abs(x - spot.x) < 2.0) {
           return {
@@ -492,9 +506,10 @@ export class Chapter6Engine {
     }
 
     const clues = [
-      { id: 'claw_market', x: -7, label: 'ตรวจรอยเล็บและคราบเลือดข้างตลาด', desc: 'พบรอยเล็บยาว 4 นิ้วขูดบนโต๊ะไม้ พร้อมกลิ่นคาวเลือดสด!' },
-      { id: 'organs_bamboo', x: 21, label: 'ตรวจพุ่มไม้ในป่าไผ่', desc: 'พบเศษเครื่องในไก่สดๆ ถูกฉีกทิ้งไว้กลางป่าไผ่!' },
-      { id: 'grave_cemetery', x: 37, label: 'ตรวจหลุมศพถูกขุดในป่าช้า', desc: 'ดินหน้าหลุมศพถูกคุ้ยด้วยมือเปล่า รอยเท้ามุ่งกลับเข้าหมู่บ้าน!' },
+      { id: 'coop_paddy', x: -106, label: 'ตรวจเล้าไก่ที่ถูกฉีกท้ายทุ่งนา', desc: 'เล้าไก่พังยับเยิน มีรอยเล็บสี่ขาและกองขนเปื้อนเลือดสด!' },
+      { id: 'claw_market', x: -16, label: 'ตรวจรอยเล็บและคราบเลือดข้างตลาด', desc: 'พบรอยเล็บยาว 4 นิ้วขูดบนโต๊ะไม้ พร้อมกลิ่นคาวเลือดสด!' },
+      { id: 'organs_bamboo', x: 45, label: 'ตรวจโคนต้นตะเคียนกลางป่าไผ่', desc: 'พบเศษเครื่องในไก่สดๆ ถูกฉีกทิ้งไว้ข้างต้นตะเคียน!' },
+      { id: 'grave_cemetery', x: 77, label: 'ตรวจหลุมศพถูกขุดในป่าช้า', desc: 'ดินหน้าหลุมศพถูกคุ้ยด้วยมือเปล่า รอยเท้ามุ่งกลับเข้าหมู่บ้าน!' },
     ];
     for (const c of clues) {
       if (Math.abs(x - c.x) < 2.2 && !this.state.cluesFound.includes(c.id)) {
@@ -694,14 +709,28 @@ export class Chapter6Engine {
     this.hudWeather.textContent = this.state.transformed ? 'ลมป่าช้า' : 'แดดอ่อน';
     const x = this.state.x;
     this.hudLocation.textContent =
-      x < -18 ? 'ศาลาหมอธรรม & เรือนไม้' : x < 16 ? 'ตลาดเย็นบ้านดง' : x < 30 ? 'ป่าไผ่ & ซุ้มป่าช้า' : 'ป่าช้า & เมรุเผาศพ';
+      this.insideRoom === 'mor_tham_house'
+        ? 'ในเรือนหมอธรรม'
+        : x < -82
+          ? 'ทุ่งนาท้ายหมู่บ้าน'
+          : x < -36
+            ? 'ซอยเรือนไม้ & ศาลาหมอธรรม'
+            : x < 12
+              ? 'ตลาดเย็น & ศาลเจ้าที่'
+              : x < 26
+                ? 'สะพานไม้ข้ามคลองมืด'
+                : x < 58
+                  ? 'ป่าไผ่ & ดงตะเคียน'
+                  : x < 94
+                    ? 'ป่าช้าโบราณบ้านดง'
+                    : 'โรงเก็บศพ & เมรุเผาศพ';
     this.hudSanityVal.textContent = `${Math.round(this.state.sanity)}%`;
     this.hudSanityFill.style.width = `${this.state.sanity}%`;
     this.hudSanityFill.style.background = this.state.sanity > 55 ? '#679c77' : this.state.sanity > 25 ? '#c99746' : '#b83b3b';
 
     if (!this.state.transformed) {
-      this.hudQuest.textContent = `สืบหาผีปอบก่อนค่ำ (เบาะแส ${this.state.cluesFound.length}/3) • กด [T] เร่งเวลาค่ำ`;
-      this.hudNav.textContent = 'คุยชาวบ้าน [E] แล้วไปชี้ตัวที่หมอธรรม (ซ้ายสุด x=-38)';
+      this.hudQuest.textContent = `สืบหาผีปอบในแมป 240m (เบาะแส ${this.state.cluesFound.length}/4) • [T] เร่งค่ำ`;
+      this.hudNav.textContent = 'คุยชาวบ้าน [E] ตั้งแต่ทุ่งนา (-94) ถึงป่าช้า (+56) แล้วชี้ตัวที่หมอธรรม (x=-52)';
     } else {
       const dx = this.pheePopX - this.state.x;
       this.hudQuest.textContent = `🩸 ปราบผีปอบ! (HP: ${this.state.pheePopHp}) • กด [G] ยิงลูกซอง | [Q] ข้าวสารเสก (${this.state.holyCharms})`;
@@ -725,8 +754,8 @@ export class Chapter6Engine {
     let targetFov: number | undefined;
     if (this.introSweepTimer > 0) {
       this.introSweepTimer = Math.max(0, this.introSweepTimer - dt);
-      const t = 1 - this.introSweepTimer / 4.2;
-      camOverrideX = 44 - t * 68;
+      const t = 1 - this.introSweepTimer / 4.8;
+      camOverrideX = 108 - t * 156;
       targetFov = 37;
       if (this.introSweepTimer <= 0) {
         this.startDialogue([
@@ -763,7 +792,7 @@ export class Chapter6Engine {
         this.stepTimer -= dt;
         if (this.stepTimer <= 0) {
           this.stepTimer = sprint ? 0.28 : 0.42;
-          const surf = this.insideRoom === 'mor_tham_house' ? 'wood' : this.state.x > 28 ? 'stone' : 'dirt';
+          const surf = this.insideRoom === 'mor_tham_house' ? 'wood' : this.state.x > 58 ? 'stone' : 'dirt';
           this.sound.playFootstep(surf as 'wood' | 'concrete' | 'wet');
         }
       } else {
@@ -830,12 +859,12 @@ export class Chapter6Engine {
           this.dogHowlCd = 13;
           this.sound.playDogHowl();
         }
-        const inSaiSin = this.saiSinUsesLeft > 0 && Math.abs(this.state.x - -38) < 2.8;
-        if (inSaiSin && Math.abs(this.pheePopX - -38) < 4.2) {
+        const inSaiSin = this.saiSinUsesLeft > 0 && Math.abs(this.state.x - -52) < 2.8;
+        if (inSaiSin && Math.abs(this.pheePopX - -52) < 4.2) {
           this.world.triggerSaiSinFlash();
           this.pheePopStunTimer = 1.4;
           this.pheePopAiState = 'stalk';
-          this.pheePopX = -31;
+          this.pheePopX = -43;
           this.saiSinUsesLeft -= 1;
           if (this.saiSinUsesLeft <= 0) {
             this.saiSinBreakTimer = 18;
