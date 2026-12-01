@@ -94,16 +94,15 @@ export class Chapter6Engine {
 
   // Shared HUD DOM
   private hudLayer = document.getElementById('hud-top')!;
-  private hudFloor = document.getElementById('hud-floor')!;
   private hudLocation = document.getElementById('hud-location')!;
   private hudClock = document.getElementById('hud-clock')!;
   private hudPeriod = document.getElementById('hud-period')!;
   private hudWeather = document.getElementById('hud-weather')!;
   private hudSanityVal = document.getElementById('hud-sanity-val')!;
   private hudSanityFill = document.getElementById('hud-sanity-fill')!;
-  private hudQuest = document.getElementById('hud-quest-text')!;
-  private hudNav = document.getElementById('hud-nav-hint')!;
-  private hudExtra = document.getElementById('hud-extra-stats')!;
+  private hudQuest = document.getElementById('hud-quest')!;
+  private hudNav = document.getElementById('hud-nav')!;
+  private hudExtra = document.getElementById('hud-extra');
   private btnFlashlight = document.getElementById('btn-flashlight')!;
   private interactPrompt = document.getElementById('interact-prompt')!;
   private interactLabel = document.getElementById('interact-label')!;
@@ -118,7 +117,7 @@ export class Chapter6Engine {
   private dSpeaker = document.getElementById('dialogue-speaker')!;
   private dRole = document.getElementById('dialogue-role')!;
   private dText = document.getElementById('dialogue-text')!;
-  private dNext = document.getElementById('dialogue-next')!;
+  private dNext = document.getElementById('dialogue-continue')!;
   private touchMoveDir: -1 | 0 | 1 = 0;
   private dialogueActive = false;
 
@@ -179,8 +178,7 @@ export class Chapter6Engine {
     document.getElementById('title-screen')?.classList.add('hidden');
     document.getElementById('ending-screen')?.classList.add('hidden');
     this.hudLayer.classList.remove('hidden');
-    this.hudExtra.classList.remove('hidden');
-    this.hudFloor.textContent = 'บทที่ 6 • หมู่บ้านและป่าช้าบ้านดง';
+    this.hudExtra?.classList.remove('hidden');
     this.invBar.innerHTML = '';
     this.chaseBanner.classList.add('hidden');
     this.running = true;
@@ -518,7 +516,9 @@ export class Chapter6Engine {
       this.hudQuest.textContent = `🩸 ปราบผีปอบ! (HP: ${this.state.pheePopHp}) • กด [G] ยิงลูกซอง | [Q] ข้าวสารเสก (${this.state.holyCharms})`;
       this.hudNav.textContent = Math.abs(dx) < 4 ? '🔥 ผีปอบอยู่ใกล้!' : dx < 0 ? '⬅️ ผีปอบอยู่ทางซ้าย' : '➡️ ผีปอบอยู่ทางขวา';
     }
-    this.hudExtra.textContent = `🔫 ลูกซอง: ${this.state.shotgunMag}/6 (สำรอง ${this.state.shotgunReserve}) • ✨ ข้าวสารเสก: ${this.state.holyCharms} • 🏃 ${Math.round(this.stamina)}%`;
+    if (this.hudExtra) {
+      this.hudExtra.textContent = `🔫 ลูกซอง: ${this.state.shotgunMag}/6 (สำรอง ${this.state.shotgunReserve}) • ✨ ข้าวสารเสก: ${this.state.holyCharms} • 🏃 ${Math.round(this.stamina)}%`;
+    }
   }
 
   private loop(now: number): void {
