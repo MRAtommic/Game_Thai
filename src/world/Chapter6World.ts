@@ -145,7 +145,9 @@ export class Chapter6World {
     this.dirLight.position.set(14, 18, 10);
     this.dirLight.castShadow = true;
     this.dirLight.shadow.mapSize.set(1024, 1024);
-    this.scene.add(this.ambientLight, this.hemiLight, this.dirLight);
+    const rimLight = new THREE.DirectionalLight('#93c5fd', 0.45);
+    rimLight.position.set(-10, 12, -12);
+    this.scene.add(this.ambientLight, this.hemiLight, this.dirLight, rimLight);
 
     this.flashlight = new THREE.SpotLight('#fef3c7', 46, 26, Math.PI / 5.2, 0.55, 1.05);
     this.flashlight.castShadow = true;

@@ -149,52 +149,124 @@ export function drawCh6CharacterCanvas(kind: Ch6CharKind, frame = 0): HTMLCanvas
     return c;
   }
 
-  const palettes: Record<Exclude<Ch6CharKind, 'phee_pop'>, { skin: string; shirt: string; pants: string; hair: string; hat?: string }> = {
-    hunter: { skin: '#d8a278', shirt: '#1e3a2f', pants: '#1c1917', hair: '#09090b' },
-    mor_tham: { skin: '#c68e66', shirt: '#f8fafc', pants: '#334155', hair: '#cbd5e1' },
-    villager_a: { skin: '#d29b70', shirt: '#991b1b', pants: '#1e293b', hair: '#1c1917' },
-    villager_b: { skin: '#dfa97e', shirt: '#b45309', pants: '#172554', hair: '#0f172a', hat: '#d4a373' },
-    villager_c: { skin: '#c98e62', shirt: '#1d4ed8', pants: '#1c1917', hair: '#334155' },
-    villager_d: { skin: '#e0ad86', shirt: '#7e22ce', pants: '#18181b', hair: '#1c1917' },
+  const palettes: Record<
+    Exclude<Ch6CharKind, 'phee_pop'>,
+    { skin: string; shirt: string; shirtDark: string; pants: string; hair: string; hat?: string; sarong?: boolean; sash?: string }
+  > = {
+    hunter: { skin: '#dfa97e', shirt: '#1e3a2f', shirtDark: '#0f1f19', pants: '#1c1917', hair: '#09090b', sash: '#b45309' },
+    mor_tham: { skin: '#c68e66', shirt: '#f1f5f9', shirtDark: '#cbd5e1', pants: '#334155', hair: '#cbd5e1', sash: '#eab308' },
+    villager_a: { skin: '#d29b70', shirt: '#991b1b', shirtDark: '#450a0a', pants: '#1e293b', hair: '#1c1917', sarong: true },
+    villager_b: { skin: '#dfa97e', shirt: '#b45309', shirtDark: '#78350f', pants: '#172554', hair: '#0f172a', hat: '#d4a373', sash: '#dc2626' },
+    villager_c: { skin: '#c98e62', shirt: '#1d4ed8', shirtDark: '#1e3a8a', pants: '#1c1917', hair: '#334155' },
+    villager_d: { skin: '#e0ad86', shirt: '#7e22ce', shirtDark: '#4c1d95', pants: '#18181b', hair: '#1c1917', sarong: true },
   };
   const pal = palettes[kind];
 
-  // Legs
-  ctx.fillStyle = pal.pants;
-  ctx.fillRect(cx - 14 + stride * 0.4, 124, 11, 52);
-  ctx.fillRect(cx + 3 - stride * 0.4, 124, 11, 52);
-  ctx.fillStyle = '#09090b';
-  ctx.fillRect(cx - 16 + stride * 0.4, 173, 14, 7);
-  ctx.fillRect(cx + 2 - stride * 0.4, 173, 14, 7);
+  // Legs / Sarong + Boots
+  if (pal.sarong) {
+    const sg = ctx.createLinearGradient(cx - 18, 124, cx + 18, 172);
+    sg.addColorStop(0, pal.shirtDark);
+    sg.addColorStop(1, '#09090b');
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.roundRect(cx - 17, 124, 34, 48, 4);
+    ctx.fill();
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - 16, 162);
+    ctx.lineTo(cx + 16, 162);
+    ctx.stroke();
+    ctx.fillStyle = pal.skin;
+    ctx.fillRect(cx - 11 + stride * 0.3, 170, 8, 8);
+    ctx.fillRect(cx + 3 - stride * 0.3, 170, 8, 8);
+  } else {
+    ctx.fillStyle = pal.pants;
+    ctx.beginPath();
+    ctx.roundRect(cx - 15 + stride * 0.4, 124, 12, 50, 4);
+    ctx.roundRect(cx + 3 - stride * 0.4, 124, 12, 50, 4);
+    ctx.fill();
+    ctx.fillStyle = '#09090b';
+    ctx.beginPath();
+    ctx.roundRect(cx - 17 + stride * 0.4, 170, 16, 9, 3);
+    ctx.roundRect(cx + 1 - stride * 0.4, 170, 16, 9, 3);
+    ctx.fill();
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(cx - 16 + stride * 0.4, 176, 14, 2.5);
+    ctx.fillRect(cx + 2 - stride * 0.4, 176, 14, 2.5);
+  }
 
-  // Torso
-  ctx.fillStyle = pal.shirt;
+  // Sleeves + Arms
+  ctx.fillStyle = pal.shirtDark;
   ctx.beginPath();
-  ctx.roundRect(cx - 20, 74 + bob, 40, 54, 8);
+  ctx.roundRect(cx - 27, 78 + bob, 9, 24, 4);
+  ctx.roundRect(cx + 18, 78 + bob, 9, 24, 4);
+  ctx.fill();
+  ctx.fillStyle = pal.skin;
+  ctx.beginPath();
+  ctx.roundRect(cx - 26, 98 + bob, 7, 18, 3);
+  ctx.roundRect(cx + 19, 98 + bob, 7, 18, 3);
+  ctx.fill();
+
+  // Shaded Torso + Collar + Belt
+  const tg = ctx.createLinearGradient(cx - 20, 74 + bob, cx + 20, 128 + bob);
+  tg.addColorStop(0, pal.shirt);
+  tg.addColorStop(1, pal.shirtDark);
+  ctx.fillStyle = tg;
+  ctx.beginPath();
+  ctx.roundRect(cx - 20, 74 + bob, 40, 54, 9);
   ctx.fill();
   ctx.strokeStyle = '#09090b';
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  if (kind === 'mor_tham') {
-    // White ritual sash (ผ้าขาวม้า/สไบพาดบ่า)
-    ctx.fillStyle = '#fde047';
+  // Collar V-neck
+  ctx.fillStyle = pal.skin;
+  ctx.beginPath();
+  ctx.moveTo(cx - 7, 74 + bob);
+  ctx.lineTo(cx, 84 + bob);
+  ctx.lineTo(cx + 7, 74 + bob);
+  ctx.closePath();
+  ctx.fill();
+
+  if (kind === 'hunter') {
+    // Shotgun shell bandolier across chest + tactical pockets
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 6;
     ctx.beginPath();
-    ctx.moveTo(cx - 18, 76 + bob);
-    ctx.lineTo(cx + 16, 124 + bob);
-    ctx.lineTo(cx + 20, 118 + bob);
+    ctx.moveTo(cx - 16, 78 + bob);
+    ctx.lineTo(cx + 16, 118 + bob);
+    ctx.stroke();
+    for (let s = 0; s < 4; s++) {
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(cx - 12 + s * 7.5, 83 + s * 8.5 + bob, 3.5, 6);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(cx - 12 + s * 7.5, 88 + s * 8.5 + bob, 3.5, 2);
+    }
+  } else if (pal.sash) {
+    ctx.fillStyle = pal.sash;
+    ctx.beginPath();
+    ctx.moveTo(cx - 17, 76 + bob);
+    ctx.lineTo(cx + 15, 124 + bob);
+    ctx.lineTo(cx + 19, 118 + bob);
     ctx.lineTo(cx - 10, 74 + bob);
     ctx.closePath();
     ctx.fill();
   }
 
-  // Arms
-  ctx.fillStyle = pal.skin;
-  ctx.fillRect(cx - 26, 80 + bob, 8, 36);
-  ctx.fillRect(cx + 18, 80 + bob, 8, 36);
+  // Belt & brass buckle
+  ctx.fillStyle = '#1c1917';
+  ctx.fillRect(cx - 19, 120 + bob, 38, 5);
+  ctx.fillStyle = '#eab308';
+  ctx.fillRect(cx - 4, 119 + bob, 8, 7);
 
-  // Head
-  ctx.fillStyle = pal.skin;
+  // Neck & Radial-shaded Head
+  ctx.fillStyle = '#b9835b';
+  ctx.fillRect(cx - 6, 65 + bob, 12, 12);
+  const hg = ctx.createRadialGradient(cx - 4, 48 + bob, 4, cx, 52 + bob, 20);
+  hg.addColorStop(0, pal.skin);
+  hg.addColorStop(1, '#a97450');
+  ctx.fillStyle = hg;
   ctx.beginPath();
   ctx.arc(cx, 52 + bob, 18, 0, Math.PI * 2);
   ctx.fill();
@@ -202,11 +274,18 @@ export function drawCh6CharacterCanvas(kind: Ch6CharKind, frame = 0): HTMLCanvas
   ctx.lineWidth = 2;
   ctx.stroke();
 
-  // Hair / Straw Hat
+  // Layered Hair + Bangs
   ctx.fillStyle = pal.hair;
   ctx.beginPath();
   ctx.arc(cx, 46 + bob, 19, Math.PI * 0.9, Math.PI * 2.1);
   ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(cx - 16, 44 + bob);
+  ctx.quadraticCurveTo(cx - 6, 37 + bob, cx + 2, 44 + bob);
+  ctx.quadraticCurveTo(cx + 9, 36 + bob, cx + 17, 44 + bob);
+  ctx.closePath();
+  ctx.fill();
+
   if (pal.hat) {
     ctx.fillStyle = pal.hat;
     ctx.beginPath();
@@ -215,12 +294,32 @@ export function drawCh6CharacterCanvas(kind: Ch6CharKind, frame = 0): HTMLCanvas
     ctx.fillRect(cx - 14, 24 + bob, 28, 14);
   }
 
-  // Eyes
-  ctx.fillStyle = '#09090b';
+  // Detailed Eyes, Eyebrows & Mouth
+  ctx.strokeStyle = '#09090b';
+  ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.arc(cx - 6, 52 + bob, 2.2, 0, Math.PI * 2);
-  ctx.arc(cx + 6, 52 + bob, 2.2, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.moveTo(cx - 10, 46 + bob);
+  ctx.lineTo(cx - 3, 47 + bob);
+  ctx.moveTo(cx + 3, 47 + bob);
+  ctx.lineTo(cx + 10, 46 + bob);
+  ctx.stroke();
+
+  [-6.5, 6.5].forEach((ex) => {
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.ellipse(cx + ex, 51 + bob, 3.2, 2.3, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#09090b';
+    ctx.beginPath();
+    ctx.arc(cx + ex, 51 + bob, 1.7, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.strokeStyle = '#7c2d12';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(cx - 4, 60 + bob);
+  ctx.lineTo(cx + 4, 60 + bob);
+  ctx.stroke();
 
   return c;
 }
