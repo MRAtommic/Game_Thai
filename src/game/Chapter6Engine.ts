@@ -1,4 +1,5 @@
 import { SoundEngine } from '../audio/SoundEngine';
+import { speakDialogueLine, stopVoiceActing } from '../audio/VoiceActor';
 import { CH6_MAX_X, CH6_MIN_X, Ch6VillagerRenderState, Chapter6World } from '../world/Chapter6World';
 
 const CH6_SAVE_KEY = 'reuan_chan_ch6_save_v1';
@@ -87,6 +88,10 @@ export class Chapter6Engine {
   private pheePopX = 36;
   private pheePopStunTimer = 0;
   private pheePopAttackCd = 0;
+  private pheePopAiState: 'stalk' | 'telegraph' | 'pounce' = 'stalk';
+  private pheePopAiTimer = 0;
+  private hitstopTimer = 0;
+  private isHiding = false;
   private shootCooldown = 0;
   private reloadTimer = 0;
   private dogHowlCd = 0;
@@ -181,6 +186,16 @@ export class Chapter6Engine {
     this.hudExtra?.classList.remove('hidden');
     this.invBar.innerHTML = '';
     this.chaseBanner.classList.add('hidden');
+    const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth <= 900;
+    const tShoot = document.getElementById('touch-shoot');
+    if (tShoot) {
+      tShoot.textContent = '🔫 ยิง [G]';
+      tShoot.classList.toggle('hidden', !isTouch);
+    }
+    if (isTouch) {
+      document.getElementById('mobile-controls')?.classList.remove('hidden');
+      document.getElementById('touch-flashlight')?.classList.remove('hidden');
+    }
     this.running = true;
     this.lastTime = performance.now();
     this.updateHUD();
@@ -256,6 +271,7 @@ export class Chapter6Engine {
     this.dNext.addEventListener('click', () => this.closeDialogue(), sig);
     document.getElementById('btn-exit-game')?.addEventListener('click', () => this.onExitToMenu(), sig);
     document.getElementById('touch-shoot')?.addEventListener('click', () => this.shootShotgun(), sig);
+    document.getElementById('touch-flashlight')?.addEventListener('click', () => this.toggleFlashlight(), sig);
     document.getElementById('touch-interact')?.addEventListener('click', () => this.tryInteract(), sig);
     document.getElementById('touch-left')?.addEventListener('touchstart', () => (this.touchMoveDir = -1), sig);
     document.getElementById('touch-left')?.addEventListener('touchend', () => (this.touchMoveDir = 0), sig);
@@ -269,9 +285,11 @@ export class Chapter6Engine {
     this.dRole.textContent = role;
     this.dText.textContent = text;
     this.dialogueOverlay.classList.remove('hidden');
+    void speakDialogueLine(speaker, text);
   }
 
   private closeDialogue(): void {
+    stopVoiceActing();
     this.dialogueActive = false;
     this.dialogueOverlay.classList.add('hidden');
   }
@@ -309,6 +327,23 @@ export class Chapter6Engine {
         label: this.state.transformed ? 'ขอข้าวสารเสกเพิ่มในวงสายสิญจน์' : 'คุยกับหมอธรรม / ชี้ตัวผู้ต้องสงสัยผีปอบ',
         run: () => this.interactMorTham(),
       };
+    }
+
+    if (this.state.transformed) {
+      for (const spot of [
+        { x: -31.5, name: 'ตุ่มน้ำหลังบ้าน' },
+        { x: 22.5, name: 'กอไผ่ป่าช้า' },
+      ]) {
+        if (Math.abs(x - spot.x) < 2.0) {
+          return {
+            label: this.isHiding ? `ออกจากที่ซ่อน (${spot.name})` : `ซ่อนตัวหลัง${spot.name} (หลบผีปอบ)`,
+            run: () => {
+              this.isHiding = !this.isHiding;
+              this.showToast(this.isHiding ? `ซ่อนตัวหลัง${spot.name} — เงียบไว้!` : 'ก้าวออกจากที่ซ่อนแล้ว!');
+            },
+          };
+        }
+      }
     }
 
     if (!this.state.transformed) {
@@ -423,16 +458,23 @@ export class Chapter6Engine {
     if (this.state.transformed && inFront && Math.abs(dx) <= 14.5) {
       this.world.triggerShotgunBlast(this.state.x, this.facing, this.pheePopX);
       this.sound.playZombieHit();
-      const dmg = Math.abs(dx) <= 6.2 ? 2 : 1;
+      const counterBonus = this.pheePopAiState === 'pounce' || this.pheePopAiState === 'telegraph' ? 1 : 0;
+      const dmg = (Math.abs(dx) <= 6.2 ? 2 : 1) + counterBonus;
       this.state.pheePopHp = Math.max(0, this.state.pheePopHp - dmg);
       const push = dx >= 0 ? 1 : -1;
-      this.pheePopX = Math.max(CH6_MIN_X + 3, Math.min(CH6_MAX_X - 3, this.pheePopX + push * 4.5));
-      this.pheePopStunTimer = 0.9;
+      this.pheePopX = Math.max(CH6_MIN_X + 3, Math.min(CH6_MAX_X - 3, this.pheePopX + push * 5.2));
+      this.pheePopStunTimer = 1.05;
+      this.pheePopAiState = 'stalk';
+      this.hitstopTimer = 0.045;
 
       if (this.state.pheePopHp <= 0) {
         this.victoryBanishPheePop();
       } else {
-        this.showToast(`💥 ลูกซองเข้าเต็มอกผีปอบ! (-${dmg} HP, เหลือ ${this.state.pheePopHp})`);
+        this.showToast(
+          counterBonus > 0
+            ? `💥 ยิงสวนกลางอากาศเต็มๆ! (-${dmg} HP, เหลือ ${this.state.pheePopHp})`
+            : `💥 ลูกซองเข้าเต็มอกผีปอบ! (-${dmg} HP, เหลือ ${this.state.pheePopHp})`
+        );
       }
     } else {
       this.world.triggerShotgunBlast(this.state.x, this.facing);
@@ -525,6 +567,11 @@ export class Chapter6Engine {
     const dt = Math.min(0.05, (now - this.lastTime) / 1000);
     this.lastTime = now;
 
+    if (this.hitstopTimer > 0) {
+      this.hitstopTimer = Math.max(0, this.hitstopTimer - dt);
+      return;
+    }
+
     if (!this.dialogueActive && !this.modalOpen) {
       const moveL = this.codes.has('KeyA') || this.codes.has('ArrowLeft') || this.touchMoveDir === -1;
       const moveR = this.codes.has('KeyD') || this.codes.has('ArrowRight') || this.touchMoveDir === 1;
@@ -534,6 +581,7 @@ export class Chapter6Engine {
       if (moveR) dir += 1;
       const isMoving = dir !== 0;
       if (isMoving) {
+        if (this.isHiding) this.isHiding = false;
         this.facing = dir > 0 ? 1 : -1;
         const speed = sprint ? 7.2 : 4.8;
         this.state.x = Math.max(CH6_MIN_X, Math.min(CH6_MAX_X, this.state.x + dir * speed * dt));
@@ -572,7 +620,7 @@ export class Chapter6Engine {
         this.eyesFlared = false;
       }
 
-      // Phee Pop 4-legged chase AI at night
+      // Phee Pop Stalk -> Telegraph -> Pounce AI at night
       if (this.state.transformed) {
         if (this.dogHowlCd <= 0) {
           this.dogHowlCd = 13;
@@ -582,14 +630,41 @@ export class Chapter6Engine {
         if (inSaiSin && Math.abs(this.pheePopX - -38) < 4.2) {
           this.world.triggerSaiSinFlash();
           this.pheePopStunTimer = 1.4;
+          this.pheePopAiState = 'stalk';
           this.pheePopX = -31;
           this.showToast('✨ วงสายสิญจน์ศาลาหมอธรรมส่องแสงขวางผีปอบไว้!');
         } else if (this.pheePopStunTimer <= 0) {
           const pDir = this.state.x >= this.pheePopX ? 1 : -1;
-          this.pheePopX += pDir * 3.45 * dt;
-          if (Math.abs(this.pheePopX - this.state.x) < 1.05 && this.pheePopAttackCd <= 0) {
+          const distToPlayer = Math.abs(this.pheePopX - this.state.x);
+          if (this.isHiding) {
+            this.pheePopAiState = 'stalk';
+            this.pheePopX += Math.sin(now * 0.002) * 1.6 * dt;
+          } else if (this.pheePopAiState === 'stalk') {
+            this.pheePopX += pDir * 2.55 * dt;
+            if (distToPlayer < 6.4) {
+              this.pheePopAiState = 'telegraph';
+              this.pheePopAiTimer = 0.65;
+              this.sound.playScare();
+              this.showToast('👁️ ผีปอบหมอบเตรียมกระโจน! กด [G] ยิงสวนหรือวิ่งหนี!', true);
+            }
+          } else if (this.pheePopAiState === 'telegraph') {
+            this.pheePopAiTimer -= dt;
+            if (this.pheePopAiTimer <= 0) {
+              this.pheePopAiState = 'pounce';
+              this.pheePopAiTimer = 0.65;
+            }
+          } else if (this.pheePopAiState === 'pounce') {
+            this.pheePopX += pDir * 5.85 * dt;
+            this.pheePopAiTimer -= dt;
+            if (this.pheePopAiTimer <= 0) {
+              this.pheePopAiState = 'stalk';
+            }
+          }
+
+          if (!this.isHiding && Math.abs(this.pheePopX - this.state.x) < 1.05 && this.pheePopAttackCd <= 0) {
             this.pheePopAttackCd = 2.0;
             this.pheePopStunTimer = 1.05;
+            this.pheePopAiState = 'stalk';
             // Rebound Phee Pop away after lunging so she never glues to the player!
             const awayDir = this.pheePopX >= this.state.x ? 1 : -1;
             this.pheePopX = Math.max(CH6_MIN_X + 2, Math.min(CH6_MAX_X - 2, this.state.x + awayDir * 4.8));
@@ -610,6 +685,9 @@ export class Chapter6Engine {
           }
         }
       }
+
+      const period = this.state.gameMinutes >= 18 * 60 + 30 ? 'night' : 'evening';
+      this.sound.updateAmbience(dt, 'windy', period, this.state.sanity, 0, this.state.transformed && !this.isHiding, true);
 
       const nearest = this.getNearestAction();
       if (nearest) {

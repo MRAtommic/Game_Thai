@@ -64,6 +64,13 @@ export class Chapter6World {
   private muzzleLight!: THREE.PointLight;
   private shootFxTimer = 0;
 
+  // Gunplay VFX: ejecting shell, gunsmoke, blood/holy hit sparks
+  private shellMesh!: THREE.Mesh;
+  private shellVel = new THREE.Vector3();
+  private shellActive = false;
+  private smokeMeshes: { mesh: THREE.Mesh; vx: number; vy: number; life: number }[] = [];
+  private hitSparkMeshes: { mesh: THREE.Mesh; vx: number; vy: number; vz: number; life: number }[] = [];
+
   private torchLights: { light: THREE.PointLight; base: number; phase: number }[] = [];
   private mistMeshes: THREE.Mesh[] = [];
   private fireflies!: THREE.Points;
@@ -187,7 +194,7 @@ export class Chapter6World {
 
     const grass = new THREE.Mesh(
       new THREE.PlaneGeometry(136, 40),
-      new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.96 })
+      new THREE.MeshStandardMaterial({ map: grassTex, bumpMap: grassTex, bumpScale: 0.09, roughness: 0.96 })
     );
     grass.rotation.x = -Math.PI / 2;
     grass.receiveShadow = true;
@@ -213,7 +220,7 @@ export class Chapter6World {
 
     const dirtRoad = new THREE.Mesh(
       new THREE.PlaneGeometry(78, 4.4),
-      new THREE.MeshStandardMaterial({ map: dirtTex, roughness: 0.92 })
+      new THREE.MeshStandardMaterial({ map: dirtTex, bumpMap: dirtTex, bumpScale: 0.11, roughness: 0.92 })
     );
     dirtRoad.rotation.x = -Math.PI / 2;
     dirtRoad.position.set(-16, 0.01, 0.35);
@@ -242,7 +249,7 @@ export class Chapter6World {
 
     const stonePath = new THREE.Mesh(
       new THREE.PlaneGeometry(36, 3.8),
-      new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.88 })
+      new THREE.MeshStandardMaterial({ map: stoneTex, bumpMap: stoneTex, bumpScale: 0.12, roughness: 0.88 })
     );
     stonePath.rotation.x = -Math.PI / 2;
     stonePath.position.set(38, 0.012, 0.35);
@@ -417,7 +424,7 @@ export class Chapter6World {
     const poleMat = new THREE.MeshStandardMaterial({ color: '#2b190d', roughness: 0.9 });
     const crateMat = new THREE.MeshStandardMaterial({ color: '#854d0e', roughness: 0.82 });
 
-    [-11, -2, 7].forEach((sx) => {
+    [-11, -2, 7].forEach((sx, sIdx) => {
       // Corrugated zinc roof supported by 4 real wooden posts!
       const awning = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.12, 3.0), zincMat);
       awning.position.set(sx, 2.75, -2.55);
@@ -438,23 +445,40 @@ export class Chapter6World {
         this.scene.add(post);
       });
 
-      // Market table + cloth + crates + baskets + jars
       const counter = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.86, 1.15), woodMat);
       counter.position.set(sx, 0.43, -2.5);
       counter.castShadow = true;
       counter.receiveShadow = true;
-      const crate = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.52, 0.55), crateMat);
-      crate.position.set(sx - 1.5, 0.26, -1.65);
-      const basket = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.32, 0.22, 0.24, 10),
-        new THREE.MeshStandardMaterial({ color: '#ca8a04', roughness: 0.85 })
-      );
-      basket.position.set(sx + 0.85, 0.98, -2.45);
-      const jar = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.12, 0.12, 0.28, 8),
-        new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.3 })
-      );
-      jar.position.set(sx - 0.6, 1.0, -2.45);
+      this.scene.add(counter);
+
+      if (sIdx === 0) {
+        // Stall 1: Butcher (เขียงหมู) - chopping block & hanging meat slabs
+        const block = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 0.2, 12), crateMat);
+        block.position.set(sx - 0.6, 0.96, -2.4);
+        const meat = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.48, 0.14), new THREE.MeshStandardMaterial({ color: '#991b1b', roughness: 0.45 }));
+        meat.position.set(sx + 0.8, 2.05, -2.2);
+        this.scene.add(block, meat);
+      } else if (sIdx === 1) {
+        // Stall 2: Grocery (ร้านชำ) - snack jars, crate & wooden bench
+        const crate = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.52, 0.55), crateMat);
+        crate.position.set(sx - 1.5, 0.26, -1.65);
+        [-0.7, 0, 0.7].forEach((jx, jIdx) => {
+          const jar = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.11, 0.11, 0.28, 8),
+            new THREE.MeshStandardMaterial({ color: jIdx === 0 ? '#dc2626' : jIdx === 1 ? '#facc15' : '#22c55e', roughness: 0.25 })
+          );
+          jar.position.set(sx + jx, 1.0, -2.45);
+          this.scene.add(jar);
+        });
+        this.scene.add(crate);
+      } else {
+        // Stall 3: Flower & Incense (ร้านดอกไม้ธูปเทียน) - marigold baskets & incense
+        [-0.8, 0.7].forEach((bx) => {
+          const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.24, 0.24, 10), new THREE.MeshStandardMaterial({ color: '#eab308', roughness: 0.85 }));
+          basket.position.set(sx + bx, 0.98, -2.45);
+          this.scene.add(basket);
+        });
+      }
 
       // Hanging lamp cord + shade + warm tungsten bulb
       const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.5, 6), poleMat);
@@ -558,19 +582,32 @@ export class Chapter6World {
       this.torchLights.push({ light: tLight, base: 4.2, phase: idx * 1.9 });
     });
 
-    // Thai Crematorium (เมรุเผาศพ) at x = 47
+    // Detailed Thai Crematorium (เมรุเผาศพ) at x = 47 with stepped stairs, pillars & chofah
     const creamMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.82 });
     const goldRoofMat = new THREE.MeshStandardMaterial({ color: '#b45309', roughness: 0.45, metalness: 0.35 });
-    const base = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.9, 4.6), creamMat);
-    base.position.set(47.2, 0.45, -3.2);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.95, 4.8), creamMat);
+    base.position.set(47.2, 0.48, -3.2);
+    for (let st = 0; st < 4; st++) {
+      const step = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.24, 0.45), creamMat);
+      step.position.set(47.2, 0.12 + st * 0.22, -0.35 - st * 0.3);
+      this.scene.add(step);
+    }
     const hall = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.5, 3.2), creamMat);
     hall.position.set(47.2, 2.15, -3.2);
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(3.3, 1.7, 4), goldRoofMat);
+    [-1.9, 1.9].forEach((px) => {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 2.6, 8), creamMat);
+      col.position.set(47.2 + px, 2.15, -1.45);
+      this.scene.add(col);
+    });
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(3.5, 1.7, 4), goldRoofMat);
     roof.rotation.y = Math.PI / 4;
     roof.position.set(47.2, 4.2, -3.2);
-    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 2.8, 8), creamMat);
-    spire.position.set(47.2, 5.5, -3.2);
-    this.scene.add(base, hall, roof, spire);
+    const roof2 = new THREE.Mesh(new THREE.ConeGeometry(2.3, 1.1, 4), goldRoofMat);
+    roof2.rotation.y = Math.PI / 4;
+    roof2.position.set(47.2, 5.1, -3.2);
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.38, 2.6, 8), creamMat);
+    spire.position.set(47.2, 6.2, -3.2);
+    this.scene.add(base, hall, roof, roof2, spire);
   }
 
   private buildCharacters(): void {
@@ -649,6 +686,42 @@ export class Chapter6World {
       new THREE.PointsMaterial({ color: '#fde047', size: 0.11, transparent: true, opacity: 0.75 })
     );
     this.scene.add(this.fireflies);
+
+    // Foreground Parallax Silhouettes (z = 3.2 .. 4.1) for true 2.5D depth
+    const fgMat = new THREE.MeshStandardMaterial({ color: '#070b0a', roughness: 0.98 });
+    for (let fx = -48; fx <= 48; fx += 7.5) {
+      const blade = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.35 + (Math.abs(fx) % 2) * 0.5, 4), fgMat);
+      blade.position.set(fx, 0.65, 3.45 + (Math.abs(fx * 3) % 0.8));
+      blade.rotation.z = Math.sin(fx) * 0.18;
+      this.scene.add(blade);
+    }
+
+    // Ejecting shotgun shell casing
+    this.shellMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.025, 0.025, 0.09, 6),
+      new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.4 })
+    );
+    this.shellMesh.visible = false;
+    this.scene.add(this.shellMesh);
+  }
+
+  public triggerPheePopHit(hitX: number): void {
+    const sparkGeo = new THREE.SphereGeometry(0.065, 6, 6);
+    for (let i = 0; i < 8; i++) {
+      const m = new THREE.Mesh(
+        sparkGeo,
+        new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? '#ef4444' : '#fde047', transparent: true, opacity: 1 })
+      );
+      m.position.set(hitX, 1.05, 0.6);
+      this.scene.add(m);
+      this.hitSparkMeshes.push({
+        mesh: m,
+        vx: (Math.random() - 0.5) * 6.5,
+        vy: 1.5 + Math.random() * 4.0,
+        vz: (Math.random() - 0.5) * 2.5,
+        life: 0.42,
+      });
+    }
   }
 
   public triggerShotgunBlast(fromX: number, facing: 1 | -1, hitX?: number): void {
@@ -667,7 +740,23 @@ export class Chapter6World {
     this.muzzleLight.position.set(muzzleX, 1.25, 0.85);
     this.muzzleLight.intensity = 14.0;
     this.shootFxTimer = 0.16;
-    this.shakeTimer = 0.2;
+    this.shakeTimer = 0.22;
+
+    // Eject red shell casing
+    this.shellMesh.position.set(fromX + facing * 0.25, 1.22, 0.78);
+    this.shellMesh.visible = true;
+    this.shellVel.set(-facing * 1.9, 3.4, 0.9);
+    this.shellActive = true;
+
+    // Gunsmoke puffs
+    const sGeo = new THREE.SphereGeometry(0.16, 7, 7);
+    for (let i = 0; i < 4; i++) {
+      const sm = new THREE.Mesh(sGeo, new THREE.MeshBasicMaterial({ color: '#cbd5e1', transparent: true, opacity: 0.45 }));
+      sm.position.set(muzzleX + facing * (0.15 + i * 0.2), 1.2 + Math.random() * 0.1, 0.75);
+      this.scene.add(sm);
+      this.smokeMeshes.push({ mesh: sm, vx: facing * (1.8 + i * 0.6), vy: 0.55 + Math.random() * 0.5, life: 0.45 });
+    }
+    if (hitX !== undefined) this.triggerPheePopHit(hitX);
   }
 
   public triggerSaiSinFlash(): void {
@@ -744,8 +833,49 @@ export class Chapter6World {
       const t = this.shootFxTimer / 0.16;
       this.pelletMat.opacity = t;
       this.muzzleLight.intensity = t * 14;
-      if (this.shootFxTimer <= 0) this.pelletMeshes.forEach((m) => (m.visible = false));
+      this.playerMesh.rotation.z = facing * t * 0.08;
+      if (this.shootFxTimer <= 0) {
+        this.pelletMeshes.forEach((m) => (m.visible = false));
+        this.playerMesh.rotation.z = 0;
+      }
     }
+
+    if (this.shellActive) {
+      this.shellVel.y -= 14 * dt;
+      this.shellMesh.position.addScaledVector(this.shellVel, dt);
+      this.shellMesh.rotation.z += 16 * dt;
+      if (this.shellMesh.position.y <= 0.03) {
+        this.shellMesh.position.y = 0.03;
+        this.shellActive = false;
+      }
+    }
+
+    this.smokeMeshes = this.smokeMeshes.filter((s) => {
+      s.life -= dt;
+      s.mesh.position.x += s.vx * dt;
+      s.mesh.position.y += s.vy * dt;
+      s.mesh.scale.addScalar(dt * 1.8);
+      (s.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, s.life * 0.9);
+      if (s.life <= 0) {
+        this.scene.remove(s.mesh);
+        return false;
+      }
+      return true;
+    });
+
+    this.hitSparkMeshes = this.hitSparkMeshes.filter((sp) => {
+      sp.life -= dt;
+      sp.vy -= 9 * dt;
+      sp.mesh.position.x += sp.vx * dt;
+      sp.mesh.position.y += sp.vy * dt;
+      sp.mesh.position.z += sp.vz * dt;
+      (sp.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, sp.life * 2.2);
+      if (sp.life <= 0) {
+        this.scene.remove(sp.mesh);
+        return false;
+      }
+      return true;
+    });
 
     this.flashlight.visible = flashlightOn;
     this.flashBeamMesh.visible = flashlightOn;
