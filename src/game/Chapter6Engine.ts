@@ -535,11 +535,11 @@ export class Chapter6Engine {
       const isMoving = dir !== 0;
       if (isMoving) {
         this.facing = dir > 0 ? 1 : -1;
-        const speed = sprint ? 6.6 : 4.2;
+        const speed = sprint ? 7.2 : 4.8;
         this.state.x = Math.max(CH6_MIN_X, Math.min(CH6_MAX_X, this.state.x + dir * speed * dt));
-        if (sprint) this.stamina = Math.max(0, this.stamina - dt * 24);
+        if (sprint) this.stamina = Math.max(0, this.stamina - dt * 20);
       } else {
-        this.stamina = Math.min(100, this.stamina + dt * 18);
+        this.stamina = Math.min(100, this.stamina + dt * 22);
       }
 
       if (this.shootCooldown > 0) this.shootCooldown -= dt;
@@ -586,12 +586,16 @@ export class Chapter6Engine {
           this.showToast('✨ วงสายสิญจน์ศาลาหมอธรรมส่องแสงขวางผีปอบไว้!');
         } else if (this.pheePopStunTimer <= 0) {
           const pDir = this.state.x >= this.pheePopX ? 1 : -1;
-          this.pheePopX += pDir * 4.35 * dt;
-          if (Math.abs(this.pheePopX - this.state.x) < 0.95 && this.pheePopAttackCd <= 0) {
-            this.pheePopAttackCd = 1.8;
-            this.state.sanity = Math.max(0, this.state.sanity - 22);
+          this.pheePopX += pDir * 3.45 * dt;
+          if (Math.abs(this.pheePopX - this.state.x) < 1.05 && this.pheePopAttackCd <= 0) {
+            this.pheePopAttackCd = 2.0;
+            this.pheePopStunTimer = 1.05;
+            // Rebound Phee Pop away after lunging so she never glues to the player!
+            const awayDir = this.pheePopX >= this.state.x ? 1 : -1;
+            this.pheePopX = Math.max(CH6_MIN_X + 2, Math.min(CH6_MAX_X - 2, this.state.x + awayDir * 4.8));
+            this.state.sanity = Math.max(0, this.state.sanity - 20);
             this.sound.playScare();
-            this.showToast('🩸 ผีปอบกระโจนขย้ำ! (-22 สติ) รีบถอยแล้วสาดลูกซอง [G]!', true);
+            this.showToast('🩸 ผีปอบกระโจนขย้ำ! (-20 สติ) รีบถอยแล้วสาดลูกซอง [G]!', true);
             if (this.state.sanity <= 0) {
               this.running = false;
               this.openModal(
