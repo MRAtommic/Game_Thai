@@ -1,9 +1,62 @@
+import * as THREE from 'three';
 import { drawCh2CharacterCanvas } from '../art/Chapter2Sprites';
 import { drawCh3CharacterCanvas } from '../art/Chapter3Sprites';
 import { drawCh4CharacterCanvas } from '../art/Chapter4Sprites';
 import { drawCh5CharacterCanvas } from '../art/Chapter5Sprites';
 import { drawCharacterCanvas } from '../art/SpriteFactory';
 import { SoundEngine } from '../audio/SoundEngine';
+import { createNorthernPalanquinAssembly } from '../world/NorthernPalanquin';
+
+let cached3DPalanquinFrames: HTMLCanvasElement[] | null = null;
+
+function get3DPalanquinFrames(): HTMLCanvasElement[] {
+  if (cached3DPalanquinFrames) return cached3DPalanquinFrames;
+  try {
+    const w = 260;
+    const h = 320;
+    const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+    renderer.setSize(w, h);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 40);
+    camera.position.set(0.45, 2.45, 5.95);
+    camera.lookAt(0, 1.95, 0);
+
+    scene.add(new THREE.AmbientLight('#94a3b8', 0.9));
+    const dir = new THREE.DirectionalLight('#e2e8f0', 1.1);
+    dir.position.set(2, 5, 4);
+    scene.add(dir);
+
+    const pal = createNorthernPalanquinAssembly();
+    pal.glow.intensity = 4.2;
+    scene.add(pal.group);
+
+    const frames: HTMLCanvasElement[] = [];
+    for (let f = 0; f < 4; f++) {
+      const phase = (f / 4) * Math.PI * 2;
+      pal.cabin.rotation.z = Math.sin(phase) * 0.035;
+      pal.bearers.forEach((b) => {
+        const s = Math.sin(phase + b.phase) * 0.36;
+        b.legL.rotation.z = s;
+        b.legR.rotation.z = -s;
+      });
+      pal.lanterns.forEach((l, idx) => {
+        l.rotation.z = Math.sin(phase + idx) * 0.18;
+      });
+      renderer.render(scene, camera);
+      const snap = document.createElement('canvas');
+      snap.width = w;
+      snap.height = h;
+      snap.getContext('2d')!.drawImage(renderer.domElement, 0, 0);
+      frames.push(snap);
+    }
+    renderer.dispose();
+    cached3DPalanquinFrames = frames;
+    return frames;
+  } catch {
+    return [drawCh5CharacterCanvas('palanquin_ghost', 0)];
+  }
+}
 
 interface GhostEntry {
   id: string;
@@ -54,9 +107,12 @@ const GHOST_ENTRIES: GhostEntry[] = [
   {
     id: 'palanquin_ghost',
     chapter: 'บทที่ 5',
-    name: 'ขบวนเสลี่ยงผีแดง',
-    note: 'บ่าวหัวขาดแบกเสลี่ยงประหาร (ในฉาก 3 มิติพร้อมโคมแดง 4 มุม)',
-    drawFrame: (f) => drawCh5CharacterCanvas('palanquin_ghost', f),
+    name: 'ขบวนเสลี่ยงผีแดง (3D)',
+    note: 'เสลี่ยงปราสาทล้านนา 3 มิติ บ่าวหัวขาด 4 ตน โคมผีแดง 4 มุม และเจ้านางด้านใน',
+    drawFrame: (f) => {
+      const frames = get3DPalanquinFrames();
+      return frames[f % frames.length];
+    },
   },
   {
     id: 'jao_nang',
