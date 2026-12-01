@@ -487,6 +487,8 @@ export class IsaanWorld {
     butcher: [],
     herbal_vendor: [],
     fish_vendor: [],
+    farmer_hat: [],
+    fisher_hat: [],
     yai_sai: [],
     krasue: [],
   };
@@ -594,6 +596,8 @@ export class IsaanWorld {
       this.charFrames.butcher.push(createCh2CharacterTexture('butcher', f));
       this.charFrames.herbal_vendor.push(createCh2CharacterTexture('herbal_vendor', f));
       this.charFrames.fish_vendor.push(createCh2CharacterTexture('fish_vendor', f));
+      this.charFrames.farmer_hat.push(createCh2CharacterTexture('farmer_hat', f));
+      this.charFrames.fisher_hat.push(createCh2CharacterTexture('fisher_hat', f));
       this.charFrames.yai_sai.push(createCh2CharacterTexture('yai_sai', f));
       this.charFrames.krasue.push(createCh2CharacterTexture('krasue', f));
     }
@@ -1243,14 +1247,9 @@ export class IsaanWorld {
   }
 
   private buildRuralDailyLife(): void {
-    // 1) Villager leading a walking Water Buffalo along the rice paddy edge (ชาวบ้านจูงควายเดิน z = -2.1)
-    const herder = new THREE.Group();
-    this.addBox(herder, 0.34, 0.72, 0.24, '#1e3a8a', -1.4, 0.92, 0); // morhom shirt
-    this.addBox(herder, 0.3, 0.56, 0.22, '#172554', -1.4, 0.3, 0); // pants
-    this.addBox(herder, 0.26, 0.28, 0.24, '#d9a47c', -1.4, 1.42, 0); // head
-    const hHat = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.2, 8), new THREE.MeshStandardMaterial({ color: '#a16207' }));
-    hHat.position.set(-1.4, 1.62, 0);
-    herder.add(hHat);
+    // 1) Villager leading a walking Water Buffalo along the rice paddy edge (shaded sprite matching Northern style!)
+    const herder = this.makeChar(this.charFrames.herbal_vendor[0], 1.48, 2.22);
+    herder.position.set(-1.4, 1.11, 0);
     this.buffaloHerderGroup.add(herder);
 
     const walkBuff = new THREE.Group();
@@ -1294,10 +1293,10 @@ export class IsaanWorld {
     coopLamp.position.set(coopX, 2.0, -1.2);
     this.scene.add(coopLamp);
 
-    // Farmer tossing feed beside chicken coop + pecking chickens
-    this.addBox(this.scene, 0.34, 0.68, 0.24, '#92400e', 11.2, 0.9, -1.25);
-    this.addBox(this.scene, 0.3, 0.55, 0.22, '#3b2416', 11.2, 0.28, -1.25);
-    this.addBox(this.scene, 0.26, 0.26, 0.24, '#cf9970', 11.2, 1.38, -1.25);
+    // Farmer tossing feed beside chicken coop + pecking chickens (shaded sprite!)
+    const chickenFarmer = this.makeChar(this.charFrames.farmer_hat[0], 1.48, 2.22);
+    chickenFarmer.position.set(11.2, 1.11, -1.25);
+    this.scene.add(chickenFarmer);
     [9.45, 10.05, 10.65].forEach((cx, idx) => {
       const chk = new THREE.Group();
       this.addBox(chk, 0.26, 0.18, 0.16, idx === 0 ? '#b45309' : '#f8fafc', 0, 0.22, 0);
@@ -1307,15 +1306,11 @@ export class IsaanWorld {
       this.chickens.push(chk);
     });
 
-    // 3) Fisherman standing ON TOP OF Wooden Pier casting a Fishing Net with Haul Line & Catching Fish! (x = 20.5 .. 22.3)
+    // 3) Fisherman standing ON TOP OF Wooden Pier casting a Fishing Net (shaded sprite matching Northern style!)
     const pierDeckY = 0.5;
-    this.addBox(this.scene, 0.34, 0.7, 0.24, '#0f766e', 20.5, pierDeckY + 0.9, -2.55);
-    this.addBox(this.scene, 0.3, 0.55, 0.22, '#1e293b', 20.5, pierDeckY + 0.28, -2.55);
-    this.addBox(this.scene, 0.26, 0.26, 0.24, '#cf9970', 20.5, pierDeckY + 1.38, -2.55);
-    this.addBox(this.scene, 0.36, 0.08, 0.08, '#cf9970', 20.72, pierDeckY + 1.0, -2.52).rotation.z = -0.25; // outstretched holding arm
-    const fHat = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.2, 8), new THREE.MeshStandardMaterial({ color: '#a16207' }));
-    fHat.position.set(20.5, pierDeckY + 1.58, -2.55);
-    this.scene.add(fHat);
+    const pierFisher = this.makeChar(this.charFrames.fisher_hat[0], 1.48, 2.22);
+    pierFisher.position.set(20.5, pierDeckY + 1.11, -2.55);
+    this.scene.add(pierFisher);
     // Wicker Thai fish basket (ข้องใส่ปลา) beside fisherman on pier
     const basket = new THREE.Mesh(
       new THREE.CylinderGeometry(0.16, 0.22, 0.32, 10),
@@ -1363,15 +1358,16 @@ export class IsaanWorld {
     this.netRippleMesh.position.set(22.1, 0.06, -2.85);
     this.scene.add(this.netRippleMesh);
 
-    // 4) Two Villagers planting & tending rice in the green paddies (ชาวบ้านทำนา/ดำนา)
+    // 4) Two Villagers planting & tending rice in the green paddies (shaded sprites matching player scale!)
     [-19.2, -12.8].forEach((fx, idx) => {
       const f = new THREE.Group();
-      this.addBox(f, 0.34, 0.68, 0.24, idx === 0 ? '#1e3a8a' : '#7f1d1d', 0, 0.85, 0);
-      this.addBox(f, 0.3, 0.52, 0.22, '#1e293b', 0, 0.26, 0);
-      this.addBox(f, 0.26, 0.26, 0.24, '#c7936c', 0, 1.34, 0);
-      const hat = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.22, 8), new THREE.MeshStandardMaterial({ color: '#a16207' }));
-      hat.position.set(0, 1.55, 0);
-      f.add(hat);
+      const sprite = this.makeChar(
+        this.charFrames[idx === 0 ? 'herbal_vendor' : 'farmer_hat'][0],
+        1.48,
+        2.22
+      );
+      sprite.position.set(0, 1.11, 0);
+      f.add(sprite);
       f.position.set(fx, 0, -3.2 - idx * 0.3);
       this.scene.add(f);
       this.riceFarmers.push(f);

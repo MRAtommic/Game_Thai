@@ -8,6 +8,8 @@ export type Ch2CharacterKind =
   | 'butcher'
   | 'herbal_vendor'
   | 'fish_vendor'
+  | 'farmer_hat'
+  | 'fisher_hat'
   | 'yai_sai'
   | 'krasue';
 
@@ -248,6 +250,30 @@ export function drawCh2CharacterCanvas(
     ctx.fillStyle = '#e2e8f0'; // market head cloth
     ctx.beginPath();
     ctx.ellipse(64, 24 + bob, 20, 10, 0, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#111';
+    ctx.fillRect(58, 40 + bob, 4, 4);
+    ctx.fillRect(71, 40 + bob, 4, 4);
+  } else if (kind === 'farmer_hat' || kind === 'fisher_hat') {
+    const isFisher = kind === 'fisher_hat';
+    drawLeg(ctx, 51, 122, 13, 52, '#1e293b', '#3f2e22');
+    drawLeg(ctx, 68, 122, 13, 52, '#1e293b', '#3f2e22');
+    drawRoundedRect(ctx, 42, 68 + bob, 44, 58, 9, isFisher ? '#0f766e' : '#92400e');
+    // Traditional Pha Khao Ma waist sash
+    drawRoundedRect(ctx, 41, 108 + bob, 46, 12, 3, '#b91c1c');
+    drawRoundedRect(ctx, 58, 56 + bob, 12, 14, 4, '#bd8962');
+    drawHead(ctx, 64, 41 + bob, 19, 21, '#cf9970', '#b37e57');
+    if (isFisher) {
+      // Outstretched arm holding casting net line
+      drawRoundedRect(ctx, 84, 74 + bob, 26, 10, 4, '#cf9970');
+    }
+    // Conical Thai bamboo Ngob hat
+    ctx.fillStyle = '#a16207';
+    ctx.beginPath();
+    ctx.moveTo(28, 31 + bob);
+    ctx.lineTo(64, 9 + bob);
+    ctx.lineTo(100, 31 + bob);
+    ctx.closePath();
     ctx.fill();
     ctx.fillStyle = '#111';
     ctx.fillRect(58, 40 + bob, 4, 4);
