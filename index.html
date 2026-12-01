@@ -315,81 +315,112 @@
 
       <!-- Title Screen -->
       <section id="title-screen">
-        <div class="title-bg-glow"></div>
-        <div class="title-content">
-          <header class="title-hero">
-            <span class="title-tag">2.5D THAI SUPERNATURAL MYSTERY</span>
+        <div class="title-vignette"></div>
+        <div class="title-layout">
+          <div class="title-left">
+            <div class="title-eyebrow">บันทึกอาถรรพ์ ๕ แผ่นดิน</div>
             <h1 class="title-main">หอพักเรือนจันทร์</h1>
-            <p class="title-sub">คืนสืบหลอนข้าม ๕ ตำนานไทย</p>
-            <p class="title-desc">
-              เลือกบทที่ต้องการสืบสวน — ตั้งแต่หอพักร้างห้อง 304 บ้านทุ่งผีกระสือ โรงเรียนผีนางรำ กรุงอโยธยา จนถึงขบวนผีเสลี่ยงล้านนา
+            <p class="title-sub">REUAN CHAN — THAI SUPERNATURAL HORROR</p>
+
+            <nav class="chapter-menu" aria-label="เลือกบท">
+              <div class="chapter-row">
+                <div class="chapter-row-info">
+                  <span class="chapter-num">01</span>
+                  <div>
+                    <div class="chapter-row-title">หอพักเรือนจันทร์</div>
+                    <div class="chapter-row-sub">คืนฝนตก &amp; ปริศนาห้อง 304</div>
+                  </div>
+                </div>
+                <div class="chapter-row-btns">
+                  <button id="btn-continue-game" class="menu-link-btn hidden">เล่นต่อ</button>
+                  <button id="btn-start-game" class="menu-start-btn">เริ่มบท</button>
+                </div>
+              </div>
+
+              <div class="chapter-row">
+                <div class="chapter-row-info">
+                  <span class="chapter-num">02</span>
+                  <div>
+                    <div class="chapter-row-title">บ้านทุ่งผีกระสือ</div>
+                    <div class="chapter-row-sub">หมู่บ้านอีสาน &amp; อาคมสืบทายาท</div>
+                  </div>
+                </div>
+                <div class="chapter-row-btns">
+                  <button id="btn-continue-ch2" class="menu-link-btn hidden">เล่นต่อ</button>
+                  <button id="btn-start-ch2" class="menu-start-btn">เริ่มบท</button>
+                </div>
+              </div>
+
+              <div class="chapter-row">
+                <div class="chapter-row-info">
+                  <span class="chapter-num">03</span>
+                  <div>
+                    <div class="chapter-row-title">โรงเรียนผีนางรำ</div>
+                    <div class="chapter-row-sub">ห้องดนตรีไทยชั้น 3 ยามวิกาล</div>
+                  </div>
+                </div>
+                <div class="chapter-row-btns">
+                  <button id="btn-continue-ch3" class="menu-link-btn hidden">เล่นต่อ</button>
+                  <button id="btn-start-ch3" class="menu-start-btn">เริ่มบท</button>
+                </div>
+              </div>
+
+              <div class="chapter-row">
+                <div class="chapter-row-info">
+                  <span class="chapter-num">04</span>
+                  <div>
+                    <div class="chapter-row-title">ผีห่าอโยธยา</div>
+                    <div class="chapter-row-sub">สำเภาต้องสาป &amp; ประตูผี</div>
+                  </div>
+                </div>
+                <div class="chapter-row-btns">
+                  <button id="btn-continue-ch4" class="menu-link-btn hidden">เล่นต่อ</button>
+                  <button id="btn-start-ch4" class="menu-start-btn">เริ่มบท</button>
+                </div>
+              </div>
+
+              <div class="chapter-row">
+                <div class="chapter-row-info">
+                  <span class="chapter-num">05</span>
+                  <div>
+                    <div class="chapter-row-title">ขบวนผีเสลี่ยง</div>
+                    <div class="chapter-row-sub">สะพานแดงอ่างแก้ว &amp; วัดป่าบนดอย</div>
+                  </div>
+                </div>
+                <div class="chapter-row-btns">
+                  <button id="btn-continue-ch5" class="menu-link-btn hidden">เล่นต่อ</button>
+                  <button id="btn-start-ch5" class="menu-start-btn">เริ่มบท</button>
+                </div>
+              </div>
+            </nav>
+
+            <div class="title-footer-links">
+              <button id="btn-open-bestiary" class="menu-link-btn" type="button">สารานุกรมผี (6)</button>
+              <button id="btn-install-app" class="menu-link-btn hidden" type="button">ติดตั้งแอป</button>
+            </div>
+            <p id="ios-install-hint" class="ios-install-hint hidden">
+              <strong>iPhone / iPad:</strong> แตะ <strong>แชร์ (⬆️)</strong> แล้วเลือก <strong>"เพิ่มไปยังหน้าจอโฮม"</strong>
             </p>
-          </header>
-
-          <div class="chapter-grid">
-            <article class="chapter-card">
-              <div class="chapter-meta">บทที่ 1 • หอพักท้ายซอย</div>
-              <h2 class="chapter-title">หอพักเรือนจันทร์</h2>
-              <p class="chapter-hook">เอาตัวรอดคืนฝนตกและไขปริศนาผู้เช่าห้อง 304</p>
-              <div class="chapter-actions">
-                <button id="btn-start-game" class="primary-btn">เริ่มเล่น</button>
-                <button id="btn-continue-game" class="secondary-btn hidden">เล่นต่อ</button>
-              </div>
-            </article>
-
-            <article class="chapter-card">
-              <div class="chapter-meta">บทที่ 2 • หมู่บ้านอีสาน</div>
-              <h2 class="chapter-title">บ้านทุ่งผีกระสือ</h2>
-              <p class="chapter-hook">สืบตำนานสืบสายทายาทและยิงสกัดกระสือกลางทุ่ง</p>
-              <div class="chapter-actions">
-                <button id="btn-start-ch2" class="primary-btn">เริ่มเล่น</button>
-                <button id="btn-continue-ch2" class="secondary-btn hidden">เล่นต่อ</button>
-              </div>
-            </article>
-
-            <article class="chapter-card">
-              <div class="chapter-meta">บทที่ 3 • โรงเรียนเก่า</div>
-              <h2 class="chapter-title">โรงเรียนผีนางรำ</h2>
-              <p class="chapter-hook">ความลับห้องดนตรีไทยชั้น 3 และเสียงระนาดยามวิกาล</p>
-              <div class="chapter-actions">
-                <button id="btn-start-ch3" class="primary-btn">เริ่มเล่น</button>
-                <button id="btn-continue-ch3" class="secondary-btn hidden">เล่นต่อ</button>
-              </div>
-            </article>
-
-            <article class="chapter-card">
-              <div class="chapter-meta">บทที่ 4 • ยุคกรุงศรีฯ</div>
-              <h2 class="chapter-title">ผีห่าอโยธยา</h2>
-              <p class="chapter-hook">พายเรือสืบสำเภาอาถรรพ์และกู้วิกฤตประตูผี</p>
-              <div class="chapter-actions">
-                <button id="btn-start-ch4" class="primary-btn">เริ่มเล่น</button>
-                <button id="btn-continue-ch4" class="secondary-btn hidden">เล่นต่อ</button>
-              </div>
-            </article>
-
-            <article class="chapter-card chapter-card-featured">
-              <div class="chapter-meta">บทที่ 5 • เชียงใหม่ – ดอยสุเทพ</div>
-              <h2 class="chapter-title">ขบวนผีเสลี่ยง</h2>
-              <p class="chapter-hook">ตำนานคนแบกที่ 4 สะพานแดงอ่างแก้ว และวัดป่าบนดอย</p>
-              <div class="chapter-actions">
-                <button id="btn-start-ch5" class="primary-btn">เริ่มเล่น</button>
-                <button id="btn-continue-ch5" class="secondary-btn hidden">เล่นต่อ</button>
-              </div>
-            </article>
           </div>
 
-          <div class="title-utility-bar">
-            <button id="btn-open-bestiary" class="secondary-btn" type="button">👁️ สารานุกรมหน้าตาผีจริง (6 ตน)</button>
-            <button id="btn-install-app" class="secondary-btn install-app-btn hidden" type="button">📲 ติดตั้งเป็นแอปบนมือถือ</button>
-          </div>
-
-          <p id="ios-install-hint" class="ios-install-hint hidden">
-            <strong>iPhone / iPad:</strong> แตะปุ่ม <strong>แชร์ (⬆️)</strong> ด้านล่าง แล้วเลือก <strong>"เพิ่มไปยังหน้าจอโฮม"</strong> เพื่อเล่นแบบแอปเต็มจอ
-          </p>
-          <div class="title-controls-info">
-            <span><strong>PC:</strong> W/A/S/D เดิน • E สำรวจ • F ไฟฉาย • G ยิงสกัด/หน้าไม้ • C ถ่ายรูป • B จักรยาน/เรือ • Q ใช้ยา</span>
-            <span><strong>มือถือ:</strong> เล่นแนวนอนเต็มจอ • ปุ่มซ้ายเดิน • ปุ่มขวาสำรวจ/ยิง/ถ่ายรูป • ช่องไอเทมด้านล่าง</span>
-          </div>
+          <aside class="title-right" aria-hidden="true">
+            <div class="title-lore-frame">
+              <div class="title-candle-glow"></div>
+              <div class="title-lore-quote">
+                “หลังสองทุ่ม... อย่าหันมองตามเสียง<br />
+                อย่าทักเงาที่เดินสวนในความมืด<br />
+                และจงจำกฎหลังประตูไว้ให้มั่น”
+              </div>
+              <div class="title-controls-minimal">
+                <div><span>เดิน</span> W A S D</div>
+                <div><span>สำรวจ</span> E</div>
+                <div><span>ไฟฉาย</span> F</div>
+                <div><span>ยิงสกัด</span> G</div>
+                <div><span>ถ่ายรูป</span> C</div>
+                <div><span>พาหนะ</span> B</div>
+              </div>
+            </div>
+          </aside>
         </div>
       </section>
 
