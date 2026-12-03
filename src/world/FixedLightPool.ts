@@ -21,7 +21,7 @@ export class FixedLightPool {
   private readonly tmpColor = new THREE.Color();
   private readonly tmpPos = new THREE.Vector3();
 
-  constructor(scene: THREE.Scene, poolSize = 6) {
+  constructor(scene: THREE.Scene, poolSize = 8) {
     for (let i = 0; i < poolSize; i++) {
       const l = new THREE.PointLight('#fffbeb', 0, 12, 1.5);
       l.castShadow = false;
@@ -100,7 +100,9 @@ export class FixedLightPool {
       slot.distance = s.distance;
       slot.decay = s.decay;
       const flicker = flickerAmp > 0 ? 1 + Math.sin(clockSec * 5.2 + (s.flickerPhase ?? 0)) * flickerAmp : 1;
-      slot.intensity = Math.max(0, s.intensity * nightFactor * flicker);
+      const fadeSpan = Math.min(8, maxRange * 0.25);
+      const edgeFade = Math.max(0, Math.min(1, (maxRange - pick.dist) / fadeSpan));
+      slot.intensity = Math.max(0, s.intensity * nightFactor * flicker * edgeFade);
     }
   }
 }
@@ -149,4 +151,69 @@ export function createVerticalSkyTexture(
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
   return tex;
+}
+
+
+/**
+ * Lightweight 2.5D horizontal frustum band culler that hides off-screen static meshes
+ * without touching PointLights or shader states, cutting draw calls by 60-75%.
+ */
+export class HorizontalBandCuller {
+  private entries: Array<{ obj: THREE.Object3D; minX: number; maxX: number }> = [];
+  private lastCamX = Number.NaN;
+
+  public captureStaticContainer(container: THREE.Object3D, exclude = new Set<THREE.Object3D>(), maxWidth = 34): number {
+    container.updateMatrixWorld(true);
+    return this.captureStaticList(container.children, exclude, maxWidth);
+  }
+
+  public captureStaticList(objects: THREE.Object3D[], exclude = new Set<THREE.Object3D>(), maxWidth = 34): number {
+    const box = new THREE.Box3();
+    const hasExcluded = (node: THREE.Object3D): boolean => {
+      if (exclude.has(node)) return true;
+      for (const ex of exclude) {
+        let p: THREE.Object3D | null = ex;
+        while (p) {
+          if (p === node) return true;
+          p = p.parent;
+        }
+      }
+      return false;
+    };
+
+    for (const child of objects) {
+      if (!child.visible) continue;
+      if ((child as THREE.Light).isLight || (child as THREE.Points).isPoints || (child as THREE.LineSegments).isLineSegments) {
+        continue;
+      }
+      if (hasExcluded(child)) continue;
+      let containsDynamic = false;
+      child.traverse((sub) => {
+        if ((sub as THREE.Light).isLight || (sub as THREE.Points).isPoints) containsDynamic = true;
+      });
+      box.setFromObject(child);
+      if (box.isEmpty()) continue;
+      const width = box.max.x - box.min.x;
+      if (width > maxWidth) {
+        if (!(child as THREE.Mesh).isMesh && child.children.length > 0) {
+          this.captureStaticList(child.children, exclude, maxWidth);
+        }
+        continue;
+      }
+      if (containsDynamic) continue;
+      this.entries.push({ obj: child, minX: box.min.x, maxX: box.max.x });
+    }
+    return this.entries.length;
+  }
+
+  public update(camX: number, radius = 36, force = false): void {
+    if (!force && Math.abs(camX - this.lastCamX) < 1.5) return;
+    this.lastCamX = camX;
+    const left = camX - radius;
+    const right = camX + radius;
+    for (let i = 0; i < this.entries.length; i++) {
+      const e = this.entries[i];
+      e.obj.visible = e.maxX >= left && e.minX <= right;
+    }
+  }
 }

@@ -205,63 +205,66 @@ export function createAtmosphericDepthLayer(
 export function polishWorldScene(
   scene: THREE.Scene,
   renderer: THREE.WebGLRenderer,
-  preset: ChapterVisualPreset
+  preset: ChapterVisualPreset,
+  highDetail = false
 ): AtmosphericDepthController | null {
   if (scene.userData.__worldPolished) return null;
   scene.userData.__worldPolished = true;
 
   const spec = getChapterGradeSpec(preset);
-  try {
-    if (!scene.environment) {
-      if (!sharedEnvRT || sharedEnvRenderer !== renderer) {
-        sharedEnvRT?.dispose();
-        const pmrem = new THREE.PMREMGenerator(renderer);
-        const envScene = new RoomEnvironment();
-        sharedEnvRT = pmrem.fromScene(envScene, 0.04);
-        sharedEnvRenderer = renderer;
-        pmrem.dispose();
-        (envScene as unknown as { dispose?: () => void }).dispose?.();
-      }
-      scene.environment = sharedEnvRT.texture;
-      scene.environmentIntensity = spec.envIntensity;
-    }
-  } catch {
-    // Headless or software contexts may skip PMREM safely
-  }
-
-  const maxAniso = Math.min(4, renderer.capabilities?.getMaxAnisotropy?.() || 1);
-
-  scene.traverse((obj) => {
-    if (!(obj instanceof THREE.Mesh)) return;
-    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-    for (const m of mats) {
-      if (!(m instanceof THREE.MeshStandardMaterial)) continue;
-      // Skip 2D billboard characters and alpha cutouts so sprite artwork stays crisp
-      if (m.transparent && !m.depthWrite) continue;
-
-      if (m.map) {
-        if (m.map.anisotropy < maxAniso) {
-          m.map.anisotropy = maxAniso;
-          m.map.needsUpdate = true;
+  if (highDetail) {
+    try {
+      if (!scene.environment) {
+        if (!sharedEnvRT || sharedEnvRenderer !== renderer) {
+          sharedEnvRT?.dispose();
+          const pmrem = new THREE.PMREMGenerator(renderer);
+          const envScene = new RoomEnvironment();
+          sharedEnvRT = pmrem.fromScene(envScene, 0.04);
+          sharedEnvRenderer = renderer;
+          pmrem.dispose();
+          (envScene as unknown as { dispose?: () => void }).dispose?.();
         }
-        if (!m.normalMap && !m.bumpMap) {
-          const bump = deriveBumpMapFromTexture(m.map);
-          if (bump) {
-            m.bumpMap = bump;
-            m.bumpScale = 0.032;
-            m.needsUpdate = true;
+        scene.environment = sharedEnvRT.texture;
+        scene.environmentIntensity = spec.envIntensity;
+      }
+    } catch {
+      // Headless or software contexts may skip PMREM safely
+    }
+
+    const maxAniso = Math.min(4, renderer.capabilities?.getMaxAnisotropy?.() || 1);
+
+    scene.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      for (const m of mats) {
+        if (!(m instanceof THREE.MeshStandardMaterial)) continue;
+        // Skip 2D billboard characters and alpha cutouts so sprite artwork stays crisp
+        if (m.transparent && !m.depthWrite) continue;
+
+        if (m.map) {
+          if (m.map.anisotropy < maxAniso) {
+            m.map.anisotropy = maxAniso;
+            m.map.needsUpdate = true;
+          }
+          if (!m.normalMap && !m.bumpMap) {
+            const bump = deriveBumpMapFromTexture(m.map);
+            if (bump) {
+              m.bumpMap = bump;
+              m.bumpScale = 0.032;
+              m.needsUpdate = true;
+            }
           }
         }
+        if (m.envMapIntensity === 1) {
+          m.envMapIntensity = m.metalness > 0.35 ? 1.05 : 0.55;
+        }
       }
-      if (m.envMapIntensity === 1) {
-        m.envMapIntensity = m.metalness > 0.35 ? 1.05 : 0.55;
-      }
-    }
-  });
+    });
+  }
 
   if (!scene.getObjectByName('__world_polish_motes')) {
     addGroundedContactAO(scene);
-    return createAtmosphericDepthLayer(scene, spec);
+    return createAtmosphericDepthLayer(scene, spec, highDetail ? 40 : 22);
   }
   return null;
 }

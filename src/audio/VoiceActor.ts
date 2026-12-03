@@ -97,13 +97,23 @@ if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
   };
 }
 
-const FEMALE_HINTS = ['premwadee', 'kanya', 'narisa', 'achara', 'female', 'woman'];
+const FEMALE_HINTS = ['premwadee', 'kanya', 'narisa', 'achara', 'female', 'woman', 'google ไทย'];
 const MALE_HINTS = ['niwat', 'pattara', 'sarawut', 'male', 'man'];
+const FEMALE_KINDS: VoiceProfileKind[] = ['mother', 'girl', 'ghost'];
+const MALE_KINDS: VoiceProfileKind[] = ['protagonist', 'elder', 'monk', 'villain', 'narrator'];
+const speakerKindLock = new Map<string, VoiceProfileKind>();
 
 function isMaleVoice(v: SpeechSynthesisVoice | null): boolean {
   if (!v) return false;
   const n = v.name.toLowerCase();
   return MALE_HINTS.some((h) => n.includes(h));
+}
+
+function isFemaleVoice(v: SpeechSynthesisVoice | null): boolean {
+  if (!v) return false;
+  const n = v.name.toLowerCase();
+  if (isMaleVoice(v)) return false;
+  return FEMALE_HINTS.some((h) => n.includes(h)) || n.includes('google');
 }
 
 function scoreThaiVoice(v: SpeechSynthesisVoice, preferFemale: boolean): number {
@@ -118,14 +128,14 @@ function scoreThaiVoice(v: SpeechSynthesisVoice, preferFemale: boolean): number 
   if (n.includes('pattara')) score -= 18; // Prefer Niwat over legacy Pattara when both exist
   if (!v.localService) score += 15;
 
-  const isFem = FEMALE_HINTS.some((h) => n.includes(h));
-  const isMal = MALE_HINTS.some((h) => n.includes(h));
+  const isFem = isFemaleVoice(v);
+  const isMal = isMaleVoice(v);
   if (preferFemale) {
-    if (isFem) score += 90;
-    if (isMal) score -= 90;
+    if (isFem) score += 140;
+    if (isMal) score -= 220;
   } else {
-    if (isMal) score += 90;
-    if (isFem) score -= 90;
+    if (isMal) score += 140;
+    if (isFem) score -= 120;
   }
   return score;
 }
@@ -134,71 +144,125 @@ function pickThaiVoice(preferFemale: boolean): SpeechSynthesisVoice | null {
   const voices = refreshVoices();
   const thai = voices.filter((v) => v.lang.toLowerCase().startsWith('th'));
   if (thai.length === 0) return null;
-  return [...thai].sort((a, b) => scoreThaiVoice(b, preferFemale) - scoreThaiVoice(a, preferFemale))[0];
+  const ranked = [...thai].sort((a, b) => scoreThaiVoice(b, preferFemale) - scoreThaiVoice(a, preferFemale));
+  return ranked[0];
+}
+
+function profileForKind(kind: VoiceProfileKind): VoiceSpec {
+  switch (kind) {
+    case 'ghost':
+      return { kind: 'ghost', preferFemale: true, basePitch: 0.94, baseRate: 0.89, volume: 0.84 };
+    case 'monk':
+      return { kind: 'monk', preferFemale: false, basePitch: 0.95, baseRate: 0.91, volume: 0.88 };
+    case 'girl':
+      return { kind: 'girl', preferFemale: true, basePitch: 1.06, baseRate: 1.02, volume: 0.88 };
+    case 'mother':
+      return { kind: 'mother', preferFemale: true, basePitch: 1.01, baseRate: 0.97, volume: 0.88 };
+    case 'villain':
+      return { kind: 'villain', preferFemale: false, basePitch: 0.95, baseRate: 1.0, volume: 0.88 };
+    case 'elder':
+      return { kind: 'elder', preferFemale: false, basePitch: 0.94, baseRate: 0.94, volume: 0.88 };
+    case 'narrator':
+      return { kind: 'narrator', preferFemale: false, basePitch: 0.98, baseRate: 0.96, volume: 0.85 };
+    case 'protagonist':
+    default:
+      return { kind: 'protagonist', preferFemale: false, basePitch: 1.0, baseRate: 1.0, volume: 0.88 };
+  }
 }
 
 function classifyCharacter(speaker: string, role: string, portrait: string): VoiceSpec {
-  const s = `${speaker} ${role}`.toLowerCase();
-  // Keep pitch close to 1.0 (0.94 .. 1.07) so neural/OS voices stay natural and never sound metallic/robotic!
+  // Classify strictly on base speaker identity (ignore parenthetical action descriptions like "(จี้ถามครูวิไล)" or "(กระซิบเตือน)")
+  const baseSpeaker = speaker.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+  const baseRole = role.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+  const s = baseSpeaker.toLowerCase();
+  const r = baseRole.toLowerCase();
+
+  const lockKey = `${portrait === 'player' ? 'player' : s}`;
+  if (lockKey && speakerKindLock.has(lockKey)) {
+    return profileForKind(speakerKindLock.get(lockKey)!);
+  }
+
+  let kind: VoiceProfileKind = 'protagonist';
+
+  // 1. Male protagonists first (never overridden by role keywords like "ป้ายรถเมล์", "ยามวิกาล", "ประตูผี", "ครูวิไล")
   if (
-    portrait === 'prim' ||
-    s.includes('ผี') ||
-    s.includes('วิญญาณ') ||
+    portrait === 'player' ||
+    /^(ต้น|หนุ่ม|ภีม|มั่น|เหนือ|พรานเข้ม)\b/.test(s)
+  ) {
+    kind = 'protagonist';
+  } else if (
+    // 2. Supernatural female spirits / ghosts (must come before living characters, scoped cleanly to speaker)
+    /^(ผี|วิญญาณ|เงาหญิง|เงาข้างหน้าต่าง|สมุดบันทึกของพริม)/.test(s) ||
+    s.includes('เจ้านาง') ||
     s.includes('ตะเคียน') ||
     s.includes('กระสือ') ||
-    s.includes('พริม') ||
-    s.includes('กระซิบ')
+    s.includes('ผีปอบ') ||
+    s.includes('นางรำ') ||
+    s.includes('แม่พริม') ||
+    s === 'พริม' ||
+    s.includes('ดาวประกาย')
   ) {
-    return { kind: 'ghost', preferFemale: true, basePitch: 0.93, baseRate: 0.87, volume: 0.9 };
-  }
-  if (s.includes('หลวงพี่') || s.includes('หลวงตา') || s.includes('พระ')) {
-    return { kind: 'monk', preferFemale: false, basePitch: 0.95, baseRate: 0.91, volume: 0.94 };
-  }
-  if (
+    kind = 'ghost';
+  } else if (
+    // 3. Monks (avoid matching "พระนคร" / "พระยา" / "พระอุโบสถ" objects)
+    /^(หลวงพี่|หลวงตา|พระครู|พระอาจารย์|พระภิกษุ)/.test(s)
+  ) {
+    kind = 'monk';
+  } else if (
+    // 4. Explicit narrators, objects, audio recordings, public announcements
+    /^(บันทึก|จารึก|บอร์ด|แฟ้ม|โต๊ะ|สมุดข่อย|ใบเสร็จ|กล้อง|คลิปเสียง|เสียงจาก|เสียงประตู|เสียงระฆัง|เสียงก้อง|เสียงกรีด|โฆษก|รุ่งเช้า|รุ่งสาง|พิธี)/.test(
+      s
+    )
+  ) {
+    kind = s.includes('เสียงผู้หญิง') ? 'mother' : 'narrator';
+  } else if (
+    // 5. Explicitly named male elders, uncles, guards, practitioners
+    /^(ลุง|ตาชม|ปู่|ดาบ|ขุน|หมอธรรม|หมออนามัย|น้าเขียว|แปะ|ช่าง|เฮีย|พี่เบิร์ด|พี่สมชาย|พนักงาน 24-seven|ชาวบ้านเลี้ยงไก่)/.test(
+      s
+    ) ||
+    s.includes('ปู่หนาน') ||
+    s.includes('ผู้โดยสาร')
+  ) {
+    kind = 'elder';
+  } else if (
+    // 6. Male antagonists / bosses
+    /^(พี่ต้อม|เสี่ย|ไอ้ก้อง|ก้อง|ครูสมชาย|เสือคำ|พระยา|โจร|หัวหน้ากลุ่มเด็กช่าง|บ่าวไอ้มิ่ง)/.test(s) ||
+    portrait === 'tom'
+  ) {
+    kind = 'villain';
+  } else if (
+    // 7. Living girls & young women (น้องแก้ว, พี่พลอย, มินต์, อีคำ, สาวโรงสี, etc.)
     s.includes('น้องแก้ว') ||
     s.includes('อีหล่า') ||
     s.includes('มินต์') ||
-    s.includes('พนักงาน') ||
-    s.includes('เด็กสาว')
+    s.includes('พี่พลอย') ||
+    s.includes('อีคำ') ||
+    s.includes('เด็กสาว') ||
+    speaker.toLowerCase().includes('สาวโรงสี')
   ) {
-    return { kind: 'girl', preferFemale: true, basePitch: 1.07, baseRate: 1.03, volume: 0.94 };
-  }
-  if (
-    portrait === 'vendor' ||
-    s.includes('แม่') ||
-    s.includes('ป้า') ||
-    s.includes('ยาย') ||
+    kind = 'girl';
+  } else if (
+    // 8. Mothers, aunties, elders female, female teachers & clinic nurse
+    /^(แม่|ป้า|ยาย|ครูวิไล|พยาบาล|คุณหญิง|แม่หญิง)/.test(s) ||
     s.includes('พุดซ้อน') ||
-    s.includes('ครูวิไล')
+    s.includes('แม่ค้า') ||
+    portrait === 'vendor'
   ) {
-    return { kind: 'mother', preferFemale: true, basePitch: 1.02, baseRate: 0.97, volume: 0.94 };
+    kind = 'mother';
+  } else if (portrait === 'prim') {
+    kind = 'ghost';
+  } else if (portrait === 'uncle') {
+    kind = 'elder';
+  } else if (r.includes('ครู') && s.includes('วิไล')) {
+    kind = 'mother';
+  } else if (portrait === 'narrator') {
+    kind = 'narrator';
   }
-  if (
-    s.includes('พี่ต้อม') ||
-    s.includes('เสี่ย') ||
-    s.includes('ก้อง') ||
-    s.includes('สมชาย') ||
-    s.includes('เฮียตี๋') ||
-    s.includes('เสือคำ') ||
-    s.includes('โจร')
-  ) {
-    return { kind: 'villain', preferFemale: false, basePitch: 0.95, baseRate: 1.01, volume: 0.95 };
+
+  if (lockKey && s.length > 0 && !s.startsWith('เสียง') && !s.startsWith('กล้อง')) {
+    speakerKindLock.set(lockKey, kind);
   }
-  if (
-    portrait === 'uncle' ||
-    s.includes('ลุง') ||
-    s.includes('ตาชม') ||
-    s.includes('ขุนราม') ||
-    s.includes('ช่าง') ||
-    s.includes('ดาบ') ||
-    s.includes('ยาม')
-  ) {
-    return { kind: 'elder', preferFemale: false, basePitch: 0.94, baseRate: 0.94, volume: 0.95 };
-  }
-  if (portrait === 'narrator' || s.includes('บันทึก') || s.includes('จารึก') || s.includes('คลิป')) {
-    return { kind: 'narrator', preferFemale: false, basePitch: 0.98, baseRate: 0.96, volume: 0.9 };
-  }
-  return { kind: 'protagonist', preferFemale: false, basePitch: 1.0, baseRate: 1.01, volume: 0.95 };
+  return profileForKind(kind);
 }
 
 function cleanDialogueForSpeech(raw: string): string {
@@ -335,7 +399,8 @@ async function playVoicePackLine(hash: string, spec: VoiceSpec, serial: number):
     const src = ctx.createBufferSource();
     src.buffer = buf;
     const gain = ctx.createGain();
-    gain.gain.value = Math.min(1, spec.volume * 1.05 * effVol);
+    // Level MP3 playback softly so WebAudio compressor doesn't overpower Web Speech fallback lines
+    gain.gain.value = Math.min(0.8, spec.volume * 0.68 * effVol);
     src.connect(gain);
     gain.connect(destination);
 
@@ -343,7 +408,7 @@ async function playVoicePackLine(hash: string, spec: VoiceSpec, serial: number):
       const delay = ctx.createDelay(0.5);
       delay.delayTime.value = 0.16;
       const echoGain = ctx.createGain();
-      echoGain.gain.value = 0.28 * effVol;
+      echoGain.gain.value = 0.2 * effVol;
       src.connect(delay);
       delay.connect(echoGain);
       echoGain.connect(destination);
@@ -392,19 +457,35 @@ export function stopVoiceActing(): void {
   }
 }
 
+function findSameGenderManifestHash(spec: VoiceSpec, candidates: string[]): string | null {
+  if (!voiceManifest || voiceManifest.size === 0) return null;
+  const sameGenderKinds = spec.preferFemale ? FEMALE_KINDS : MALE_KINDS;
+  const orderedKinds = [spec.kind, ...sameGenderKinds.filter((k) => k !== spec.kind)];
+  for (const raw of candidates) {
+    if (!raw) continue;
+    for (const k of orderedKinds) {
+      const h = fnv1a32(`${k}|${raw}`);
+      if (voiceManifest.has(h)) return h;
+    }
+  }
+  return null;
+}
+
 export function speakDialogueLine(
   speaker: string,
   role: string,
   text: string,
   portrait = 'narrator',
-  muted = false
+  muted = false,
+  rawCanonicalText?: string
 ): void {
   stopVoiceActing();
   if (muted || voiceMuted) return;
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
 
   const spoken = cleanDialogueForSpeech(text);
-  if (!spoken) return;
+  const rawSpoken = rawCanonicalText ? cleanDialogueForSpeech(rawCanonicalText) : '';
+  if (!spoken && !rawSpoken) return;
 
   const serial = activeSerial;
   const spec = classifyCharacter(speaker, role, portrait);
@@ -414,17 +495,27 @@ export function speakDialogueLine(
     playGhostEchoShimmer();
   }
 
-  const voiceHash = fnv1a32(`${spec.kind}|${spoken}`);
-  if (voiceManifest?.has(voiceHash)) {
-    void playVoicePackLine(voiceHash, spec, serial).then((played) => {
+  const matchedHash = findSameGenderManifestHash(spec, [rawSpoken, spoken]);
+  if (matchedHash) {
+    void playVoicePackLine(matchedHash, spec, serial).then((played) => {
       if (!played && serial === activeSerial && !voiceMuted) {
-        speakWithBrowserTts(spoken, text, spec, serial);
+        speakWithBrowserTts(spoken || rawSpoken, text, spec, serial);
       }
     });
     return;
   }
 
-  speakWithBrowserTts(spoken, text, spec, serial);
+  // Wait briefly once if browser voices array hasn't populated asynchronously yet
+  if (refreshVoices().length === 0) {
+    window.setTimeout(() => {
+      if (serial === activeSerial && !voiceMuted) {
+        speakWithBrowserTts(spoken || rawSpoken, text, spec, serial);
+      }
+    }, 90);
+    return;
+  }
+
+  speakWithBrowserTts(spoken || rawSpoken, text, spec, serial);
 }
 
 function speakWithBrowserTts(spoken: string, text: string, spec: VoiceSpec, serial: number): void {
@@ -440,26 +531,29 @@ function speakWithBrowserTts(spoken: string, text: string, spec: VoiceSpec, seri
   let rate = spec.baseRate;
   if (/!|เฮ้ย|หา\?!|กรี๊ด|ระวัง/.test(text)) {
     pitch += 0.04;
-    rate += 0.05;
+    rate += 0.04;
   } else if (/\.\.\.|ถอนหายใจ|ขอโทษ|เสียชีวิต|หลอน/.test(text)) {
     pitch -= 0.02;
-    rate -= 0.05;
+    rate -= 0.04;
   }
 
-  // If browser has no male Thai voice (e.g. Android/Chrome female-only Google voice), lower pitch for male characters
-  const isGoogleVoice = Boolean(voice && voice.name.toLowerCase().includes('google'));
   const gotMaleVoice = isMaleVoice(voice);
+  const gotFemaleVoice = isFemaleVoice(voice);
   if (!spec.preferFemale && !gotMaleVoice) {
+    // Only female TTS available (e.g. Chrome Google ไทย): gently lower pitch for male roles
     utt.pitch = spec.kind === 'elder' || spec.kind === 'monk' ? 0.78 : 0.84;
-  } else if (isGoogleVoice) {
-    utt.pitch = spec.kind === 'girl' ? 1.1 : 1.0;
+  } else if (spec.preferFemale && gotMaleVoice) {
+    // Only male SAPI voice available offline (e.g. Microsoft Pattara): gently raise pitch cleanly for female roles
+    utt.pitch = spec.kind === 'girl' ? 1.28 : 1.20;
+  } else if (gotFemaleVoice && spec.kind === 'girl') {
+    utt.pitch = 1.08;
   } else {
     utt.pitch = Math.max(0.84, Math.min(1.14, pitch));
   }
-  utt.rate = Math.max(0.85, Math.min(1.1, rate));
+  utt.rate = Math.max(0.86, Math.min(1.08, rate));
   const scaledVol = computeEffectiveChannelGain(getAudioVolumes(), 'voice', voiceMuted);
   if (scaledVol <= 0) return;
-  utt.volume = Math.max(0.05, Math.min(1, spec.volume * scaledVol));
+  utt.volume = Math.max(0.08, Math.min(1, spec.volume * 0.98 * scaledVol));
   utt.onstart = () => {
     if (serial === activeSerial) notifyVoiceDuck(true);
   };

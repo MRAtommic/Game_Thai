@@ -2410,7 +2410,7 @@ export class Chapter2Engine {
     this.dialogueSpeaker.textContent = speaker;
     this.dialogueRole.textContent = role;
     this.dialogueText.textContent = text;
-    speakDialogueLine(speaker, role, text, line.portrait, this.sound.isMuted());
+    speakDialogueLine(line.speaker, line.role, text, line.portrait, this.sound.isMuted(), line.text);
     const ctx = this.dialoguePortrait.getContext('2d')!;
     ctx.clearRect(0, 0, 96, 96);
     const kindMap: Record<string, Parameters<typeof drawCh2CharacterCanvas>[0]> = {

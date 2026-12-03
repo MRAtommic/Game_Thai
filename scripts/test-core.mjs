@@ -234,10 +234,16 @@ test('Ending Rank & WorldPolish Presets: computes S/A/B/C ranks and unique chapt
   const voiceMod = await loadTsModule('src/audio/VoiceActor.ts');
   const h1 = voiceMod.resolveVoiceHashAndSpec('หลวงพี่', 'วัดป่า', 'เจริญพร 100 ฿', 'uncle');
   const h2 = voiceMod.resolveVoiceHashAndSpec('ผีกระสือ', 'วิญญาณ', 'ฮิๆ...', 'prim');
+  const hMaleBus = voiceMod.resolveVoiceHashAndSpec('ต้น (เพิ่งสร่างเมา)', 'ม้านั่งป้ายรถเมล์ ซอย 9', 'ทดสอบ', 'player');
+  const hFemaleGirl = voiceMod.resolveVoiceHashAndSpec('อีคำ (สาวโรงสี)', 'ชาวบ้านบ้านดง', 'ทดสอบ', 'narrator');
+  const hMaleElder = voiceMod.resolveVoiceHashAndSpec('เสียงปู่หนาน (เสียงกระซิบแหบพร่า)', 'บันทึกปี 2528', 'ทดสอบ', 'uncle');
   assert.ok(h1 && h1.hash.length === 8);
   assert.equal(h1.spec.kind, 'monk');
   assert.match(h1.spoken, /บาท/);
   assert.ok(h2 && h2.spec.kind === 'ghost' && h2.spec.preferFemale === true);
+  assert.equal(hMaleBus?.spec.preferFemale, false);
+  assert.equal(hFemaleGirl?.spec.preferFemale, true);
+  assert.equal(hMaleElder?.spec.preferFemale, false);
 });
 
 test.after(() => {

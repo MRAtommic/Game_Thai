@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { PostBloomRenderer } from './PostBloom';
-import { FixedLightPool, createRadialGlowTexture } from './FixedLightPool';
+import { FixedLightPool, HorizontalBandCuller, createRadialGlowTexture } from './FixedLightPool';
 import { apply2DBillboardMotion } from './WorldPolish';
 import { Ch4CharacterKind, drawCh4CharacterCanvas } from '../art/Chapter4Sprites';
 import { WeatherType } from '../types';
@@ -136,6 +136,9 @@ export class AyutthayaWorld {
   private zoomFactor = 1.0;
   private targetCamZ = 14.2;
   private extLightPool: FixedLightPool;
+  private extCuller = new HorizontalBandCuller();
+  private bgColorTarget = new THREE.Color();
+  private cloudColorTarget = new THREE.Color();
 
   constructor(canvas: HTMLCanvasElement) {
     this.scene = new THREE.Scene();
@@ -486,7 +489,7 @@ export class AyutthayaWorld {
     this.rainSystem.visible = false;
     this.exteriorGroup.add(this.rainSystem);
 
-    this.extLightPool = new FixedLightPool(this.scene, 6);
+    this.extLightPool = new FixedLightPool(this.scene, 8);
     this.extLightPool.captureFromContainer(
       this.exteriorGroup,
       new Set([this.torchLight, ...this.fireViews.map((f) => f.light)])
@@ -494,8 +497,31 @@ export class AyutthayaWorld {
     if (isMobileOrTablet) {
       this.hemiLight.intensity += 0.18;
     }
+    this.extCuller.captureStaticContainer(
+      this.exteriorGroup,
+      new Set<THREE.Object3D>([
+        this.skyPlane,
+        this.celestialOrb,
+        this.celestialGlow,
+        this.rainSystem,
+        this.landmarks.swanBarge.group,
+        ...this.cloudClusters.map((c) => c.group),
+        ...this.riverTraders.map((r) => r.group),
+        ...this.landmarks.trafficHorses.map((h) => h.group),
+        ...this.landmarks.soldiers.map((s) => s.group),
+        ...this.landmarks.marketWalkers.map((w) => w.group),
+        ...Object.values(this.npcMeshes),
+        ...this.fireViews.map((f) => f.group),
+        ...this.smokePlumes,
+      ]),
+      32
+    );
+    this.extCuller.update(this.camera.position.x, 42, true);
 
     this.updateCameraFraming(true);
+    try {
+      this.renderer.compile(this.scene, this.camera);
+    } catch {}
   }
 
   private initSprites(): void {
@@ -822,7 +848,7 @@ export class AyutthayaWorld {
       this.skyTex.needsUpdate = true;
     }
 
-    (this.scene.background as THREE.Color).lerp(new THREE.Color(horCol), Math.min(1, dt * 1.4));
+    (this.scene.background as THREE.Color).lerp(this.bgColorTarget.set(horCol), Math.min(1, dt * 1.4));
     (this.scene.fog as THREE.FogExp2).color.copy(this.scene.background as THREE.Color);
     (this.scene.fog as THREE.FogExp2).density =
       weather === 'rain' || weather === 'storm' ? 0.015 : mood === 'prosperous' ? 0.0075 : 0.014;
@@ -852,7 +878,7 @@ export class AyutthayaWorld {
             : hr >= 16.5
               ? '#fed7aa'
               : '#fffdf7';
-    this.cloudMat.color.lerp(new THREE.Color(cloudCol), Math.min(1, dt * 2.0));
+    this.cloudMat.color.lerp(this.cloudColorTarget.set(cloudCol), Math.min(1, dt * 2.0));
     this.cloudClusters.forEach((cl) => {
       cl.x += cl.speed * windMult * dt;
       if (cl.x > CH4_MAX_X + 20) cl.x = CH4_MIN_X - 20;
@@ -1181,6 +1207,9 @@ export class AyutthayaWorld {
       this.camera.position.x += (Math.random() - 0.5) * this.cameraShake;
       this.camera.position.y += (Math.random() - 0.5) * this.cameraShake * 0.6;
       this.cameraShake = Math.max(0, this.cameraShake - dt * 1.6);
+    }
+    if (!isInside) {
+      this.extCuller.update(this.camera.position.x, 44);
     }
     (this.postBloom ? this.postBloom.render() : this.renderer.render(this.scene, this.camera));
   }

@@ -44,7 +44,7 @@ function addLine(speaker, role, text, portrait = 'narrator') {
   }
 }
 
-// 1. Parse standard dialogue objects across all 6 Chapter engines
+// 1. Parse dialogue objects across all 6 Chapter engines & data files (supports flexible property order & portrait before/after text)
 const engineFiles = [
   'src/game/GameEngine.ts',
   'src/game/Chapter2Engine.ts',
@@ -52,13 +52,20 @@ const engineFiles = [
   'src/game/Chapter4Engine.ts',
   'src/game/Chapter5Engine.ts',
   'src/game/Chapter6Engine.ts',
+  'src/data/storyData.ts',
+  'src/data/chapter2Data.ts',
+  'src/data/chapter3Data.ts',
+  'src/data/chapter4Data.ts',
+  'src/data/chapter5Data.ts',
 ];
 
-const objRe = /\{\s*speaker:\s*'([^']*)'\s*,\s*role:\s*'([^']*)'\s*,\s*(?:portrait:\s*'([^']*)'\s*,\s*)?text:\s*'([^']+)'/g;
+const objRe = /\{[^{}]{0,420}?speaker:\s*'([^']*)'[^{}]{0,220}?role:\s*'([^']*)'[^{}]{0,320}?text:\s*'([^']+)'[^{}]{0,240}?\}/g;
+const portraitRe = /portrait:\s*'([^']*)'/;
 for (const rel of engineFiles) {
   const src = fs.readFileSync(path.join(root, rel), 'utf8');
   for (const m of src.matchAll(objRe)) {
-    addLine(m[1], m[2], m[4], m[3] || 'narrator');
+    const pm = m[0].match(portraitRe);
+    addLine(m[1], m[2], m[3], pm ? pm[1] : 'narrator');
   }
 }
 
@@ -71,7 +78,7 @@ for (const vm of ch6Src.matchAll(villagerBlockRe)) {
   for (const s of [...vm[8].matchAll(/'([^']{8,})'/g)]) {
     strings.push(s[1]);
   }
-  const roles = ['ชาวบ้านบ้านดง', 'ชาวบ้านบ้านดง (ตื่นตระหนก)', `${name} (หน้าเปลี่ยนสี)`, '⚠️ ปฏิกิริยาผิดปกติ!', 'ชาวบ้านบ้านดง (ไม่มีพิรุธ)'];
+  const roles = ['ชาวบ้านบ้านดง', 'ชาวบ้านบ้านดง (ตื่นตระหนก)', `${name} (หน้าเปลี่ยนสี)`, 'ปฏิกิริยาผิดปกติ!', 'ชาวบ้านบ้านดง (ไม่มีพิรุธ)'];
   for (const text of strings) {
     for (const r of roles) {
       addLine(name, r, text);

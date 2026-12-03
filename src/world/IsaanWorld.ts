@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { PostBloomRenderer } from './PostBloom';
-import { FixedLightPool, createRadialGlowTexture } from './FixedLightPool';
+import { FixedLightPool, HorizontalBandCuller, createRadialGlowTexture } from './FixedLightPool';
 import { apply2DBillboardMotion } from './WorldPolish';
 import { TimePeriod, WeatherType } from '../types';
 import { getQualityPreset } from '../ui/SettingsMenu';
@@ -463,6 +463,9 @@ export class IsaanWorld {
   private hillMeshes: { mat: THREE.MeshBasicMaterial; shade: number }[] = [];
   private isMobileDevice = false;
   private extLightPool!: FixedLightPool;
+  private extCuller = new HorizontalBandCuller();
+  private bgColorTarget = new THREE.Color();
+  private cloudColorTarget = new THREE.Color();
 
   private skyCanvas!: HTMLCanvasElement;
   private skyTex!: THREE.CanvasTexture;
@@ -631,6 +634,8 @@ export class IsaanWorld {
     this.buildStiltHouseAndUnderneath();
     this.buildLargeTempleAndCemetery();
     this.buildSaiSinCircle();
+    const staticExtEnd = this.scene.children.length;
+    const staticIsaanObjs = this.scene.children.slice(preExt, staticExtEnd);
 
     // Expanded village attractions, vehicles, Rot Hae, Songthaew, Temple Fair & Takian Shrine
     const extAwningMat = new THREE.MeshStandardMaterial({
@@ -743,7 +748,7 @@ export class IsaanWorld {
 
     this.krasueLight = new THREE.PointLight('#a3e635', 0, 8.5, 1.3);
     this.scene.add(this.krasueLight);
-    this.extLightPool = new FixedLightPool(this.scene, 6);
+    this.extLightPool = new FixedLightPool(this.scene, 8);
     this.extLightPool.captureFromContainer(this.exteriorGroup, new Set([this.saiSinLight, this.krasueLight]));
 
     // Sacred pellet / cap-gun tracer beam & muzzle flash for repelling Krasue
@@ -801,6 +806,11 @@ export class IsaanWorld {
       new THREE.LineBasicMaterial({ color: '#9ec2e8', transparent: true, opacity: 0 })
     );
     this.scene.add(this.rainLines);
+    this.extCuller.captureStaticList(staticIsaanObjs, new Set([this.saiSinGroup, this.placedThornsMesh]), 32);
+    this.extCuller.update(this.camera.position.x, 40, true);
+    try {
+      this.renderer.compile(this.scene, this.camera);
+    } catch {}
   }
 
   private buildBicycleMesh(trackParts = false): THREE.Group {
@@ -2929,7 +2939,7 @@ export class IsaanWorld {
       sun = mood === 'lockdown' ? 0.22 : 0.32;
     }
 
-    (this.scene.background as THREE.Color).lerp(new THREE.Color(horCol), Math.min(1, dt * 1.5));
+    (this.scene.background as THREE.Color).lerp(this.bgColorTarget.set(horCol), Math.min(1, dt * 1.5));
     const fog = this.scene.fog as THREE.FogExp2;
     fog.color.copy(this.scene.background as THREE.Color);
     fog.density =
@@ -2979,7 +2989,7 @@ export class IsaanWorld {
 
     const windMult = weather === 'windy' ? 2.4 : weather === 'storm' ? 3.2 : weather === 'rain' ? 1.8 : 1.0;
     const cloudCol = raining ? '#64748b' : isNightSky ? '#334155' : h >= 16.5 ? '#fed7aa' : '#fffdf7';
-    this.cloudMat.color.lerp(new THREE.Color(cloudCol), Math.min(1, dt * 2.0));
+    this.cloudMat.color.lerp(this.cloudColorTarget.set(cloudCol), Math.min(1, dt * 2.0));
     this.cloudClusters.forEach((cl) => {
       cl.x += cl.speed * windMult * dt;
       if (cl.x > CH2_MAX_X + 14) cl.x = CH2_MIN_X - 14;
@@ -3035,6 +3045,9 @@ export class IsaanWorld {
     this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, 2.2, camAlpha);
     this.camera.position.z = THREE.MathUtils.lerp(this.camera.position.z, this.targetCamZ, camZAlpha);
     this.camera.lookAt(this.camera.position.x, this.camera.position.y - 0.2, 0);
+    if (!isInside) {
+      this.extCuller.update(this.camera.position.x, 44);
+    }
     (this.postBloom ? this.postBloom.render() : this.renderer.render(this.scene, this.camera));
   }
 

@@ -1808,7 +1808,7 @@ export class Chapter5Engine {
     this.dialogueSpeaker.textContent = speaker;
     this.dialogueRole.textContent = role;
     this.dialogueText.textContent = text;
-    speakDialogueLine(speaker, role, text, line.portrait, this.sound.isMuted());
+    speakDialogueLine(line.speaker, line.role, text, line.portrait, this.sound.isMuted(), line.text);
 
     const ctx = this.dialoguePortrait.getContext('2d')!;
     ctx.clearRect(0, 0, 96, 96);
@@ -1915,11 +1915,11 @@ export class Chapter5Engine {
       this.state.clues.length === 0
         ? '<p style="color:#9fa6b8">ยังไม่มีเบาะแส</p>'
         : this.state.clues
-            .map(
-              (id) =>
-                `<div class="clue-item"><div class="clue-title">${formatDialectText(CH5_CLUES[id].title, 'lanna')}</div><div>${formatDialectText(CH5_CLUES[id].detail, 'lanna')}</div></div>`
-            )
-            .join('');
+          .map(
+            (id) =>
+              `<div class="clue-item"><div class="clue-title">${formatDialectText(CH5_CLUES[id].title, 'lanna')}</div><div>${formatDialectText(CH5_CLUES[id].detail, 'lanna')}</div></div>`
+          )
+          .join('');
     this.openModal(`สมุดสืบคืนเข้าพรรษา (${this.state.clues.length}/${Object.keys(CH5_CLUES).length})`, list);
   }
 

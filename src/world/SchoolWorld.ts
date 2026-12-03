@@ -78,6 +78,9 @@ export class SchoolWorld {
   private rainLines: THREE.LineSegments;
   private rainPos: Float32Array;
   private rainCount = 460;
+  private skyScratch = new THREE.Color('#090d1a');
+  private lerpColA = new THREE.Color();
+  private lerpColB = new THREE.Color();
 
   private charFrames: Record<Ch3CharKind, THREE.CanvasTexture[]> = {
     peem: [],
@@ -1184,7 +1187,7 @@ export class SchoolWorld {
 
   private updateSkyAndRain(dt: number, mins: number, weather: WeatherType): void {
     const h = (mins % 1440) / 60;
-    const sky = new THREE.Color('#090d1a');
+    const sky = this.skyScratch.set('#090d1a');
     let zenithCol = '#0b1024';
     let horizCol = '#1e293b';
     let hInt = 0.45;
@@ -1192,7 +1195,7 @@ export class SchoolWorld {
     let sunCol = '#fff2d6';
 
     if (h >= 5.5 && h < 7.5) {
-      sky.lerpColors(new THREE.Color('#0c1224'), new THREE.Color('#6b8cae'), (h - 5.5) / 2);
+      sky.lerpColors(this.lerpColA.set('#0c1224'), this.lerpColB.set('#6b8cae'), (h - 5.5) / 2);
       zenithCol = '#1e3a5f';
       horizCol = '#f59e0b';
       sunCol = '#fed7aa';
@@ -1206,7 +1209,7 @@ export class SchoolWorld {
       hInt = 1.05;
       sInt = 1.35;
     } else if (h >= 16.0 && h < 19.0) {
-      sky.lerpColors(new THREE.Color('#d97706'), new THREE.Color('#0f172a'), (h - 16.0) / 3);
+      sky.lerpColors(this.lerpColA.set('#d97706'), this.lerpColB.set('#0f172a'), (h - 16.0) / 3);
       zenithCol = '#312e81';
       horizCol = h < 17.6 ? '#ea580c' : '#1e1b4b';
       sunCol = '#fb923c';

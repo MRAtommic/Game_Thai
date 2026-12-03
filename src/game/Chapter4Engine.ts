@@ -1800,6 +1800,9 @@ export class Chapter4Engine {
     return { text: 'ชำระหลุมศพใหญ่ (+160) หรือขึ้นสำเภาอพยพ (+178)', targetX: 160 };
   }
 
+  private lastHudExtraSig = '';
+  private lastTouchBikeSig = '';
+
   private updateHUD(): void {
     const mins = Math.floor(this.state.gameMinutes % 1440);
     const hh = String(Math.floor(mins / 60)).padStart(2, '0');
@@ -1817,12 +1820,16 @@ export class Chapter4Engine {
     this.hudPeriod.textContent = actNames[this.state.flags.act];
     this.hudWeather.textContent = `${weatherLabels[this.state.weather]} · ${moveLabel}`;
     const nearPier = PIER_XS.some((px) => Math.abs(px - this.state.x) < 4.2);
-    setTouchButtonIcon(
-      this.touchBike,
-      this.state.isRowing || nearPier ? 'boat' : 'horse',
-      this.state.isRowing ? 'เรือ' : nearPier ? 'เรือ' : 'ขี่ม้า',
-      this.state.isRowing || this.state.isRidingHorse
-    );
+    const bikeSig = `${this.state.isRowing}_${nearPier}_${this.state.isRidingHorse}`;
+    if (bikeSig !== this.lastTouchBikeSig) {
+      this.lastTouchBikeSig = bikeSig;
+      setTouchButtonIcon(
+        this.touchBike,
+        this.state.isRowing || nearPier ? 'boat' : 'horse',
+        this.state.isRowing ? 'เรือ' : nearPier ? 'เรือ' : 'ขี่ม้า',
+        this.state.isRowing || this.state.isRidingHorse
+      );
+    }
 
     const zone =
       this.currentRoom !== 'outside'
@@ -1830,15 +1837,22 @@ export class Chapter4Engine {
         : CH4_ZONE_NAMES.find((z) => this.state.x >= z.minX && this.state.x <= z.maxX)?.name ?? 'กรุงศรีอยุธยา';
     this.hudLocation.textContent = zone;
     if (this.hudExtra) {
-      const stats = [
-        hudStat('heart', `${Math.round(this.state.hp)}%`),
-        hudStat('bow', `${this.state.arrows}`),
-        hudStat('shield', `รอด ${this.state.rescuedIds.length}`),
-        hudStat('water', `ดับไฟ ${this.state.extinguishedFireIds.length}/4`),
-      ];
-      if (this.bleedingTimer > 0) stats.push(hudStat('heart', 'เลือดออก([Q]ยา)'));
-      if (this.bladeBuffTimer > 0) stats.push(hudStat('torch', 'คมดาบ+35%'));
-      this.hudExtra.innerHTML = stats.join('');
+      const hpRound = Math.round(this.state.hp);
+      const bleeding = this.bleedingTimer > 0 ? 1 : 0;
+      const buffed = this.bladeBuffTimer > 0 ? 1 : 0;
+      const extraSig = `${hpRound}_${this.state.arrows}_${this.state.rescuedIds.length}_${this.state.extinguishedFireIds.length}_${bleeding}_${buffed}`;
+      if (extraSig !== this.lastHudExtraSig) {
+        this.lastHudExtraSig = extraSig;
+        const stats = [
+          hudStat('heart', `${hpRound}%`),
+          hudStat('bow', `${this.state.arrows}`),
+          hudStat('shield', `รอด ${this.state.rescuedIds.length}`),
+          hudStat('water', `ดับไฟ ${this.state.extinguishedFireIds.length}/4`),
+        ];
+        if (bleeding) stats.push(hudStat('heart', 'เลือดออก([Q]ยา)'));
+        if (buffed) stats.push(hudStat('torch', 'คมดาบ+35%'));
+        this.hudExtra.innerHTML = stats.join('');
+      }
     }
     this.hudSanityVal.textContent = `เลือด ${Math.round(this.state.hp)}%`;
     this.hudSanityFill.style.width = `${Math.max(0, Math.min(100, this.state.hp))}%`;

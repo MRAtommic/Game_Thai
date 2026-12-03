@@ -482,7 +482,7 @@ export class Chapter6Engine {
       this.dNext.classList.remove('hidden');
     }
 
-    speakDialogueLine(line.speaker, line.role, line.text);
+    speakDialogueLine(line.speaker, line.role, line.text, 'narrator', this.sound.isMuted());
   }
 
   private startDialogue(lines: Ch6DialogueLine[], onDone?: () => void): void {
@@ -1002,15 +1002,21 @@ export class Chapter6Engine {
       this.hudNav.textContent = Math.abs(dx) < 4 ? 'ผีปอบอยู่ใกล้!' : dx < 0 ? '◄ ผีปอบอยู่ทางซ้าย' : '► ผีปอบอยู่ทางขวา';
     }
     if (this.hudExtra) {
-      this.hudExtra.innerHTML = [
-        hudStat('shotgun', `ลูกซอง ${this.state.shotgunMag}/6 (สำรอง ${this.state.shotgunReserve})`),
-        hudStat('charm', `ข้าวสารเสก ${this.state.holyCharms}`),
-        hudStat('sprint', `${Math.round(this.stamina)}%`),
-      ].join('');
+      const stamPct = Math.round(this.stamina);
+      const extraSig = `${this.state.shotgunMag}_${this.state.shotgunReserve}_${this.state.holyCharms}_${stamPct}`;
+      if (extraSig !== this.lastHudExtraSig) {
+        this.lastHudExtraSig = extraSig;
+        this.hudExtra.innerHTML = [
+          hudStat('shotgun', `ลูกซอง ${this.state.shotgunMag}/6 (สำรอง ${this.state.shotgunReserve})`),
+          hudStat('charm', `ข้าวสารเสก ${this.state.holyCharms}`),
+          hudStat('sprint', `${stamPct}%`),
+        ].join('');
+      }
     }
     this.renderActionBar();
   }
 
+  private lastHudExtraSig = '';
   private lastActionSig = '';
   private renderActionBar(): void {
     if (!this.invBar) return;

@@ -3,7 +3,7 @@ import { Ch6CharKind, createCh6CharacterTexture } from '../art/Chapter6Sprites';
 import { getQualityPreset } from '../ui/SettingsMenu';
 import { mountOptionalGlbModel } from './ModelAssetLoader';
 import { build25DBananaClump, build25DStreetTree } from './NatureModels';
-import { FixedLightPool, createRadialGlowTexture, createVerticalSkyTexture } from './FixedLightPool';
+import { FixedLightPool, HorizontalBandCuller, createRadialGlowTexture, createVerticalSkyTexture } from './FixedLightPool';
 import { PostBloomRenderer } from './PostBloom';
 
 export const CH6_MIN_X = -120;
@@ -125,6 +125,7 @@ export class Chapter6World {
   private hitSparkMeshes: { mesh: THREE.Mesh; vx: number; vy: number; vz: number; life: number }[] = [];
 
   private extLightPool!: FixedLightPool;
+  private extCuller = new HorizontalBandCuller();
   private mistMeshes: THREE.Mesh[] = [];
   private fireflies!: THREE.Points;
   private saiSinMat!: THREE.MeshBasicMaterial;
@@ -151,19 +152,31 @@ export class Chapter6World {
 
     this.scene.add(this.exteriorGroup, this.morThamRoomGroup);
     this.morThamRoomGroup.visible = false;
-    this.extLightPool = new FixedLightPool(this.scene, 6);
+    this.extLightPool = new FixedLightPool(this.scene, 8);
 
     this.preloadFrames();
     this.buildLights();
+    const staticStart = this.scene.children.length;
     this.buildTerrainAndSky();
     this.buildVillageZone();
     this.buildMarketZone();
     this.buildUtilityPoles();
     this.buildBambooAndCemeteryZone();
+    const staticEnd = this.scene.children.length;
+    const staticWorldObjs = this.scene.children.slice(staticStart, staticEnd);
     this.buildMorThamInterior();
     this.buildCharacters();
     this.buildAtmosphere();
+    this.extCuller.captureStaticList(
+      staticWorldObjs,
+      new Set([this.skyBackdrop, this.sunGroup, this.moonGroup]),
+      30
+    );
+    this.extCuller.update(this.camera.position.x, 38, true);
     this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.34, 0.42, 0.95, 'ch6');
+    try {
+      this.renderer.compile(this.scene, this.camera);
+    } catch {}
   }
 
   private buildMorThamInterior(): void {
@@ -221,8 +234,7 @@ export class Chapter6World {
     this.scene.add(this.ambientLight, this.hemiLight, this.dirLight, this.dirLight.target, rimLight);
 
     this.flashlight = new THREE.SpotLight('#fef3c7', 46, 26, Math.PI / 5.2, 0.55, 1.05);
-    this.flashlight.castShadow = true;
-    this.flashlight.shadow.mapSize.set(1024, 1024);
+    this.flashlight.castShadow = false;
     this.scene.add(this.flashlight, this.flashTarget);
     this.flashlight.target = this.flashTarget;
 
@@ -1275,6 +1287,9 @@ export class Chapter6World {
     }
     this.camera.position.x += (desiredCamX - this.camera.position.x) * Math.min(1, dt * 5);
     this.camera.lookAt(this.camera.position.x + sx, 1.45 + sy, -0.8);
+    if (!isInside) {
+      this.extCuller.update(this.camera.position.x, 44);
+    }
     this.postBloom.render();
   }
 

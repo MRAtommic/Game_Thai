@@ -47,8 +47,8 @@ export function getQualityPreset(q: GraphicsQuality = getGraphicsQuality()): {
   shadowSize: number;
 } {
   if (q === 'low') return { quality: 'low', maxDpr: 1.0, shadows: false, shadowSize: 512 };
-  if (q === 'high') return { quality: 'high', maxDpr: 1.75, shadows: true, shadowSize: 1024 };
-  return { quality: 'medium', maxDpr: 1.25, shadows: true, shadowSize: 1024 };
+  if (q === 'high') return { quality: 'high', maxDpr: 1.5, shadows: true, shadowSize: 1024 };
+  return { quality: 'medium', maxDpr: 1.0, shadows: true, shadowSize: 512 };
 }
 
 function isTouchDevice(): boolean {

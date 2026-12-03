@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PostBloomRenderer } from './PostBloom';
+import { HorizontalBandCuller } from './FixedLightPool';
 import { apply2DBillboardMotion } from './WorldPolish';
 import { FloorIndex, RoomId, TimePeriod, WeatherType } from '../types';
 import { getQualityPreset } from '../ui/SettingsMenu';
@@ -87,6 +88,7 @@ export class DormWorld {
   private floor3GateMesh: THREE.Group;
 
   private exteriorGroup: THREE.Group;
+  private extCuller!: HorizontalBandCuller;
   private virtualExtLights: { src: THREE.PointLight; wx: number; wy: number; wz: number }[] = [];
   private extPoolLights: THREE.PointLight[] = [];
   private roomPoolLights: THREE.PointLight[] = [];
@@ -374,7 +376,7 @@ export class DormWorld {
     this.roomLights.forEach((rl) => {
       rl.light.parent?.remove(rl.light);
     });
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 8; i++) {
       const p = new THREE.PointLight('#ffffff', 0, 14, 1.1);
       this.scene.add(p);
       this.extPoolLights.push(p);
@@ -552,6 +554,36 @@ export class DormWorld {
     });
     this.rainLines = new THREE.LineSegments(rainGeo, rainMat);
     this.scene.add(this.rainLines);
+
+    this.extCuller = new HorizontalBandCuller();
+    const cullExclude = new Set<THREE.Object3D>([
+      this.uncleMesh,
+      this.uncleShadow,
+      this.tomMesh,
+      this.tomShadow,
+      this.vendorMesh,
+      this.vendorShadow,
+      this.noodleVendorMesh,
+      this.extRefs.skytrainGroup,
+      this.extRefs.skytrainWestGroup,
+      this.extRefs.winMotoMesh,
+      this.extRefs.policeMesh,
+      this.extRefs.laundryMesh,
+      this.extRefs.electricianMesh,
+      ...this.extRefs.courtNpcMeshes,
+      ...this.noodleSeatedMeshes,
+      ...this.workerSeatedMeshes,
+      ...this.busSeatedMeshes,
+      ...this.movingVehicles.map((v) => v.group),
+      ...this.pedestrians.flatMap((p) => [p.mesh, p.shadow]),
+      ...this.alleyPedestrians.flatMap((p) => [p.mesh, p.shadow]),
+      ...this.gangSmokingMeshes.flatMap((g) => [g.mesh, g.smoke]),
+    ]);
+    this.extCuller.captureStaticContainer(this.exteriorGroup, cullExclude, 28);
+    this.extCuller.update(this.camera.position.x, 38, true);
+    try {
+      this.renderer.compile(this.scene, this.camera);
+    } catch {}
   }
 
   public onThunder(cb: () => void): void {
@@ -559,6 +591,8 @@ export class DormWorld {
   }
 
   private setMeshFacing(mesh: THREE.Mesh, facing: 1 | -1): void {
+    if (mesh.userData.lastFacing === facing) return;
+    mesh.userData.lastFacing = facing;
     const uv = mesh.geometry.attributes.uv as THREE.BufferAttribute;
     if (facing === 1) {
       uv.setXY(0, 0, 1);
@@ -2827,9 +2861,12 @@ export class DormWorld {
       tree.rotation.z = 0;
     });
 
-    const isOuterStreet = !isInsideRoom && playerFloor === 0 && (playerX < -13.5 || playerX > 13.5);
-    (this.scene.fog as THREE.FogExp2).density = isOuterStreet ? 0.013 : 0.028;
-    this.updateTimeLighting(gameMinutes, weather, isOuterStreet, currentRoom === 'seven24');
+    const streetBlend =
+      !isInsideRoom && playerFloor === 0
+        ? THREE.MathUtils.smoothstep(Math.abs(playerX), 11, 18)
+        : 0;
+    (this.scene.fog as THREE.FogExp2).density = THREE.MathUtils.lerp(0.028, 0.013, streetBlend);
+    this.updateTimeLighting(gameMinutes, weather, streetBlend, currentRoom === 'seven24');
 
     const period = this.getTimePeriod(gameMinutes);
     const isDay = period === 'morning' || period === 'noon';
@@ -2867,32 +2904,30 @@ export class DormWorld {
       this.roomPoolLights[roomSlot++].intensity = 0;
     }
 
-    // Update fixed 6-light exterior pool with nearest active street/shop lights around playerX
+    // Update fixed 8-light exterior pool with nearest active street/shop lights around playerX
+    // and fade outer edge softly (18m..24m) so walking never pops lights on or off abruptly.
     this.spiritCandleLight.intensity = 1.35 + Math.sin(this.animClock * 2.8) * 0.1;
     let extSlot = 0;
     if (currentRoom === 'outside') {
+      const maxRange = 24;
       const picked: { dist: number; item: DormWorld['virtualExtLights'][number] }[] = [];
       for (let i = 0; i < this.virtualExtLights.length; i++) {
         const item = this.virtualExtLights[i];
         if (item.src.intensity <= 0.01) continue;
         const d = Math.abs(item.wx - playerX);
-        if (d > 22) continue;
-        if (picked.length < this.extPoolLights.length) {
-          picked.push({ dist: d, item });
-        } else {
-          let maxIdx = 0;
-          for (let j = 1; j < picked.length; j++) {
-            if (picked[j].dist > picked[maxIdx].dist) maxIdx = j;
-          }
-          if (d < picked[maxIdx].dist) picked[maxIdx] = { dist: d, item };
-        }
+        if (d > maxRange) continue;
+        picked.push({ dist: d, item });
       }
-      for (let i = 0; i < picked.length; i++) {
-        const { src, wx, wy, wz } = picked[i].item;
+      picked.sort((a, b) => a.dist - b.dist);
+      const count = Math.min(picked.length, this.extPoolLights.length);
+      for (let i = 0; i < count; i++) {
+        const { dist, item } = picked[i];
+        const { src, wx, wy, wz } = item;
+        const edgeFade = THREE.MathUtils.clamp((maxRange - dist) / 6.0, 0, 1);
         const dst = this.extPoolLights[extSlot++];
         dst.color.copy(src.color);
         dst.position.set(wx, wy, wz);
-        dst.intensity = src.intensity;
+        dst.intensity = src.intensity * edgeFade;
         dst.distance = src.distance;
         dst.decay = src.decay;
       }
@@ -2978,6 +3013,9 @@ export class DormWorld {
     if (drunkMode) {
       this.camera.rotation.z += Math.sin(this.animClock * 3.1) * 0.048;
     }
+    if (currentRoom === 'outside') {
+      this.extCuller.update(this.camera.position.x, 44);
+    }
 
     (this.postBloom ? this.postBloom.render() : this.renderer.render(this.scene, this.camera));
   }
@@ -3039,7 +3077,7 @@ export class DormWorld {
   private updateTimeLighting(
     gameMinutes: number,
     weather: WeatherType,
-    isOuterStreet = false,
+    streetBlend = 0,
     isBrightStore = false
   ): void {
     const h = gameMinutes / 60;
@@ -3067,20 +3105,20 @@ export class DormWorld {
     } else if (h >= 15.5 && h < 18.5) {
       const t = (h - 15.5) / 3;
       sky.set('#6a5861').lerp(this.tmpColorScratch.set('#101424'), t);
-      hemiInt = THREE.MathUtils.lerp(0.9, isOuterStreet ? 0.72 : 0.36, t);
-      sunInt = THREE.MathUtils.lerp(0.95, isOuterStreet ? 0.44 : 0.24, t);
+      hemiInt = THREE.MathUtils.lerp(0.9, THREE.MathUtils.lerp(0.36, 0.72, streetBlend), t);
+      sunInt = THREE.MathUtils.lerp(0.95, THREE.MathUtils.lerp(0.24, 0.44, streetBlend), t);
       sunColor.set('#ff9457').lerp(this.tmpColorScratch.set('#6677aa'), t);
     } else {
-      sky.set(isOuterStreet ? '#0f182c' : '#0a101e');
-      hemiInt = isOuterStreet ? 0.78 : 0.46;
-      sunInt = isOuterStreet ? 0.48 : 0.34;
-      sunColor.set(isOuterStreet ? '#ffd7a3' : '#89a6e6');
+      sky.set('#0a101e').lerp(this.tmpColorScratch.set('#0f182c'), streetBlend);
+      hemiInt = THREE.MathUtils.lerp(0.46, 0.78, streetBlend);
+      sunInt = THREE.MathUtils.lerp(0.34, 0.48, streetBlend);
+      sunColor.set('#89a6e6').lerp(this.tmpColorScratch.set('#ffd7a3'), streetBlend);
     }
 
     if (weather === 'rain' || weather === 'storm') {
       sky.multiplyScalar(weather === 'storm' ? 0.55 : 0.72);
-      hemiInt *= isOuterStreet ? 0.9 : 0.78;
-      sunInt *= isOuterStreet ? 0.8 : 0.6;
+      hemiInt *= THREE.MathUtils.lerp(0.78, 0.9, streetBlend);
+      sunInt *= THREE.MathUtils.lerp(0.6, 0.8, streetBlend);
     }
 
     if (isBrightStore) {

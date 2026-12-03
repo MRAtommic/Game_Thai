@@ -78,6 +78,7 @@ export class PostBloomRenderer {
   private composer: EffectComposer | null = null;
   private bloomPass: UnrealBloomPass | null = null;
   private horrorPass: ShaderPass | null = null;
+  private quality = getQualityPreset().quality;
   private lowQuality = false;
   private pulse = 0;
   private sanityStress = 0;
@@ -95,6 +96,8 @@ export class PostBloomRenderer {
     preset: ChapterVisualPreset = 'ch1'
   ) {
     this.preset = preset;
+    this.quality = getQualityPreset().quality;
+    this.lowQuality = this.quality === 'low';
     try {
       const w = Math.max(1, window.innerWidth);
       const h = Math.max(1, window.innerHeight);
@@ -110,8 +113,7 @@ export class PostBloomRenderer {
         safeRadius,
         safeThreshold
       );
-      this.lowQuality = getQualityPreset().quality === 'low';
-      bloom.enabled = !this.lowQuality;
+      bloom.enabled = this.quality === 'high';
       composer.addPass(bloom);
       const horror = new ShaderPass(CinematicHorrorShader);
       composer.addPass(horror);
@@ -129,9 +131,10 @@ export class PostBloomRenderer {
   }
 
   private onQualityChange = (): void => {
-    this.lowQuality = getQualityPreset().quality === 'low';
+    this.quality = getQualityPreset().quality;
+    this.lowQuality = this.quality === 'low';
     if (this.bloomPass) {
-      this.bloomPass.enabled = !this.lowQuality;
+      this.bloomPass.enabled = this.quality === 'high';
     }
   };
 
@@ -167,22 +170,25 @@ export class PostBloomRenderer {
     this.lastRenderMs = now;
 
     if (!this.scene.userData.__worldPolished && this.scene.children.length > 0) {
-      this.motes = polishWorldScene(this.scene, this.renderer, this.preset);
+      this.motes = polishWorldScene(this.scene, this.renderer, this.preset, this.quality === 'high');
     }
-    this.motes?.update(this.camera.position.x, dt);
+    if (!this.lowQuality) {
+      this.motes?.update(this.camera.position.x, dt);
+    }
 
-    if (this.horrorPass) {
-      const spec = getChapterGradeSpec(this.preset);
-      this.pulse = Math.max(0, this.pulse - 0.035);
-      const stress = Math.max(this.pulse, this.sanityStress * 0.45);
-      this.horrorPass.uniforms.uTime.value = now * 0.001;
-      this.horrorPass.uniforms.uAbberation.value = 0.0011 + stress * 0.0085;
-      this.horrorPass.uniforms.uVignette.value = spec.vignette + stress * 0.26;
-      this.horrorPass.uniforms.uSaturation.value = Math.max(0.65, spec.saturation - this.sanityStress * 0.22);
-    }
-    if (this.composer && !this.lowQuality) {
+    if (this.composer && this.quality === 'high') {
+      if (this.horrorPass) {
+        const spec = getChapterGradeSpec(this.preset);
+        this.pulse = Math.max(0, this.pulse - 0.035);
+        const stress = Math.max(this.pulse, this.sanityStress * 0.45);
+        this.horrorPass.uniforms.uTime.value = now * 0.001;
+        this.horrorPass.uniforms.uAbberation.value = 0.0011 + stress * 0.0085;
+        this.horrorPass.uniforms.uVignette.value = spec.vignette + stress * 0.26;
+        this.horrorPass.uniforms.uSaturation.value = Math.max(0.65, spec.saturation - this.sanityStress * 0.22);
+      }
       this.composer.render();
     } else {
+      this.pulse = Math.max(0, this.pulse - 0.035);
       this.renderer.render(this.scene, this.camera);
     }
   }

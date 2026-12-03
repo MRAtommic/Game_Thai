@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { PostBloomRenderer } from './PostBloom';
-import { FixedLightPool } from './FixedLightPool';
+import { FixedLightPool, HorizontalBandCuller } from './FixedLightPool';
 import { apply2DBillboardMotion } from './WorldPolish';
 import { Ch5CharacterKind, createCh5BikeRiderTexture, createCh5CharacterTexture } from '../art/Chapter5Sprites';
 import { Ch5RoomId } from '../data/chapter5Data';
@@ -131,6 +131,7 @@ export class NorthernWorld {
   private hemiLight!: THREE.HemisphereLight;
   private horrorBanners: THREE.Mesh[] = [];
   private shrineLightPool!: FixedLightPool;
+  private extCuller = new HorizontalBandCuller();
   private spiritWisps: Array<{ sprite: THREE.Sprite; baseX: number; baseY: number; phase: number }> = [];
   private sunLight!: THREE.DirectionalLight;
   private fillLight!: THREE.DirectionalLight;
@@ -192,7 +193,28 @@ export class NorthernWorld {
     this.enableShadowsGlobally();
 
     this.scene.add(this.outdoorGroup);
+    this.extCuller.captureStaticContainer(
+      this.outdoorGroup,
+      new Set<THREE.Object3D>([
+        this.skyBackdrop,
+        this.sunMesh,
+        this.moonMesh,
+        this.celestialHalo,
+        this.cloudGroup,
+        this.fogMistGroup,
+        this.palanquinGroup,
+        this.jaoNangMesh,
+        this.rothDaengMesh,
+        ...this.spiritWisps.map((w) => w.sprite),
+        ...this.ambientWalkers.map((w) => w.mesh),
+      ]),
+      32
+    );
+    this.extCuller.update(this.camera.position.x, 42, true);
     this.applyQuality();
+    try {
+      this.renderer.compile(this.scene, this.camera);
+    } catch {}
 
     window.addEventListener('resize', this.onResizeHandler);
     window.addEventListener('reuan-zoom-changed', this.onZoomHandler);
@@ -1049,6 +1071,9 @@ export class NorthernWorld {
     const interiorY = 2.28;
     this.camera.position.set(this.smoothCamX, isOut ? camY : interiorY, isOut ? zDist : 9.0 / this.zoomFactor);
     this.camera.lookAt(this.smoothCamX, (isOut ? camY : interiorY) - 0.12, -0.5);
+    if (isOut) {
+      this.extCuller.update(this.smoothCamX, 42);
+    }
 
     (this.postBloom ? this.postBloom.render() : this.renderer.render(this.scene, this.camera));
   }
