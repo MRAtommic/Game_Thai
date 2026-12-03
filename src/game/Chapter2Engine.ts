@@ -6,6 +6,7 @@ import { formatDialectText } from '../data/dialectTranslator';
 import { DialogueLine, EndingType, FloorIndex, TimePeriod, WeatherType } from '../types';
 import { CutscenePlayer, IsaanCutsceneId } from '../ui/CutscenePlayer';
 import { clearDialogueHistory } from '../ui/DialogueEnhancer';
+import { hudStat, setTouchButtonIcon } from '../ui/HudIcons';
 import { adjustNpcRelation, resetChapterRelations } from './NpcTrustSystem';
 import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
 import { renderSharedInventoryBar } from '../ui/InventoryBar';
@@ -377,8 +378,7 @@ export class Chapter2Engine {
     this.isSprintingTouch = false;
     if (this.touchSprint) {
       this.touchSprint.classList.add('hidden');
-      this.touchSprint.classList.remove('active');
-      this.touchSprint.textContent = '🏃 วิ่ง';
+      setTouchButtonIcon(this.touchSprint, 'sprint', 'วิ่ง', false);
     }
     this.touchPhoto?.classList.add('hidden');
     this.chaseBanner.querySelector('span:last-child')!.textContent =
@@ -387,18 +387,18 @@ export class Chapter2Engine {
     const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth <= 900;
     const touchShootBtn = document.getElementById('touch-shoot');
     if (touchShootBtn) {
-      touchShootBtn.textContent = '🔫 ยิง [G]';
+      setTouchButtonIcon(touchShootBtn, 'shotgun', 'ยิง [G]');
       touchShootBtn.classList.toggle('hidden', !isTouch);
     }
     if (isTouch) {
       this.mobileControls.classList.remove('hidden');
       this.touchFlashlight.classList.remove('hidden'); // ไฟฉายแสดงตลอดในโหมดสัมผัส
-      this.touchFlashlight.textContent = this.state.flashlightOn ? '🔦✓' : '🔦';
+      setTouchButtonIcon(this.touchFlashlight, 'flashlight', undefined, this.state.flashlightOn);
       this.touchSprint?.classList.remove('hidden');
       this.touchPhoto?.classList.remove('hidden');
       if (this.state.inventory.includes('bicycle')) {
         this.touchBike.classList.remove('hidden');
-        this.touchBike.textContent = this.ridingBike ? '🚲✓' : '🚲';
+        setTouchButtonIcon(this.touchBike, 'bike', undefined, this.ridingBike);
       }
     }
 
@@ -430,8 +430,7 @@ export class Chapter2Engine {
     this.isSprintingTouch = false;
     if (this.touchSprint) {
       this.touchSprint.classList.add('hidden');
-      this.touchSprint.classList.remove('active');
-      this.touchSprint.textContent = '🏃 วิ่ง';
+      setTouchButtonIcon(this.touchSprint, 'sprint', 'วิ่ง', false);
     }
     this.touchPhoto?.classList.add('hidden');
     this.hudExtra?.classList.add('hidden');
@@ -622,9 +621,8 @@ export class Chapter2Engine {
         this.sound.init();
         this.sound.playUIClick();
         this.isSprintingTouch = !this.isSprintingTouch;
-        this.touchSprint?.classList.toggle('active', this.isSprintingTouch);
         if (this.touchSprint) {
-          this.touchSprint.textContent = this.isSprintingTouch ? '🏃 วิ่ง ✓' : '🏃 วิ่ง';
+          setTouchButtonIcon(this.touchSprint, 'sprint', 'วิ่ง', this.isSprintingTouch);
         }
         this.showToast(this.isSprintingTouch ? 'เปิดโหมดวิ่งแล้ว! กดเดินเพื่อวิ่งเร็วได้เลย' : 'สลับกลับเป็นโหมดเดินปกติแล้ว');
       },
@@ -1020,8 +1018,7 @@ export class Chapter2Engine {
   private enterRoom(room: Ch2RoomId, returnX: number): void {
     if (this.ridingBike) {
       this.ridingBike = false;
-      this.touchBike.textContent = '🚲';
-      this.touchBike.classList.remove('active');
+      setTouchButtonIcon(this.touchBike, 'bike', undefined, false);
       this.renderInventory();
     }
     this.outsideReturnX = returnX;
@@ -2157,8 +2154,7 @@ export class Chapter2Engine {
     this.sound.playBicycleBell();
     this.renderInventory();
     // อัปเดตปุ่มจักรยานบนมือถือ
-    this.touchBike.textContent = this.ridingBike ? '🚲✓' : '🚲';
-    this.touchBike.classList.toggle('active', this.ridingBike);
+    setTouchButtonIcon(this.touchBike, 'bike', undefined, this.ridingBike);
     this.showToast(
       this.ridingBike
         ? 'ขึ้นปั่นจักรยานบ้านทุ่งแล้ว! (ความเร็ว x2.3 — กด [B] หรือคลิกไอเทมเพื่อจอดลง)'
@@ -2199,8 +2195,7 @@ export class Chapter2Engine {
     if (this.state.sanity === 0 && !this.state.flags.endingReached) {
       this.krasueChase = false;
       this.ridingBike = false;
-      this.touchBike.textContent = '🚲';
-      this.touchBike.classList.remove('active');
+      setTouchButtonIcon(this.touchBike, 'bike', undefined, false);
       this.renderInventory();
       this.chaseBanner.classList.add('hidden');
       this.state.sanity = 60;
@@ -2314,8 +2309,7 @@ export class Chapter2Engine {
     }
     this.state.flashlightOn = !this.state.flashlightOn;
     this.btnFlashlight.classList.toggle('active', this.state.flashlightOn);
-    this.touchFlashlight.classList.toggle('active', this.state.flashlightOn);
-    this.touchFlashlight.textContent = this.state.flashlightOn ? '🔦✓' : '🔦';
+    setTouchButtonIcon(this.touchFlashlight, 'flashlight', undefined, this.state.flashlightOn);
   }
 
   private renderInventory(): void {
@@ -2594,8 +2588,7 @@ export class Chapter2Engine {
       btn.addEventListener('click', () => {
         const dest = Number(btn.dataset.bus);
         this.ridingBike = false;
-        this.touchBike.textContent = '🚲';
-        this.touchBike.classList.remove('active');
+        setTouchButtonIcon(this.touchBike, 'bike', undefined, false);
         this.renderInventory();
         this.closeModal();
         this.sound.playVehicleHorn();
@@ -3315,10 +3308,17 @@ export class Chapter2Engine {
   private updateExtraHud(): void {
     if (!this.hudExtra) return;
     if (this.huntMode) {
-      this.hudExtra.textContent = `🔫 ลูกซอง: ${this.shotgunMag}/6 (สำรอง ${this.shotgunReserve}) • [R] รีโหลด • 🏃 ${Math.round(this.stamina)}%`;
+      this.hudExtra.innerHTML = [
+        hudStat('shotgun', `ลูกซอง ${this.shotgunMag}/6 (สำรอง ${this.shotgunReserve})`),
+        hudStat('sprint', `${Math.round(this.stamina)}%`),
+      ].join('');
       return;
     }
-    this.hudExtra.textContent = `💰 ${this.state.baht ?? 120} ฿ • 🏃 ${Math.round(this.stamina)}% • 🔋 ${Math.round(this.state.battery ?? 100)}%`;
+    this.hudExtra.innerHTML = [
+      hudStat('coin', `${this.state.baht ?? 120} ฿`),
+      hudStat('sprint', `${Math.round(this.stamina)}%`),
+      hudStat('battery', `${Math.round(this.state.battery ?? 100)}%`),
+    ].join('');
   }
 
   private showHuntVictoryModal(): void {
@@ -3388,8 +3388,7 @@ export class Chapter2Engine {
         if (this.state.battery <= 0) {
           this.state.flashlightOn = false;
           this.btnFlashlight.classList.remove('active');
-          this.touchFlashlight.classList.remove('active');
-          this.touchFlashlight.textContent = '🔦';
+          setTouchButtonIcon(this.touchFlashlight, 'flashlight', undefined, false);
           this.sound.playSwitchClick();
           this.showToast('ถ่านไฟฉายหมด! ซื้อถ่านที่ร้านเจ๊แตน (-89 ม.) หรือนอนชาร์จบนเรือนฟรี', true);
         }

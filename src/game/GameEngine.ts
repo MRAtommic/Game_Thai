@@ -4,6 +4,7 @@ import { SoundEngine } from '../audio/SoundEngine';
 import { speakDialogueLine, stopVoiceActing } from '../audio/VoiceActor';
 import { CLUES, DORM_RULES, FLOOR_NAMES, ITEMS } from '../data/storyData';
 import { clearDialogueHistory } from '../ui/DialogueEnhancer';
+import { setTouchButtonIcon } from '../ui/HudIcons';
 import { renderSharedInventoryBar } from '../ui/InventoryBar';
 import { adjustNpcRelation, resetChapterRelations } from './NpcTrustSystem';
 import { CutscenePlayer, IsaanCutsceneId } from '../ui/CutscenePlayer';
@@ -305,13 +306,12 @@ export class GameEngine {
     this.isSprintingTouch = false;
     const touchSprint = document.getElementById('touch-sprint');
     if (touchSprint) {
-      touchSprint.textContent = '🏃 วิ่ง';
-      touchSprint.classList.remove('active');
+      setTouchButtonIcon(touchSprint, 'sprint', 'วิ่ง', false);
     }
     if (isTouch) {
       this.mobileControls.classList.remove('hidden');
       this.touchFlashlight.classList.remove('hidden');
-      this.touchFlashlight.textContent = this.state.flashlightOn ? '🔦✓' : '🔦';
+      setTouchButtonIcon(this.touchFlashlight, 'flashlight', undefined, this.state.flashlightOn);
       touchSprint?.classList.remove('hidden');
     } else {
       this.touchFlashlight.classList.add('hidden');
@@ -652,14 +652,12 @@ export class GameEngine {
           });
         } else if (this.currentRoom === 'sia_mansion') {
           this.isSneaking = !this.isSneaking;
-          touchSprintBtn.classList.toggle('active', this.isSneaking);
-          touchSprintBtn.textContent = this.isSneaking ? '🥷 ย่อง ✓' : '🥷 ย่อง';
+          setTouchButtonIcon(touchSprintBtn, 'shield', 'ย่อง', this.isSneaking);
           this.showToast(this.isSneaking ? 'ย่อตัวเดินย่องเบา (การ์ดมองเห็นยากขึ้น)' : 'ยืนเดินปกติ');
           return;
         }
         this.isSprintingTouch = !this.isSprintingTouch;
-        touchSprintBtn.classList.toggle('active', this.isSprintingTouch);
-        touchSprintBtn.textContent = this.isSprintingTouch ? '🏃 วิ่ง ✓' : '🏃 วิ่ง';
+        setTouchButtonIcon(touchSprintBtn, 'sprint', 'วิ่ง', this.isSprintingTouch);
         this.showToast(this.isSprintingTouch ? 'เปิดโหมดวิ่งแล้ว! กดเดินเพื่อวิ่งเร็วอัตโนมัติ' : 'สลับเป็นโหมดเดินปกติแล้ว');
       },
       sig
@@ -686,8 +684,7 @@ export class GameEngine {
     this.sound.playSwitchClick();
     this.state.flashlightOn = !this.state.flashlightOn;
     this.btnFlashlight.classList.toggle('active', this.state.flashlightOn);
-    this.touchFlashlight.classList.toggle('active', this.state.flashlightOn);
-    this.touchFlashlight.textContent = this.state.flashlightOn ? '🔦✓' : '🔦';
+    setTouchButtonIcon(this.touchFlashlight, 'flashlight', undefined, this.state.flashlightOn);
   }
 
   private addItem(itemId: string): void {
@@ -4344,11 +4341,9 @@ export class GameEngine {
             ev3: !!f.gotMansionEv3,
           });
         } else if (this.currentRoom === 'sia_mansion') {
-          tSprint.textContent = this.isSneaking ? '🥷 ย่อง ✓' : '🥷 ย่อง';
-          tSprint.classList.toggle('active', this.isSneaking);
+          setTouchButtonIcon(tSprint, 'shield', 'ย่อง', this.isSneaking);
         } else {
-          tSprint.textContent = this.isSprintingTouch ? '🏃 วิ่ง ✓' : '🏃 วิ่ง';
-          tSprint.classList.toggle('active', this.isSprintingTouch);
+          setTouchButtonIcon(tSprint, 'sprint', 'วิ่ง', this.isSprintingTouch);
         }
       }
 

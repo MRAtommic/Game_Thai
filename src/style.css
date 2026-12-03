@@ -2280,3 +2280,49 @@ body.sub-medium #dialogue-text { font-size: 0.98rem; }
 body.sub-medium .choice-btn { font-size: 0.92rem; }
 body.sub-large #dialogue-text { font-size: 1.14rem; line-height: 1.7; }
 body.sub-large .choice-btn { font-size: 1.04rem; padding: 10px 14px; }
+
+/* Crisp vector HUD & mobile touch icons (replacing raw OS color emojis) */
+.hud-svg {
+  display: inline-block;
+  vertical-align: -0.18em;
+  flex-shrink: 0;
+  color: #e6c37a;
+}
+
+.hud-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.hud-extra {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.touch-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.touch-btn.active {
+  background: rgba(208, 166, 94, 0.28);
+  border-color: #facc15;
+  color: #fef08a;
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.25);
+}
+
+.touch-btn.active .hud-svg {
+  color: #fde047;
+}
+
+.dialogue-history-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}

@@ -2,6 +2,7 @@ import { SoundEngine } from '../audio/SoundEngine';
 import { speakDialogueLine, stopVoiceActing } from '../audio/VoiceActor';
 import { CutscenePlayer } from '../ui/CutscenePlayer';
 import { clearDialogueHistory } from '../ui/DialogueEnhancer';
+import { hudStat, setTouchButtonIcon } from '../ui/HudIcons';
 import { CH6_MAX_X, CH6_MIN_X, Ch6VillagerRenderState, Chapter6World } from '../world/Chapter6World';
 import { adjustNpcRelation, formatRelationBadge, getNpcRelation, resetChapterRelations } from './NpcTrustSystem';
 import { formatClock24, showSharedToast } from './SharedGameUtils';
@@ -319,7 +320,7 @@ export class Chapter6Engine {
     const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth <= 900;
     const tShoot = document.getElementById('touch-shoot');
     if (tShoot) {
-      tShoot.textContent = '🔫 ยิง [G]';
+      setTouchButtonIcon(tShoot, 'shotgun', 'ยิง [G]');
       tShoot.classList.toggle('hidden', !isTouch);
     }
     if (isTouch) {
@@ -966,7 +967,11 @@ export class Chapter6Engine {
       this.hudNav.textContent = Math.abs(dx) < 4 ? '🔥 ผีปอบอยู่ใกล้!' : dx < 0 ? '⬅️ ผีปอบอยู่ทางซ้าย' : '➡️ ผีปอบอยู่ทางขวา';
     }
     if (this.hudExtra) {
-      this.hudExtra.textContent = `🔫 ลูกซอง: ${this.state.shotgunMag}/6 (สำรอง ${this.state.shotgunReserve}) • ✨ ข้าวสารเสก: ${this.state.holyCharms} • 🏃 ${Math.round(this.stamina)}%`;
+      this.hudExtra.innerHTML = [
+        hudStat('shotgun', `ลูกซอง ${this.state.shotgunMag}/6 (สำรอง ${this.state.shotgunReserve})`),
+        hudStat('charm', `ข้าวสารเสก ${this.state.holyCharms}`),
+        hudStat('sprint', `${Math.round(this.stamina)}%`),
+      ].join('');
     }
     this.renderActionBar();
   }

@@ -11,6 +11,7 @@ import {
 import { DialogueLine, EndingType, FloorIndex, TimePeriod, WeatherType } from '../types';
 import { CutscenePlayer, IsaanCutsceneId } from '../ui/CutscenePlayer';
 import { clearDialogueHistory } from '../ui/DialogueEnhancer';
+import { hudStat, setTouchButtonIcon } from '../ui/HudIcons';
 import { adjustNpcRelation, resetChapterRelations } from './NpcTrustSystem';
 import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
 import { renderSharedInventoryBar } from '../ui/InventoryBar';
@@ -287,23 +288,22 @@ export class Chapter3Engine {
     this.isSprintingTouch = false;
     if (this.touchSprint) {
       this.touchSprint.classList.add('hidden');
-      this.touchSprint.classList.remove('active');
-      this.touchSprint.textContent = '🏃 วิ่ง';
+      setTouchButtonIcon(this.touchSprint, 'sprint', 'วิ่ง', false);
     }
     this.touchPhoto?.classList.add('hidden');
     this.chaseBanner.querySelector('span:last-child')!.textContent =
-      'ผีนางรำกำลังร่ายรำลอยไล่ล่า! รีบกด [Shift / 🏃 วิ่ง] หนีเข้าซ่อนในตู้ล็อกเกอร์ หรือใต้โต๊ะเรียน [E]!';
+      'ผีนางรำกำลังร่ายรำลอยไล่ล่า! รีบกด [Shift / วิ่ง] หนีเข้าซ่อนในตู้ล็อกเกอร์ หรือใต้โต๊ะเรียน [E]!';
 
     const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth <= 900;
     if (isTouch) {
       this.mobileControls.classList.remove('hidden');
       this.touchFlashlight.classList.remove('hidden');
-      this.touchFlashlight.textContent = this.state.flashlightOn ? '🔦✓' : '🔦';
+      setTouchButtonIcon(this.touchFlashlight, 'flashlight', undefined, this.state.flashlightOn);
       this.touchSprint?.classList.remove('hidden');
       this.touchPhoto?.classList.remove('hidden');
       if (this.state.inventory.includes('bicycle')) {
         this.touchBike.classList.remove('hidden');
-        this.touchBike.textContent = this.ridingBike ? '🚲✓' : '🚲';
+        setTouchButtonIcon(this.touchBike, 'bike', undefined, this.ridingBike);
       }
     }
 
@@ -333,8 +333,7 @@ export class Chapter3Engine {
     this.touchBike.classList.add('hidden');
     if (this.touchSprint) {
       this.touchSprint.classList.add('hidden');
-      this.touchSprint.classList.remove('active');
-      this.touchSprint.textContent = '🏃 วิ่ง';
+      setTouchButtonIcon(this.touchSprint, 'sprint', 'วิ่ง', false);
     }
     this.touchPhoto?.classList.add('hidden');
     this.hudExtra?.classList.add('hidden');
@@ -508,8 +507,7 @@ export class Chapter3Engine {
       this.sound.init();
       this.sound.playUIClick();
       this.isSprintingTouch = !this.isSprintingTouch;
-      this.touchSprint?.classList.toggle('active', this.isSprintingTouch);
-      if (this.touchSprint) this.touchSprint.textContent = this.isSprintingTouch ? '🏃 วิ่ง ✓' : '🏃 วิ่ง';
+      if (this.touchSprint) setTouchButtonIcon(this.touchSprint, 'sprint', 'วิ่ง', this.isSprintingTouch);
       this.showToast(this.isSprintingTouch ? 'เปิดโหมดวิ่งแล้ว!' : 'กลับสู่โหมดเดินปกติ');
     }, sig);
     this.touchPhoto?.addEventListener('click', () => { this.sound.init(); this.takePhoto(); }, sig);
@@ -944,8 +942,7 @@ export class Chapter3Engine {
   private enterRoom(room: Ch3RoomId, fl: FloorIndex, returnX: number): void {
     if (this.ridingBike) {
       this.ridingBike = false;
-      this.touchBike.textContent = '🚲';
-      this.touchBike.classList.remove('active');
+      setTouchButtonIcon(this.touchBike, 'bike', undefined, false);
       this.renderInventory();
     }
     this.sound.playDoorCreak();
@@ -1952,8 +1949,7 @@ export class Chapter3Engine {
     }
     this.ridingBike = !this.ridingBike;
     this.sound.playBicycleBell();
-    this.touchBike.textContent = this.ridingBike ? '🚲✓' : '🚲';
-    this.touchBike.classList.toggle('active', this.ridingBike);
+    setTouchButtonIcon(this.touchBike, 'bike', undefined, this.ridingBike);
     this.renderInventory();
     this.showToast(this.ridingBike ? 'ขึ้นปั่นจักรยานเสือหมอบ!' : 'จอดจักรยานแล้ว');
   }
@@ -1966,8 +1962,7 @@ export class Chapter3Engine {
     }
     this.state.flashlightOn = !this.state.flashlightOn;
     this.btnFlashlight.classList.toggle('active', this.state.flashlightOn);
-    this.touchFlashlight.classList.toggle('active', this.state.flashlightOn);
-    this.touchFlashlight.textContent = this.state.flashlightOn ? '🔦✓' : '🔦';
+    setTouchButtonIcon(this.touchFlashlight, 'flashlight', undefined, this.state.flashlightOn);
   }
 
   private useItem(id: string): void {
@@ -2582,7 +2577,11 @@ export class Chapter3Engine {
 
   private updateExtraHud(): void {
     if (this.hudExtra) {
-      this.hudExtra.textContent = `💰 ${this.state.baht} ฿ • 🏃 ${Math.round(this.stamina)}% • 🔋 ${Math.round(this.state.battery)}%`;
+      this.hudExtra.innerHTML = [
+        hudStat('coin', `${this.state.baht} ฿`),
+        hudStat('sprint', `${Math.round(this.stamina)}%`),
+        hudStat('battery', `${Math.round(this.state.battery)}%`),
+      ].join('');
     }
   }
 
@@ -2626,8 +2625,7 @@ export class Chapter3Engine {
         if (this.state.battery <= 0) {
           this.state.flashlightOn = false;
           this.btnFlashlight.classList.remove('active');
-          this.touchFlashlight.classList.remove('active');
-          this.touchFlashlight.textContent = '🔦';
+          setTouchButtonIcon(this.touchFlashlight, 'flashlight', undefined, false);
           this.sound.playSwitchClick();
           this.showToast('แบตไฟฉายหมด! ซื้อที่สหกรณ์หรือกลับไปนอนชาร์จที่บ้าน', true);
         }

@@ -6,6 +6,7 @@ import { formatDialectText } from '../data/dialectTranslator';
 import { DialogueLine, EndingType, TimePeriod, WeatherType } from '../types';
 import { CutscenePlayer } from '../ui/CutscenePlayer';
 import { clearDialogueHistory } from '../ui/DialogueEnhancer';
+import { hudStat, setTouchButtonIcon } from '../ui/HudIcons';
 import { adjustNpcRelation, resetChapterRelations } from './NpcTrustSystem';
 import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
 import { renderSharedInventoryBar } from '../ui/InventoryBar';
@@ -1545,8 +1546,7 @@ export class Chapter5Engine {
     if (!this.state.inventory.includes('bicycle')) return;
     this.ridingBike = !this.ridingBike;
     this.sound.playBicycleBell();
-    this.touchBike.textContent = this.ridingBike ? '🚲✓' : '🚲';
-    this.touchBike.classList.toggle('active', this.ridingBike);
+    setTouchButtonIcon(this.touchBike, 'bike', undefined, this.ridingBike);
     this.renderInventory();
     this.showToast(this.ridingBike ? 'ปั่นจักรยานเลียบถนน มช.!' : 'จอดจักรยานแล้ว');
   }
@@ -1767,7 +1767,11 @@ export class Chapter5Engine {
 
   private updateExtraHud(): void {
     if (this.hudExtra) {
-      this.hudExtra.textContent = `💰 ${this.state.baht} ฿ • 🏃 ${Math.round(this.stamina)}% • 🔋 ${Math.round(this.state.battery)}%`;
+      this.hudExtra.innerHTML = [
+        hudStat('coin', `${this.state.baht} ฿`),
+        hudStat('sprint', `${Math.round(this.stamina)}%`),
+        hudStat('battery', `${Math.round(this.state.battery)}%`),
+      ].join('');
     }
   }
 

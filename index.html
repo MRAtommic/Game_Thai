@@ -291,9 +291,15 @@
             <button id="touch-right" class="touch-btn touch-move" aria-label="เดินขวา">▶</button>
           </div>
           <div class="touch-util-row">
-            <button id="touch-flashlight" class="touch-btn touch-util hidden" aria-label="ไฟฉาย">🔦</button>
-            <button id="touch-bike" class="touch-btn touch-util hidden" aria-label="ปั่นจักรยาน">🚲</button>
-            <button id="touch-photo" class="touch-btn touch-util hidden" aria-label="ถ่ายรูปหลักฐาน">📷</button>
+            <button id="touch-flashlight" class="touch-btn touch-util hidden" aria-label="ไฟฉาย">
+              <svg class="hud-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m15 3 6 6-3 3-6-6 3-3Z"/><path d="m6 18-3 3"/><path d="M9 12 4 7"/></svg>
+            </button>
+            <button id="touch-bike" class="touch-btn touch-util hidden" aria-label="ปั่นจักรยาน">
+              <svg class="hud-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M15 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg>
+            </button>
+            <button id="touch-photo" class="touch-btn touch-util hidden" aria-label="ถ่ายรูปหลักฐาน">
+              <svg class="hud-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"/><circle cx="12" cy="13" r="3"/></svg>
+            </button>
           </div>
         </div>
         <!-- ขวา: ขึ้น/ลงชั้น, วิ่ง, ยิงปืน, สำรวจ -->
@@ -301,9 +307,15 @@
           <div class="touch-stair-row">
             <button id="touch-up" class="touch-btn touch-small hidden" aria-label="ขึ้นชั้นบน">▲ ขึ้น</button>
             <button id="touch-down" class="touch-btn touch-small hidden" aria-label="ลงชั้นล่าง">▼ ลง</button>
-            <button id="touch-sprint" class="touch-btn touch-small hidden" aria-label="โหมดวิ่ง">🏃 วิ่ง</button>
-            <button id="touch-bow" class="touch-btn touch-small hidden" aria-label="ยิงธนู">🏹 ธนู</button>
-            <button id="touch-shoot" class="touch-btn touch-shoot hidden" aria-label="ยิงปืน/ฟันดาบ">ยิงปืน!</button>
+            <button id="touch-sprint" class="touch-btn touch-small hidden" aria-label="โหมดวิ่ง">
+              <svg class="hud-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 4v4l3 2 3-1"/><path d="M9 12l2-3 2 2-2 4-4 3"/><path d="m14 14 2 6"/><circle cx="14" cy="4" r="1.5"/></svg>
+              <span>วิ่ง</span>
+            </button>
+            <button id="touch-bow" class="touch-btn touch-small hidden" aria-label="ยิงธนู">
+              <svg class="hud-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19c4-4 10-4 14-14"/><path d="M19 5l-5 14"/><line x1="4" y1="4" x2="20" y2="20"/><polyline points="15 4 20 4 20 9"/></svg>
+              <span>ธนู</span>
+            </button>
+            <button id="touch-shoot" class="touch-btn touch-shoot hidden" aria-label="ยิงปืน/ฟันดาบ">ยิงปืน</button>
           </div>
           <button id="touch-interact" class="touch-btn touch-act" aria-label="สำรวจ/คุย">สำรวจ</button>
         </div>
@@ -319,7 +331,10 @@
             <div class="dialogue-speaker-row">
               <span id="dialogue-speaker">ลุงชัย</span>
               <span id="dialogue-role" class="dialogue-role">ยามหน้าหอ</span>
-              <button id="btn-dialogue-history" class="dialogue-history-btn" type="button" title="ดูประวัติบทสนทนา [H]">📜 ประวัติ [H]</button>
+              <button id="btn-dialogue-history" class="dialogue-history-btn" type="button" title="ดูประวัติบทสนทนา [H]">
+                <svg class="hud-svg" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+                <span>ประวัติ [H]</span>
+              </button>
             </div>
             <p id="dialogue-text"></p>
             <div id="dialogue-choices"></div>

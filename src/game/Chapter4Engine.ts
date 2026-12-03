@@ -5,6 +5,7 @@ import { CH4_CLUES, CH4_ITEMS, CH4_RULES, CH4_ZONE_NAMES } from '../data/chapter
 import { DialogueLine, EndingType, FloorIndex, TimePeriod, WeatherType } from '../types';
 import { CutscenePlayer, IsaanCutsceneId } from '../ui/CutscenePlayer';
 import { clearDialogueHistory } from '../ui/DialogueEnhancer';
+import { hudStat, setTouchButtonIcon } from '../ui/HudIcons';
 import { adjustNpcRelation, resetChapterRelations } from './NpcTrustSystem';
 import { AyutthayaMiniGameKind, launchAyutthayaMiniGame } from '../ui/AyutthayaMiniGames';
 import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
@@ -263,21 +264,22 @@ export class Chapter4Engine {
     const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth <= 900;
     this.mobileControls.classList.toggle('hidden', !isTouch);
     this.touchFlashlight.classList.toggle('hidden', !isTouch);
-    this.touchFlashlight.textContent = this.state.torchOn ? '🔥✓' : '🔥';
+    setTouchButtonIcon(this.touchFlashlight, 'torch', undefined, this.state.torchOn);
     this.touchBike.classList.toggle('hidden', !isTouch);
-    this.touchBike.textContent = this.state.isRowing ? '🚣✓' : '🚣 เรือ';
+    setTouchButtonIcon(this.touchBike, 'boat', 'เรือ', this.state.isRowing);
     this.touchSprint?.classList.toggle('hidden', !isTouch);
+    setTouchButtonIcon(this.touchSprint, 'sprint', 'วิ่ง', this.isSprintingTouch);
     if (this.touchShoot) {
       this.touchShoot.classList.toggle('hidden', !isTouch);
-      this.touchShoot.textContent = '⚔️ ฟันดาบ';
+      setTouchButtonIcon(this.touchShoot, 'shotgun', 'ฟันดาบ');
     }
     if (this.touchBow) {
       this.touchBow.classList.toggle('hidden', !isTouch);
-      this.touchBow.textContent = '🏹 ธนู';
+      setTouchButtonIcon(this.touchBow, 'bow', 'ธนู');
     }
     if (this.touchPhoto) {
       this.touchPhoto.classList.toggle('hidden', !isTouch);
-      this.touchPhoto.textContent = '🛡️ ปัด';
+      setTouchButtonIcon(this.touchPhoto, 'shield', 'ปัด');
     }
     if (!this.dmgVignetteEl) {
       const vig = document.createElement('div');
@@ -485,8 +487,7 @@ export class Chapter4Engine {
     this.touchSprint?.addEventListener('click', () => {
       this.sound.init();
       this.isSprintingTouch = !this.isSprintingTouch;
-      this.touchSprint?.classList.toggle('active', this.isSprintingTouch);
-      if (this.touchSprint) this.touchSprint.textContent = this.isSprintingTouch ? '🏃 วิ่ง✓' : '🏃 วิ่ง';
+      if (this.touchSprint) setTouchButtonIcon(this.touchSprint, 'sprint', 'วิ่ง', this.isSprintingTouch);
     }, sig);
     this.touchShoot?.addEventListener('click', () => { this.sound.init(); this.swingSword(); }, sig);
     this.touchBow?.addEventListener('click', () => { this.sound.init(); this.shootBow(); }, sig);
@@ -497,7 +498,7 @@ export class Chapter4Engine {
     this.state.torchOn = !this.state.torchOn;
     const s = this.btnFlashlight.querySelector('span');
     if (s) s.textContent = this.state.torchOn ? 'คบไฟ: เปิด' : 'คบไฟ';
-    this.touchFlashlight.textContent = this.state.torchOn ? '🔥✓' : '🔥';
+    setTouchButtonIcon(this.touchFlashlight, 'torch', undefined, this.state.torchOn);
     this.sound.playUIClick();
   }
 
@@ -511,7 +512,7 @@ export class Chapter4Engine {
       this.state.isRowing = false;
       this.state.x = nearPier;
       this.sound.playWaterSplash();
-      this.touchBike.textContent = '🚣 เรือ';
+      setTouchButtonIcon(this.touchBike, 'boat', 'เรือ', false);
       this.showToast('ขึ้นฝั่งจากเรือพายแล้ว');
       return;
     }
@@ -523,7 +524,7 @@ export class Chapter4Engine {
     this.state.isRidingHorse = false;
     this.state.isRowing = true;
     this.sound.playWaterSplash();
-    this.touchBike.textContent = '🚣✓';
+    setTouchButtonIcon(this.touchBike, 'boat', 'เรือ', true);
     this.showToast('ลงเรือพายแล้ว — กด ◀ ▶ พายล่องคลองหนีผีห่าได้เลย!');
   }
 
@@ -1808,7 +1809,12 @@ export class Chapter4Engine {
     this.hudPeriod.textContent = actNames[this.state.flags.act];
     this.hudWeather.textContent = `${weatherLabels[this.state.weather]} · ${moveLabel}`;
     const nearPier = PIER_XS.some((px) => Math.abs(px - this.state.x) < 4.2);
-    this.touchBike.textContent = this.state.isRowing ? '🚣✓' : nearPier ? '🚣 เรือ' : this.state.isRidingHorse ? '🐎✓' : '🐎 ขี่ม้า';
+    setTouchButtonIcon(
+      this.touchBike,
+      this.state.isRowing || nearPier ? 'boat' : 'horse',
+      this.state.isRowing ? 'เรือ' : nearPier ? 'เรือ' : 'ขี่ม้า',
+      this.state.isRowing || this.state.isRidingHorse
+    );
 
     const zone =
       this.currentRoom !== 'outside'
@@ -1816,9 +1822,15 @@ export class Chapter4Engine {
         : CH4_ZONE_NAMES.find((z) => this.state.x >= z.minX && this.state.x <= z.maxX)?.name ?? 'กรุงศรีอยุธยา';
     this.hudLocation.textContent = zone;
     if (this.hudExtra) {
-      const bleedTag = this.bleedingTimer > 0 ? ' • 🩸 เลือดออก([Q]ยา)' : '';
-      const buffTag = this.bladeBuffTimer > 0 ? ` • 🔥 คมดาบ+35%` : '';
-      this.hudExtra.textContent = `❤️ ${Math.round(this.state.hp)}% • 🏹 ${this.state.arrows} • 🛡️ รอด ${this.state.rescuedIds.length} • 💧 ดับไฟ ${this.state.extinguishedFireIds.length}/4${bleedTag}${buffTag} • 🎮 [J] มินิเกม`;
+      const stats = [
+        hudStat('heart', `${Math.round(this.state.hp)}%`),
+        hudStat('bow', `${this.state.arrows}`),
+        hudStat('shield', `รอด ${this.state.rescuedIds.length}`),
+        hudStat('water', `ดับไฟ ${this.state.extinguishedFireIds.length}/4`),
+      ];
+      if (this.bleedingTimer > 0) stats.push(hudStat('heart', 'เลือดออก([Q]ยา)'));
+      if (this.bladeBuffTimer > 0) stats.push(hudStat('torch', 'คมดาบ+35%'));
+      this.hudExtra.innerHTML = stats.join('');
     }
     this.hudSanityVal.textContent = `เลือด ${Math.round(this.state.hp)}%`;
     this.hudSanityFill.style.width = `${Math.max(0, Math.min(100, this.state.hp))}%`;
