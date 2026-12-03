@@ -459,7 +459,9 @@ export class IsaanWorld {
   private swayingPlants: THREE.Mesh[] = [];
   private villageLights: { light: THREE.PointLight; base: number }[] = [];
   private isMobileDevice = false;
-  private mobileTrimmedLights: THREE.PointLight[] = [];
+  private exteriorPointLights: THREE.PointLight[] = [];
+  private tmpLightPos = new THREE.Vector3();
+  private lastLightCullX = Number.NaN;
 
   private skyCanvas!: HTMLCanvasElement;
   private skyTex!: THREE.CanvasTexture;
@@ -692,17 +694,14 @@ export class IsaanWorld {
     const extObjs = this.scene.children.slice(preExt);
     extObjs.forEach((o) => this.exteriorGroup.add(o));
     this.scene.add(this.exteriorGroup);
-    // Keep track of alternating lights so 'low' quality can trim 50%, while 'medium'/'high' keep full warm village lighting even on mobile!
-    let keepIdx = 0;
+    // Collect exterior PointLights and dynamically keep only the nearest lights active
+    // so mobile WebGL GPUs never exceed MAX_FRAGMENT_UNIFORM_VECTORS (~60 lights caused blank renders).
     this.exteriorGroup.traverse((obj) => {
-      if (obj instanceof THREE.PointLight && obj !== this.saiSinLight) {
-        if (keepIdx % 2 !== 0) {
-          this.mobileTrimmedLights.push(obj);
-          if (qp.quality === 'low') obj.visible = false;
-        }
-        keepIdx++;
+      if (obj instanceof THREE.PointLight && obj !== this.saiSinLight && obj !== this.krasueLight) {
+        this.exteriorPointLights.push(obj);
       }
     });
+    this.cullExteriorLights(0, true);
 
     this.buildInteriors();
 
@@ -2669,6 +2668,9 @@ export class IsaanWorld {
     this.baiSriGroup.visible = showBaiSri && currentRoom === 'stilt_house';
 
     this.exteriorGroup.visible = !isInside;
+    if (!isInside) {
+      this.cullExteriorLights(playerX);
+    }
     (Object.keys(this.roomGroups) as Ch2RoomId[]).forEach((rid) => {
       const grp = this.roomGroups[rid];
       if (grp) grp.visible = rid === currentRoom;
@@ -3047,6 +3049,27 @@ export class IsaanWorld {
     return this.ruralActorsCtrl.morningMonk.x;
   }
 
+  private cullExteriorLights(playerX: number, force = false): void {
+    if (!force && Math.abs(playerX - this.lastLightCullX) < 1.25) return;
+    this.lastLightCullX = playerX;
+    const qp = getQualityPreset();
+    const maxLights = this.isMobileDevice ? 8 : qp.quality === 'low' ? 10 : 18;
+    if (this.exteriorPointLights.length <= maxLights) {
+      this.exteriorPointLights.forEach((l) => {
+        l.visible = true;
+      });
+      return;
+    }
+    const ranked = this.exteriorPointLights.map((light) => {
+      light.getWorldPosition(this.tmpLightPos);
+      return { light, dist: Math.abs(this.tmpLightPos.x - playerX) };
+    });
+    ranked.sort((a, b) => a.dist - b.dist);
+    for (let i = 0; i < ranked.length; i++) {
+      ranked[i].light.visible = i < maxLights;
+    }
+  }
+
   private applyGraphicsQuality = (): void => {
     const qp = getQualityPreset();
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qp.maxDpr));
@@ -3054,9 +3077,7 @@ export class IsaanWorld {
     this.sunMoonLight.shadow.mapSize.set(qp.shadowSize, qp.shadowSize);
     this.sunMoonLight.shadow.map?.dispose();
     this.sunMoonLight.shadow.map = null;
-    this.mobileTrimmedLights.forEach((l) => {
-      l.visible = qp.quality !== 'low';
-    });
+    this.cullExteriorLights(Number.isFinite(this.lastLightCullX) ? this.lastLightCullX : 0, true);
     this.renderer.setSize(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight));
   };
 
