@@ -153,7 +153,7 @@ export class Chapter6World {
     this.buildMorThamInterior();
     this.buildCharacters();
     this.buildAtmosphere();
-    this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.36, 0.45, 0.84);
+    this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.36, 0.45, 0.84, 'ch6');
   }
 
   private buildMorThamInterior(): void {

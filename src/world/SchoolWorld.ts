@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PostBloomRenderer } from './PostBloom';
+import { apply2DBillboardMotion } from './WorldPolish';
 import { getQualityPreset } from '../ui/SettingsMenu';
 import {
   Ch3CharKind,
@@ -114,7 +115,7 @@ export class SchoolWorld {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.12;
-    this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.34, 0.44, 0.85);
+    this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.34, 0.44, 0.85, 'ch3');
     this.resize();
     window.addEventListener('reuan-quality-changed', this.applyGraphicsQuality);
 
@@ -878,6 +879,7 @@ export class SchoolWorld {
     this.playerMesh.visible = !isHiding;
     this.playerShadow.visible = !isHiding;
     this.playerMesh.position.set(px, yBase + (riding ? 1.13 : 0.96), pz);
+    apply2DBillboardMotion(this.playerMesh, dt, this.animClock, isMoving, facing, 1.0, riding);
     this.playerShadow.position.set(px, yBase + 0.026, pz);
     const pf = isMoving ? Math.floor(this.animClock * (riding ? 10 : 8)) % 4 : 0;
     const showTorch = flashlightOn && !isHiding;

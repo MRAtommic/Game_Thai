@@ -6,7 +6,7 @@ import { CLUES, DORM_RULES, FLOOR_NAMES, ITEMS } from '../data/storyData';
 import { clearDialogueHistory } from '../ui/DialogueEnhancer';
 import { setTouchButtonIcon } from '../ui/HudIcons';
 import { renderSharedInventoryBar } from '../ui/InventoryBar';
-import { adjustNpcRelation, resetChapterRelations } from './NpcTrustSystem';
+import { adjustNpcRelation, evaluateChapterRank, resetChapterRelations } from './NpcTrustSystem';
 import { CutscenePlayer, IsaanCutsceneId } from '../ui/CutscenePlayer';
 import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
@@ -3716,11 +3716,19 @@ export class GameEngine {
     };
 
     const data = endings[type];
+    const rank = evaluateChapterRank({
+      chapterId: 'ch1',
+      endingType: type,
+      cluesFound: this.state.clues.length,
+      totalClues: Object.keys(CLUES).length,
+      sanity: this.state.sanity,
+    });
     this.openModal(
       data.title,
       `
       <h3 style="color:#f6d594;margin-top:0">${data.subtitle}</h3>
       <p>${data.body}</p>
+      ${rank.summaryHtml}
       <div style="margin-top:16px;padding:10px;background:rgba(255,255,255,0.04);border-radius:10px;font-size:0.86rem;color:#9fa6b8">
         บันทึกที่รวบรวมได้: <strong>${this.state.clues.length}/${Object.keys(CLUES).length}</strong> • วันที่อยู่ในหอ: วันที่ ${this.state.day}
       </div>
@@ -4374,6 +4382,7 @@ export class GameEngine {
         this.interactPrompt.classList.add('hidden');
       }
 
+      this.sound.setGhostSpatialPan(this.primShowTimer > 0 || this.chaseActive ? this.primPos.x : null, this.state.x);
       this.sound.updateAmbience(
         dt,
         this.state.weather,

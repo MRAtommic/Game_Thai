@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PostBloomRenderer } from './PostBloom';
+import { apply2DBillboardMotion } from './WorldPolish';
 import { Ch4CharacterKind, drawCh4CharacterCanvas } from '../art/Chapter4Sprites';
 import { WeatherType } from '../types';
 import { getQualityPreset } from '../ui/SettingsMenu';
@@ -155,7 +156,7 @@ export class AyutthayaWorld {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
-    this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.34, 0.44, 0.85);
+    this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.34, 0.44, 0.85, 'ch4');
     window.addEventListener('reuan-quality-changed', this.applyGraphicsQuality);
 
     this.hemiLight = new THREE.HemisphereLight('#bae6fd', '#443222', 0.68);
@@ -873,6 +874,7 @@ export class AyutthayaWorld {
         ? 1.72 + gallopBob
         : 0.95;
     this.playerMesh.position.set(playerX, playerY, playerZ);
+    apply2DBillboardMotion(this.playerMesh, dt, this.animClock, isMoving, playerFacing, 1.0, isRowing || isRidingHorse);
     this.playerShadow.position.set(playerX, isInside ? 0.048 : 0.02, playerZ);
     this.playerShadow.visible = !isRowing;
 

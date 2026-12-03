@@ -102,8 +102,9 @@ export class SoundPackLoader {
   }
 
   /** Plays a real SFX sample if mapped & loaded; returns true when played (skip synth fallback). */
-  public playSfx(slot: SfxPackSlot, volume = 0.85, pitchJitter = 0.04): boolean {
-    if (!this.ctx || !this.sfxDest) return false;
+  public playSfx(slot: SfxPackSlot, volume = 0.85, pitchJitter = 0.04, destOverride?: AudioNode): boolean {
+    const dest = destOverride ?? this.sfxDest;
+    if (!this.ctx || !dest) return false;
     const url = this.manifest.sfx?.[slot];
     if (!url) return false;
     const buf = this.buffers.get(url);
@@ -119,7 +120,7 @@ export class SoundPackLoader {
     const g = this.ctx.createGain();
     g.gain.value = volume;
     src.connect(g);
-    g.connect(this.sfxDest);
+    g.connect(dest);
     src.start();
     return true;
   }

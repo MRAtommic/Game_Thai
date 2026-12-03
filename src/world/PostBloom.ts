@@ -4,6 +4,14 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import {
+  AtmosphericDepthController,
+  ChapterVisualPreset,
+  getChapterGradeSpec,
+  polishWorldScene,
+} from './WorldPolish';
+
+export type { ChapterVisualPreset };
 
 const CinematicHorrorShader = {
   uniforms: {
@@ -12,6 +20,9 @@ const CinematicHorrorShader = {
     uAbberation: { value: 0.0012 },
     uVignette: { value: 0.36 },
     uGrain: { value: 0.032 },
+    uTint: { value: new THREE.Vector3(1.0, 1.0, 1.0) },
+    uContrast: { value: 1.05 },
+    uSaturation: { value: 1.0 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -26,6 +37,9 @@ const CinematicHorrorShader = {
     uniform float uAbberation;
     uniform float uVignette;
     uniform float uGrain;
+    uniform vec3 uTint;
+    uniform float uContrast;
+    uniform float uSaturation;
     varying vec2 vUv;
 
     float rand(vec2 co) {
@@ -39,16 +53,22 @@ const CinematicHorrorShader = {
       float b = texture2D(tDiffuse, vUv - offset).b;
       vec3 col = vec3(r, g, b);
 
+      // Filmic color grading (chapter tint, contrast, saturation)
+      col *= uTint;
+      float luma = dot(col, vec3(0.299, 0.587, 0.114));
+      col = mix(vec3(luma), col, uSaturation);
+      col = (col - 0.5) * uContrast + 0.5;
+
       // Subtle 35mm cinema film grain
       float noise = (rand(vUv + fract(uTime * 1.37)) - 0.5) * uGrain;
       col += noise;
 
       // Smooth optical lens vignette
       float d = distance(vUv, vec2(0.5));
-      float vig = smoothstep(0.88, 0.25, d);
+      float vig = smoothstep(0.9, 0.24, d);
       col *= mix(1.0 - uVignette, 1.0, vig);
 
-      gl_FragColor = vec4(col, 1.0);
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
     }
   `,
 };
@@ -58,6 +78,10 @@ export class PostBloomRenderer {
   private bloomPass: UnrealBloomPass | null = null;
   private horrorPass: ShaderPass | null = null;
   private pulse = 0;
+  private sanityStress = 0;
+  private preset: ChapterVisualPreset;
+  private motes: AtmosphericDepthController | null = null;
+  private lastRenderMs = 0;
 
   constructor(
     private renderer: THREE.WebGLRenderer,
@@ -65,8 +89,10 @@ export class PostBloomRenderer {
     private camera: THREE.Camera,
     strength = 0.36,
     radius = 0.45,
-    threshold = 0.84
+    threshold = 0.84,
+    preset: ChapterVisualPreset = 'ch1'
   ) {
+    this.preset = preset;
     try {
       const w = Math.max(1, window.innerWidth);
       const h = Math.max(1, window.innerHeight);
@@ -80,13 +106,31 @@ export class PostBloomRenderer {
       this.composer = composer;
       this.bloomPass = bloom;
       this.horrorPass = horror;
+      this.applyPresetUniforms();
     } catch {
       this.composer = null;
     }
   }
 
+  public setChapterPreset(preset: ChapterVisualPreset): void {
+    this.preset = preset;
+    this.applyPresetUniforms();
+  }
+
+  private applyPresetUniforms(): void {
+    if (!this.horrorPass) return;
+    const spec = getChapterGradeSpec(this.preset);
+    this.horrorPass.uniforms.uTint.value.set(spec.tint[0], spec.tint[1], spec.tint[2]);
+    this.horrorPass.uniforms.uContrast.value = spec.contrast;
+    this.horrorPass.uniforms.uSaturation.value = spec.saturation;
+  }
+
   public setHorrorPulse(amount: number): void {
     this.pulse = Math.max(this.pulse, Math.min(1, amount));
+  }
+
+  public setSanityStress(stress01: number): void {
+    this.sanityStress = Math.max(0, Math.min(1, stress01));
   }
 
   public resize(w: number, h: number): void {
@@ -95,11 +139,23 @@ export class PostBloomRenderer {
   }
 
   public render(): void {
+    const now = performance.now();
+    const dt = this.lastRenderMs > 0 ? Math.min(0.1, (now - this.lastRenderMs) * 0.001) : 0.016;
+    this.lastRenderMs = now;
+
+    if (!this.scene.userData.__worldPolished && this.scene.children.length > 0) {
+      this.motes = polishWorldScene(this.scene, this.renderer, this.preset);
+    }
+    this.motes?.update(this.camera.position.x, dt);
+
     if (this.horrorPass) {
+      const spec = getChapterGradeSpec(this.preset);
       this.pulse = Math.max(0, this.pulse - 0.035);
-      this.horrorPass.uniforms.uTime.value = performance.now() * 0.001;
-      this.horrorPass.uniforms.uAbberation.value = 0.0011 + this.pulse * 0.0085;
-      this.horrorPass.uniforms.uVignette.value = 0.34 + this.pulse * 0.28;
+      const stress = Math.max(this.pulse, this.sanityStress * 0.45);
+      this.horrorPass.uniforms.uTime.value = now * 0.001;
+      this.horrorPass.uniforms.uAbberation.value = 0.0011 + stress * 0.0085;
+      this.horrorPass.uniforms.uVignette.value = spec.vignette + stress * 0.26;
+      this.horrorPass.uniforms.uSaturation.value = Math.max(0.65, spec.saturation - this.sanityStress * 0.22);
     }
     if (this.composer) {
       this.composer.render();
@@ -109,6 +165,8 @@ export class PostBloomRenderer {
   }
 
   public dispose(): void {
+    this.motes?.dispose();
+    this.motes = null;
     this.composer?.dispose();
     this.composer = null;
   }

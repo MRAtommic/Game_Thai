@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PostBloomRenderer } from './PostBloom';
+import { apply2DBillboardMotion } from './WorldPolish';
 import { Ch5CharacterKind, createCh5BikeRiderTexture, createCh5CharacterTexture } from '../art/Chapter5Sprites';
 import { Ch5RoomId } from '../data/chapter5Data';
 import { TimePeriod, WeatherType } from '../types';
@@ -177,7 +178,7 @@ export class NorthernWorld {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.18;
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.36, 0.45, 0.84);
+    this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.36, 0.45, 0.84, 'ch5');
 
     this.scene.background = new THREE.Color(0x090f1e);
     this.scene.fog = new THREE.FogExp2(0x0d1528, 0.011);
@@ -743,6 +744,7 @@ export class NorthernWorld {
     }
     this.playerMesh.scale.x = facing > 0 ? 1 : -1;
     this.playerMesh.position.set(playerX, (riding ? 1.32 : 1.24) + surfaceY, 0.45);
+    apply2DBillboardMotion(this.playerMesh, dt, this.animClock, moving, facing, 1.0, riding);
     this.playerShadow.position.set(playerX, 0.025 + surfaceY, 0.45);
     this.playerShadow.scale.set(riding ? 1.75 : 1.25, 0.68, 1);
 

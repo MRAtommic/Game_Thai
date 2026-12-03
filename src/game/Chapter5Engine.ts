@@ -7,7 +7,7 @@ import { DialogueLine, EndingType, TimePeriod, WeatherType } from '../types';
 import { CutscenePlayer } from '../ui/CutscenePlayer';
 import { clearDialogueHistory } from '../ui/DialogueEnhancer';
 import { hudStat, setTouchButtonIcon } from '../ui/HudIcons';
-import { adjustNpcRelation, resetChapterRelations } from './NpcTrustSystem';
+import { adjustNpcRelation, evaluateChapterRank, resetChapterRelations } from './NpcTrustSystem';
 import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
 import { renderSharedInventoryBar } from '../ui/InventoryBar';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
@@ -1375,11 +1375,19 @@ export class Chapter5Engine {
       },
     };
     const info = map[type];
+    const rank = evaluateChapterRank({
+      chapterId: 'ch5',
+      endingType: type,
+      cluesFound: this.state.clues.length,
+      totalClues: Object.keys(CH5_CLUES).length,
+      sanity: this.state.sanity,
+    });
     this.openModal(
       info.title,
       `
       <h3 style="color:#f6d594;margin-top:0">${info.sub}</h3>
       <p>${info.body}</p>
+      ${rank.summaryHtml}
       <div style="margin-top:14px;padding:10px;background:rgba(255,255,255,0.05);border-radius:4px;font-size:0.86rem;color:#9fa6b8">
         เบาะแสที่รวบรวมได้: <strong>${this.state.clues.length}/${Object.keys(CH5_CLUES).length}</strong> • วันที่: วันที่ ${this.state.day}
       </div>
@@ -2044,6 +2052,7 @@ export class Chapter5Engine {
     }
 
     const period = this.world.getTimePeriod(this.state.gameMinutes);
+    this.sound.setGhostSpatialPan(this.palanquinActive ? this.palanquinX : null, this.state.x);
     this.sound.updateAmbience(dt, this.state.weather, period, this.state.sanity, 0, this.palanquinActive, false);
     this.sound.updateLannaMusic(
       dt,

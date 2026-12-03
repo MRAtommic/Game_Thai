@@ -8,6 +8,7 @@ export class SoundEngine {
   private masterGain: GainNode | null = null;
   private musicGain: GainNode | null = null;
   private voiceGain: GainNode | null = null;
+  private ghostSpatialPanner: StereoPannerNode | null = null;
   private volumes: AudioVolumeSettings = getAudioVolumes();
   private pack = new SoundPackLoader();
   private rainGain: GainNode | null = null;
@@ -91,6 +92,12 @@ export class SoundEngine {
     this.voiceGain.gain.value = this.volumes.voice;
     this.voiceGain.connect(this.finalOutGain);
 
+    if (typeof this.ctx.createStereoPanner === 'function') {
+      this.ghostSpatialPanner = this.ctx.createStereoPanner();
+      this.ghostSpatialPanner.pan.value = 0;
+      this.ghostSpatialPanner.connect(this.masterGain);
+    }
+
     if (typeof window !== 'undefined') {
       window.addEventListener('reuan-volumes-changed', (ev) => {
         const detail = (ev as CustomEvent<AudioVolumeSettings>).detail;
@@ -145,6 +152,17 @@ export class SoundEngine {
   /** Stops any lingering regional BGM track while keeping chapter weather/ambience running. */
   public stopRegionalBgm(): void {
     this.pack.stopAllBgm(true);
+  }
+
+  /** Updates stereo 3D pan (-0.88 left .. +0.88 right) for ghost/chase cues relative to player X. */
+  public setGhostSpatialPan(ghostX: number | null, playerX: number): void {
+    if (!this.ctx || !this.ghostSpatialPanner) return;
+    const pan = ghostX === null ? 0 : Math.max(-0.88, Math.min(0.88, (ghostX - playerX) / 14));
+    this.ghostSpatialPanner.pan.setTargetAtTime(pan, this.ctx.currentTime, 0.08);
+  }
+
+  private getGhostAudioDest(): AudioNode | null {
+    return this.ghostSpatialPanner ?? this.masterGain;
   }
 
   private createRoomReverbNode(duration = 1.6, decay = 2.6): ConvolverNode | null {
@@ -651,11 +669,12 @@ export class SoundEngine {
   }
 
   public playScare(): void {
-    if (!this.ctx || !this.masterGain) return;
-    if (this.pack.playSfx('scare', 0.85, 0.04)) return;
+    const dest = this.getGhostAudioDest();
+    if (!this.ctx || !dest) return;
+    if (this.pack.playSfx('scare', 0.85, 0.04, dest)) return;
     const now = this.ctx.currentTime;
     [110, 117, 233, 466].forEach((freq) => {
-      if (!this.ctx || !this.masterGain) return;
+      if (!this.ctx) return;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
       osc.type = 'sawtooth';
@@ -664,18 +683,19 @@ export class SoundEngine {
       gain.gain.setValueAtTime(0.14, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.8);
       osc.connect(gain);
-      gain.connect(this.masterGain);
+      gain.connect(dest);
       osc.start(now);
       osc.stop(now + 0.85);
     });
   }
 
   public playHeartbeat(volume = 0.2): void {
-    if (!this.ctx || !this.masterGain) return;
-    if (this.pack.playSfx('heartbeat', Math.min(1, volume * 2.4), 0.03)) return;
+    const dest = this.getGhostAudioDest();
+    if (!this.ctx || !dest) return;
+    if (this.pack.playSfx('heartbeat', Math.min(1, volume * 2.4), 0.03, dest)) return;
     const now = this.ctx.currentTime;
     [0, 0.16].forEach((offset, idx) => {
-      if (!this.ctx || !this.masterGain) return;
+      if (!this.ctx) return;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
       osc.type = 'sine';
@@ -684,7 +704,7 @@ export class SoundEngine {
       gain.gain.setValueAtTime(volume, now + offset);
       gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.13);
       osc.connect(gain);
-      gain.connect(this.masterGain);
+      gain.connect(dest);
       osc.start(now + offset);
       osc.stop(now + offset + 0.14);
     });
@@ -869,8 +889,9 @@ export class SoundEngine {
   }
 
   public playPheePopGrowl(): void {
-    if (!this.ctx || !this.masterGain) return;
-    if (this.pack.playSfx('phee_pop_growl', 0.88, 0.06)) return;
+    const dest = this.getGhostAudioDest();
+    if (!this.ctx || !dest) return;
+    if (this.pack.playSfx('phee_pop_growl', 0.88, 0.06, dest)) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const osc2 = this.ctx.createOscillator();
@@ -892,7 +913,7 @@ export class SoundEngine {
     osc.connect(lp);
     osc2.connect(lp);
     lp.connect(g);
-    g.connect(this.masterGain);
+    g.connect(dest);
     osc.start(now);
     osc2.start(now);
     osc.stop(now + 0.6);
@@ -1200,8 +1221,9 @@ export class SoundEngine {
   }
 
   public playDogHowl(): void {
-    if (!this.ctx || !this.masterGain) return;
-    if (this.pack.playSfx('dog_howl', 0.55, 0.05)) return;
+    const dest = this.getGhostAudioDest();
+    if (!this.ctx || !dest) return;
+    if (this.pack.playSfx('dog_howl', 0.55, 0.05, dest)) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
@@ -1213,7 +1235,7 @@ export class SoundEngine {
     g.gain.linearRampToValueAtTime(0.065, now + 0.25);
     g.gain.exponentialRampToValueAtTime(0.0001, now + 1.7);
     osc.connect(g);
-    g.connect(this.masterGain);
+    g.connect(dest);
     osc.start(now);
     osc.stop(now + 1.75);
   }

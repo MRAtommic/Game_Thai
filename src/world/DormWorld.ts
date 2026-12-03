@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PostBloomRenderer } from './PostBloom';
+import { apply2DBillboardMotion } from './WorldPolish';
 import { FloorIndex, RoomId, TimePeriod, WeatherType } from '../types';
 import { getQualityPreset } from '../ui/SettingsMenu';
 import { buildRealisticCar, buildRealisticMotorcycle } from './VehicleModels';
@@ -207,7 +208,7 @@ export class DormWorld {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.1;
-    this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.32, 0.42, 0.86);
+    this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.32, 0.42, 0.86, 'ch1');
     this.resize();
     window.addEventListener('reuan-quality-changed', this.applyGraphicsQuality);
 
@@ -2605,8 +2606,16 @@ export class DormWorld {
     const yBase = isInsideRoom ? 0 : playerFloor * (isMansion ? MANSION_FLOOR_H : FLOOR_HEIGHT);
     const sneakDrop = isSneaking ? 0.11 : 0;
     const footGroundedY = yBase + (isMansion ? 1.08 : 0.94) - sneakDrop;
-    this.playerMesh.scale.y = isSneaking ? 0.88 : 1.0;
     this.playerMesh.position.set(playerX, footGroundedY, playerZ);
+    apply2DBillboardMotion(
+      this.playerMesh,
+      dt,
+      this.animClock,
+      isMoving,
+      playerFacing,
+      isSneaking ? 0.88 : 1.0,
+      false
+    );
     this.playerShadow.position.set(playerX, yBase + 0.026, playerZ);
 
     const walkFrame = isMoving ? Math.floor(this.animClock * (isSneaking ? 5 : 9)) % 4 : 0;
@@ -2880,6 +2889,7 @@ export class DormWorld {
     const desiredLookZ = inAlleyDepth ? playerZ - 1.2 : 0;
 
     this.renderer.toneMappingExposure = sanity < 40 ? 0.94 : 1.1;
+    this.postBloom?.setSanityStress(Math.max(0, (65 - sanity) / 65));
 
     const camAlpha = 1 - Math.exp(-8.5 * Math.min(dt, 0.05));
     const camZAlpha = 1 - Math.exp(-9.0 * Math.min(dt, 0.05));

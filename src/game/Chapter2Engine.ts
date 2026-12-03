@@ -7,7 +7,7 @@ import { DialogueLine, EndingType, FloorIndex, TimePeriod, WeatherType } from '.
 import { CutscenePlayer, IsaanCutsceneId } from '../ui/CutscenePlayer';
 import { clearDialogueHistory } from '../ui/DialogueEnhancer';
 import { hudStat, setTouchButtonIcon } from '../ui/HudIcons';
-import { adjustNpcRelation, resetChapterRelations } from './NpcTrustSystem';
+import { adjustNpcRelation, evaluateChapterRank, resetChapterRelations } from './NpcTrustSystem';
 import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
 import { renderSharedInventoryBar } from '../ui/InventoryBar';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
@@ -2067,11 +2067,19 @@ export class Chapter2Engine {
       },
     };
     const data = texts[type];
+    const rank = evaluateChapterRank({
+      chapterId: 'ch2',
+      endingType: type,
+      cluesFound: this.state.clues.length,
+      totalClues: Object.keys(CH2_CLUES).length,
+      sanity: this.state.sanity,
+    });
     this.openModal(
       data.title,
       `
       <h3 style="color:#f6d594;margin-top:0">${data.sub}</h3>
       <p>${data.body}</p>
+      ${rank.summaryHtml}
       <div style="margin-top:14px;padding:10px;background:rgba(255,255,255,0.04);border-radius:3px;font-size:0.86rem;color:#9fa6b8">
         บันทึกเบาะแส Chapter 2: <strong>${this.state.clues.length}/${Object.keys(CH2_CLUES).length}</strong> • วันที่อยู่บ้านทุ่ง: วันที่ ${this.state.day}
       </div>
@@ -3565,6 +3573,7 @@ export class Chapter2Engine {
 
       const villageMood = this.getVillageMood();
       const outdoorQuiet = this.currentRoom === 'outside' && !this.krasueChase && !this.cutscene.isPlaying();
+      this.sound.setGhostSpatialPan(this.krasueChase ? this.krasueX : null, this.state.x);
       this.sound.updateAmbience(dt, this.state.weather, period, this.state.sanity, 0 as FloorIndex, this.krasueChase, this.currentRoom === 'outside');
       this.sound.updateIsaanAmbience(dt, period, this.currentRoom === 'outside', this.krasueChase);
       this.sound.updateRotHaeMusic(

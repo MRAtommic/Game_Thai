@@ -199,6 +199,39 @@ test('SoundPackLoader: stops and cleans up Lanna/regional BGM loops when switchi
   assert.ok(disconnectedCount >= 1);
 });
 
+test('Ending Rank & WorldPolish Presets: computes S/A/B/C ranks and unique chapter cinema grades', async () => {
+  installMockLocalStorage();
+  const trustMod = await loadTsModule('src/game/NpcTrustSystem.ts');
+  const polishMod = await loadTsModule('src/world/WorldPolish.ts');
+
+  trustMod.resetChapterRelations('ch6');
+  trustMod.adjustNpcRelation('ch6', 'villager_a', { trustDelta: 2, suspicionDelta: 4, note: 'หลักฐานชัด' });
+  const sRank = trustMod.evaluateChapterRank({
+    chapterId: 'ch6',
+    endingType: 'true',
+    cluesFound: 3,
+    totalClues: 3,
+    sanity: 90,
+    correctAccusation: true,
+  });
+  assert.equal(sRank.grade, 'S');
+  assert.ok(sRank.score >= 85);
+
+  const cRank = trustMod.evaluateChapterRank({
+    chapterId: 'ch1',
+    endingType: 'bad',
+    cluesFound: 1,
+    totalClues: 8,
+    sanity: 0,
+  });
+  assert.equal(cRank.grade, 'C');
+
+  const ch2 = polishMod.getChapterGradeSpec('ch2');
+  const ch5 = polishMod.getChapterGradeSpec('ch5');
+  assert.notDeepEqual(ch2.tint, ch5.tint);
+  assert.notEqual(ch2.moteColor, ch5.moteColor);
+});
+
 test.after(() => {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });

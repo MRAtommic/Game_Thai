@@ -4,7 +4,7 @@ import { CutscenePlayer } from '../ui/CutscenePlayer';
 import { clearDialogueHistory } from '../ui/DialogueEnhancer';
 import { hudStat, setTouchButtonIcon } from '../ui/HudIcons';
 import { CH6_MAX_X, CH6_MIN_X, Ch6VillagerRenderState, Chapter6World } from '../world/Chapter6World';
-import { adjustNpcRelation, formatRelationBadge, getNpcRelation, resetChapterRelations } from './NpcTrustSystem';
+import { adjustNpcRelation, evaluateChapterRank, formatRelationBadge, getNpcRelation, resetChapterRelations } from './NpcTrustSystem';
 import { formatClock24, showSharedToast } from './SharedGameUtils';
 
 const CH6_SAVE_KEY = 'reuan_chan_ch6_save_v1';
@@ -908,11 +908,19 @@ export class Chapter6Engine {
       ],
       () => {
         this.cutscene.play('phee_pop_victory', () => {
+          const rank = evaluateChapterRank({
+            chapterId: 'ch6',
+            endingType: this.state.accusedId === this.state.hostId ? 'true' : 'normal',
+            cluesFound: this.state.cluesFound.length,
+            totalClues: 3,
+            sanity: this.state.sanity,
+            correctAccusation: this.state.accusedId === this.state.hostId,
+          });
           this.openModal(
-            '🏆 ปราบผีปอบป่าช้าบ้านดงสำเร็จ!',
+            'ปราบผีปอบป่าช้าบ้านดงสำเร็จ!',
             `<div style="text-align:center;line-height:1.7;">
               <p style="color:#fbbf24;font-size:1.1rem;">เสียงกรีดร้องของผีปอบสงบลงใต้แสงจันทร์ ชาวบ้านดงปลอดภัยแล้ว!</p>
-              <p>สติคงเหลือ: <strong>${Math.round(this.state.sanity)}%</strong> • เบาะแสที่พบ: <strong>${this.state.cluesFound.length}/3</strong></p>
+              ${rank.summaryHtml}
               <div style="display:flex;gap:10px;justify-content:center;margin-top:16px;">
                 <button type="button" id="ch6-replay" class="menu-start-btn">เล่นใหม่ (สุ่มคนร้ายใหม่)</button>
                 <button type="button" id="ch6-exit" class="menu-link-btn">กลับหน้าหลัก</button>
@@ -1185,6 +1193,7 @@ export class Chapter6Engine {
       }
 
       const period = this.state.gameMinutes >= 18 * 60 + 30 ? 'night' : 'evening';
+      this.sound.setGhostSpatialPan(this.state.transformed ? this.pheePopX : null, this.state.x);
       this.sound.updateAmbience(dt, 'windy', period, this.state.sanity, 0, this.state.transformed && !this.isHiding, true);
 
       const nearest = this.getNearestAction();

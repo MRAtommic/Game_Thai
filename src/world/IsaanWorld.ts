@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PostBloomRenderer } from './PostBloom';
+import { apply2DBillboardMotion } from './WorldPolish';
 import { TimePeriod, WeatherType } from '../types';
 import { getQualityPreset } from '../ui/SettingsMenu';
 import { Ch2CharacterKind, createCh2BikeRiderTexture, createCh2CharacterTexture } from '../art/Chapter2Sprites';
@@ -523,7 +524,7 @@ export class IsaanWorld {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.16;
-    this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.34, 0.44, 0.85);
+    this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.34, 0.44, 0.85, 'ch2');
     this.resize();
     window.addEventListener('reuan-quality-changed', this.applyGraphicsQuality);
 
@@ -2713,6 +2714,7 @@ export class IsaanWorld {
     }
 
     this.playerMesh.position.set(playerX, py, playerZ);
+    apply2DBillboardMotion(this.playerMesh, dt, this.animClock, isMoving, playerFacing, 1.0, riding);
     this.playerShadow.position.set(playerX, 0.024, playerZ);
     const walkFrame = isMoving ? Math.floor(this.animClock * (riding ? 10 : 9)) % 4 : 0;
     const pMat = this.playerMesh.material as THREE.MeshStandardMaterial;
