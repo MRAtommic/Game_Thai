@@ -1,0 +1,220 @@
+import assert from 'node:assert/strict';
+import { execSync } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const root = process.cwd();
+const distDir = path.join(root, 'dist');
+
+function findPlaywrightEntry() {
+  const candidates = [path.join(root, 'node_modules', 'playwright', 'index.mjs')];
+  try {
+    const globalRoot = execSync('npm root -g', { encoding: 'utf8' }).trim();
+    candidates.push(path.join(globalRoot, 'playwright', 'index.mjs'));
+  } catch {}
+  const npxCache = path.join(process.env.LOCALAPPDATA ?? '', 'npm-cache', '_npx');
+  if (fs.existsSync(npxCache)) {
+    for (const dir of fs.readdirSync(npxCache)) {
+      candidates.push(path.join(npxCache, dir, 'node_modules', 'playwright', 'index.mjs'));
+    }
+  }
+  return candidates.find((p) => fs.existsSync(p)) ?? null;
+}
+
+function findBrowserExecutable() {
+  const msPw = path.join(process.env.LOCALAPPDATA ?? '', 'ms-playwright');
+  if (fs.existsSync(msPw)) {
+    for (const d of fs.readdirSync(msPw)) {
+      if (d.startsWith('chromium-')) {
+        const exe = path.join(msPw, d, 'chrome-win64', 'chrome.exe');
+        if (fs.existsSync(exe)) return exe;
+      }
+    }
+  }
+  for (const fallback of [
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+  ]) {
+    if (fs.existsSync(fallback)) return fallback;
+  }
+  return undefined;
+}
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.ogg': 'audio/ogg',
+  '.glb': 'model/gltf-binary',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+};
+
+function startDistServer() {
+  return new Promise((resolve, reject) => {
+    const server = http.createServer((req, res) => {
+      const urlPath = decodeURIComponent((req.url ?? '/').split('?')[0]);
+      const rel = urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, '');
+      const fullPath = path.join(distDir, rel);
+      if (!fullPath.startsWith(distDir) || !fs.existsSync(fullPath) || fs.statSync(fullPath).isDirectory()) {
+        res.statusCode = 404;
+        res.end('Not found');
+        return;
+      }
+      const ext = path.extname(fullPath).toLowerCase();
+      res.setHeader('Content-Type', MIME_TYPES[ext] || 'application/octet-stream');
+      fs.createReadStream(fullPath).pipe(res);
+    });
+    server.on('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address();
+      resolve({ server, port: addr.port });
+    });
+  });
+}
+
+const pwPkg = findPlaywrightEntry();
+if (!pwPkg) {
+  console.error('Playwright package not found cleanly on machine.');
+  process.exit(1);
+}
+const { chromium } = await import(pathToFileURL(pwPkg).href);
+
+const { server, port } = await startDistServer();
+const BASE_URL = `http://127.0.0.1:${port}/`;
+let browser;
+
+async function skipCutsceneIfActive(p) {
+  const skipBtn = p.locator('#cs-skip');
+  if (await skipBtn.isVisible().catch(() => false)) {
+    await skipBtn.click({ force: true, timeout: 1500 }).catch(() => {});
+    await p.keyboard.press('Space').catch(() => {});
+    await p.waitForTimeout(350);
+  } else {
+    await p.waitForTimeout(450);
+  }
+}
+
+async function setupPageGuards(p, label, pageErrors, consoleErrors, failedUrls) {
+  await p.route('https://fonts.googleapis.com/**', (route) =>
+    route.fulfill({ status: 200, contentType: 'text/css', body: '' })
+  );
+  await p.route('https://fonts.gstatic.com/**', (route) => route.fulfill({ status: 200, body: '' }));
+  p.on('pageerror', (err) => pageErrors.push(`${label}: ${String(err)}`));
+  p.on('console', (msg) => {
+    if (msg.type() === 'error') consoleErrors.push(`${label}: ${msg.text()}`);
+  });
+  p.on('response', (res) => {
+    if (res.status() >= 400 && !res.url().endsWith('/favicon.ico')) {
+      failedUrls.push(`${label}: ${res.status()} ${res.url()}`);
+    }
+  });
+}
+
+try {
+  browser = await chromium.launch({
+    executablePath: findBrowserExecutable(),
+    headless: true,
+    args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'],
+  });
+
+  const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const page = await context.newPage();
+  const pageErrors = [];
+  const consoleErrors = [];
+  const failedUrls = [];
+  await setupPageGuards(page, 'desktop', pageErrors, consoleErrors, failedUrls);
+
+  await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('#title-screen:not(.hidden)');
+
+  // 1. Verify Bestiary gallery modal on Title Screen
+  await page.click('#btn-open-bestiary');
+  await page.waitForSelector('#modal-backdrop:not(.hidden)');
+  await page.click('#modal-close');
+  await page.waitForSelector('#modal-backdrop.hidden', { state: 'hidden' });
+
+  // 2. Boot & verify all 6 chapters load, render WebGL canvas, test settings/history, and exit cleanly
+  const chapters = [
+    { id: 'ch1', btn: '#btn-start-game' },
+    { id: 'ch2', btn: '#btn-start-ch2' },
+    { id: 'ch3', btn: '#btn-start-ch3' },
+    { id: 'ch4', btn: '#btn-start-ch4' },
+    { id: 'ch5', btn: '#btn-start-ch5' },
+    { id: 'ch6', btn: '#btn-start-ch6' },
+  ];
+
+  for (const ch of chapters) {
+    await page.waitForSelector('#title-screen:not(.hidden)');
+    await page.click(ch.btn);
+    await page.waitForSelector('#hud-top:not(.hidden)', { timeout: 15000 });
+    await page.waitForTimeout(600);
+
+    await skipCutsceneIfActive(page);
+
+    const canvasOk = await page.evaluate(() => {
+      const c = document.getElementById('game-canvas');
+      if (!c) return false;
+      const r = c.getBoundingClientRect();
+      return r.width > 100 && r.height > 100;
+    });
+    assert.equal(canvasOk, true, `${ch.id} canvas must have valid rendered dimensions`);
+
+    if (ch.id === 'ch1') {
+      await page.click('#btn-settings');
+      await page.waitForSelector('#settings-overlay:not(.hidden)');
+      await page.click('#seg-subtitle [data-val="large"]');
+      const hasSubLarge = await page.evaluate(() => document.body.classList.contains('sub-large'));
+      assert.equal(hasSubLarge, true, 'Subtitle large class must apply');
+      await page.click('#settings-close');
+    }
+
+    // Verify Dialogue History modal via [H] hotkey
+    await page.keyboard.press('KeyH');
+    await page.waitForSelector('#dialogue-history-overlay:not(.hidden)');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#dialogue-history-overlay.hidden', { state: 'hidden' });
+
+    // Return to main menu via Settings
+    await page.click('#btn-settings');
+    await page.waitForSelector('#set-main-menu-row:not(.hidden)');
+    await page.click('#set-main-menu');
+    console.log(`E2E PASS: ${ch.id} booted, WebGL canvas active, HUD & history verified.`);
+  }
+
+  // 3. Mobile landscape touch viewport verification on Chapter 2 (Isaan)
+  const mobileCtx = await browser.newContext({
+    viewport: { width: 844, height: 390 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const mPage = await mobileCtx.newPage();
+  await setupPageGuards(mPage, 'mobile', pageErrors, consoleErrors, failedUrls);
+  await mPage.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+  await mPage.click('#btn-start-ch2');
+  await mPage.waitForSelector('#mobile-controls:not(.hidden)', { timeout: 15000 });
+  await mPage.waitForTimeout(800);
+  await skipCutsceneIfActive(mPage);
+  const mobileSvgCount = await mPage.locator('#mobile-controls .hud-svg').count();
+  assert.ok(mobileSvgCount >= 2, 'Mobile touch buttons must render crisp SVG icons');
+  await mobileCtx.close();
+  console.log(`E2E PASS: mobile landscape Chapter 2 verified (SVG icons: ${mobileSvgCount}).`);
+
+  assert.equal(pageErrors.length, 0, `Uncaught page errors:\n${pageErrors.join('\n')}`);
+  assert.equal(failedUrls.length, 0, `HTTP asset errors:\n${failedUrls.join('\n')}`);
+  const fatalConsole = consoleErrors.filter(
+    (e) => !e.includes('favicon') && !e.includes('SpeechSynthesis') && !e.includes('status of 404')
+  );
+  assert.equal(fatalConsole.length, 0, `Console errors:\n${fatalConsole.join('\n')}`);
+  console.log('ALL CHROMIUM E2E CHECKS PASSED (6 chapters + mobile landscape, 0 errors).');
+} finally {
+  if (browser) await browser.close();
+  server.close();
+}

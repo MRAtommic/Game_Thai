@@ -814,7 +814,7 @@ body,
 #modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 45;
+  z-index: 80;
   background: rgba(4, 6, 12, 0.78);
   backdrop-filter: blur(6px);
   display: flex;

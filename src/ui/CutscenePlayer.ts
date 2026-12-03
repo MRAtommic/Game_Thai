@@ -458,8 +458,8 @@ export class CutscenePlayer {
     const start = performance.now();
     const tick = (now: number) => {
       if (!this.playing) return;
-      const elapsed = now - start;
-      const p = Math.min(1, elapsed / meta.durationMs);
+      const elapsed = Math.max(0, now - start);
+      const p = Math.min(1, Math.max(0, elapsed / meta.durationMs));
       barEl.style.width = `${p * 100}%`;
       const capIdx = p < 0.34 ? 0 : p < 0.7 ? 1 : 2;
       if (subEl.textContent !== meta.captions[capIdx]) {
@@ -590,12 +590,12 @@ export class CutscenePlayer {
       ctx.stroke();
 
       if (r % 4 === 0) {
-        const phase = (t * 2.4 + r * 0.37) % 1;
-        const px = ((r * 131) % (w - 80)) + 40;
+        const phase = (((t * 2.4 + r * 0.37) % 1) + 1) % 1;
+        const px = ((r * 131) % Math.max(1, w - 80)) + 40;
         const py = floorY + 18 + ((r * 43) % Math.max(24, h - floorY - 30));
         ctx.strokeStyle = `rgba(186, 230, 253, ${(1 - phase) * 0.28})`;
         ctx.beginPath();
-        ctx.ellipse(px, py, 3 + phase * 14, 1 + phase * 4, 0, 0, Math.PI * 2);
+        ctx.ellipse(px, py, Math.max(0.5, 3 + phase * 14), Math.max(0.5, 1 + phase * 4), 0, 0, Math.PI * 2);
         ctx.stroke();
       }
     }

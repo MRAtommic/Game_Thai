@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Ch6CharKind, createCh6CharacterTexture } from '../art/Chapter6Sprites';
 import { getQualityPreset } from '../ui/SettingsMenu';
+import { mountOptionalGlbModel } from './ModelAssetLoader';
 import { build25DBananaClump, build25DStreetTree } from './NatureModels';
 import { PostBloomRenderer } from './PostBloom';
 
@@ -612,7 +613,8 @@ export class Chapter6World {
       this.torchLights.push({ light: l, base: 5.8, phase: sx * 0.7 });
     });
 
-    // Spirit Shrine at x = 8.5
+    // Spirit Shrine at x = 8.5 (prefers sculpted .glb model with procedural fallback)
+    const shrineFallback = new THREE.Group();
     const shrinePost = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.5, 0.28), new THREE.MeshStandardMaterial({ color: '#d6cbb5' }));
     shrinePost.position.set(8.5, 0.75, -2.3);
     const shrineTop = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.75, 0.8), new THREE.MeshStandardMaterial({ color: '#fef3c7' }));
@@ -620,10 +622,20 @@ export class Chapter6World {
     const shrineRoof = new THREE.Mesh(new THREE.ConeGeometry(0.75, 0.65, 4), new THREE.MeshStandardMaterial({ color: '#991b1b' }));
     shrineRoof.rotation.y = Math.PI / 4;
     shrineRoof.position.set(8.5, 2.52, -2.3);
+    shrineFallback.add(shrinePost, shrineTop, shrineRoof);
     const shrineLight = new THREE.PointLight('#f59e0b', 3.5, 8, 1.4);
     shrineLight.position.set(8.5, 2.1, -1.8);
-    this.scene.add(shrinePost, shrineTop, shrineRoof, shrineLight);
+    this.scene.add(shrineFallback, shrineLight);
     this.torchLights.push({ light: shrineLight, base: 3.5, phase: 2.1 });
+    void mountOptionalGlbModel('./models/thai_spirit_shrine.glb', this.exteriorGroup, {
+      position: [8.5, 0, -2.3],
+      scale: 0.98,
+      hideFallbackOnLoad: shrineFallback,
+    });
+    void mountOptionalGlbModel('./models/golden_bell_chedi.glb', this.exteriorGroup, {
+      position: [75.0, 0, -3.5],
+      scale: 0.9,
+    });
   }
 
   private buildUtilityPoles(): void {

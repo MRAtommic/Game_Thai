@@ -3,11 +3,14 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   base: './',
   build: {
-    chunkSizeWarningLimit: 550,
+    chunkSizeWarningLimit: 600,
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('node_modules/three')) {
+          if (/node_modules[\\/]three[\\/]examples[\\/]jsm/.test(id)) {
+            return 'three-addons';
+          }
+          if (/node_modules[\\/]three/.test(id)) {
             return 'three-vendor';
           }
           if (id.includes('/src/art/') || id.includes('\\src\\art\\')) {

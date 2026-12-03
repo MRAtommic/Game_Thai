@@ -15,6 +15,7 @@ import {
   createZincRoofTexture,
 } from '../art/TextureFactory';
 import { build25DBananaClump, build25DStreetTree } from './NatureModels';
+import { mountOptionalGlbModel } from './ModelAssetLoader';
 
 import {
   animateIsaanWorldLife,
@@ -1223,11 +1224,18 @@ export class IsaanWorld {
       }
     });
 
-    // Paddy Spirit Shrine (ศาลปู่ตาริมทุ่งนา at +17.5, behind walkway at z = -1.25)
-    this.addBox(this.scene, 0.16, 1.5, 0.16, '#593722', 17.5, 0.75, -1.35);
-    this.addBox(this.scene, 1.1, 0.1, 0.85, '#784e2e', 17.5, 1.5, -1.35);
-    this.addBox(this.scene, 0.8, 0.55, 0.7, '#4a2e1a', 17.5, 1.82, -1.35);
-    this.addThaiGableRoof(this.scene, 17.5, 2.1, -1.35, 0.9, 0.8, 0.45, '#7f1d1d');
+    // Paddy Spirit Shrine (ศาลปู่ตาริมทุ่งนา at +17.5, uses sculpted .glb model with wooden shrine fallback)
+    const shrineFallback = new THREE.Group();
+    this.addBox(shrineFallback, 0.16, 1.5, 0.16, '#593722', 17.5, 0.75, -1.35);
+    this.addBox(shrineFallback, 1.1, 0.1, 0.85, '#784e2e', 17.5, 1.5, -1.35);
+    this.addBox(shrineFallback, 0.8, 0.55, 0.7, '#4a2e1a', 17.5, 1.82, -1.35);
+    this.addThaiGableRoof(shrineFallback, 17.5, 2.1, -1.35, 0.9, 0.8, 0.45, '#7f1d1d');
+    this.scene.add(shrineFallback);
+    void mountOptionalGlbModel('./models/thai_spirit_shrine.glb', this.exteriorGroup, {
+      position: [17.5, 0, -1.35],
+      scale: 0.92,
+      hideFallbackOnLoad: shrineFallback,
+    });
     // Natural Village Subdistrict Checkpoint Boom Barrier & Bamboo Fence at highway ends (-120.5 & +138.5)
     [-120.5, 138.5].forEach((endX) => {
       // Whitewashed checkpoint pillars + striped wooden boom gate bar across road + roadside bamboo fence
