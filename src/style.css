@@ -707,7 +707,8 @@ body,
 #dialogue-portrait {
   width: 100%;
   height: 100%;
-  image-rendering: pixelated;
+  image-rendering: auto;
+  object-fit: cover;
 }
 
 .dialogue-content {
@@ -1275,19 +1276,25 @@ body,
   }
   .hud-time {
     flex: 0 0 auto;
-    max-width: 165px;
+    max-width: none;
   }
   #hud-clock {
-    font-size: 0.98rem;
+    font-size: 0.96rem;
   }
   .badge {
     font-size: 0.58rem;
     padding: 1px 5px;
   }
   .hud-sub {
-    font-size: 0.66rem;
+    font-size: 0.65rem;
     margin-top: 1px;
-    max-width: 148px;
+    max-width: 195px;
+  }
+  .hud-extra {
+    font-size: 0.63rem;
+    gap: 6px;
+    flex-wrap: nowrap;
+    white-space: nowrap;
   }
   .hud-status {
     min-width: 0;

@@ -7,7 +7,7 @@ import { DialogueLine, EndingType, FloorIndex, TimePeriod, WeatherType } from '.
 import { CutscenePlayer, IsaanCutsceneId } from '../ui/CutscenePlayer';
 import { clearDialogueHistory } from '../ui/DialogueEnhancer';
 import { hudStat, setTouchButtonIcon } from '../ui/HudIcons';
-import { adjustNpcRelation, evaluateChapterRank, resetChapterRelations } from './NpcTrustSystem';
+import { adjustNpcRelation, evaluateChapterRank, getNpcRelation, resetChapterRelations } from './NpcTrustSystem';
 import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
 import { renderSharedInventoryBar } from '../ui/InventoryBar';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
@@ -1138,7 +1138,12 @@ export class Chapter2Engine {
       this.state.gameMinutes = 8 * 60 + 30; // Peaceful morning of Day 2!
       this.state.sanity = 100;
       this.state.battery = 100;
-      this.state.baht = (this.state.baht ?? 120) + 50;
+      const momRel = getNpcRelation('ch2', 'mom_kaew');
+      const trustBonus = momRel.trust >= 2 ? 35 : 0;
+      this.state.baht = (this.state.baht ?? 120) + 50 + trustBonus;
+      if (trustBonus > 0) {
+        this.showToast(`โบนัสความผูกพันครอบครัว: แม่คำกับน้องแก้วให้ค่าขนมเพิ่ม +${trustBonus} ฿`);
+      }
       this.sound.playCoinJingle();
       this.playCutscene('family_dinner', () => {
         this.startDialogue([

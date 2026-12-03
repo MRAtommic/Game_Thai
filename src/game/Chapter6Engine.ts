@@ -842,6 +842,7 @@ export class Chapter6Engine {
       this.pheePopStunTimer = 1.05;
       this.pheePopAiState = 'stalk';
       this.hitstopTimer = 0.045;
+      this.world.triggerHorrorPulse(counterBonus > 0 ? 0.34 : 0.2);
 
       if (this.state.pheePopHp <= 0) {
         this.victoryBanishPheePop();

@@ -66,6 +66,134 @@ function makeWheel(radius: number, width: number): THREE.Group {
 
 let villagerSeedCounter = 0;
 
+const clothTexCache = new Map<string, THREE.CanvasTexture>();
+let cachedBambooHatTex: THREE.CanvasTexture | null = null;
+let cachedSpeakerFrontTex: THREE.CanvasTexture | null = null;
+let cachedContactShadowTex: THREE.CanvasTexture | null = null;
+
+function getClothShirtTex(shirtCol: string, seed: number): THREE.CanvasTexture {
+  const key = `${shirtCol}_${seed % 3}`;
+  const existing = clothTexCache.get(key);
+  if (existing) return existing;
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = shirtCol;
+  ctx.fillRect(0, 0, 64, 64);
+  // Subtle cotton weave + Thai Morhom/collar/pocket fold detail
+  for (let y = 0; y < 64; y += 2) {
+    ctx.fillStyle = y % 4 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.07)';
+    ctx.fillRect(0, y, 64, 1);
+  }
+  if (seed % 3 === 0) {
+    // Classic Thai checkered Pha Khao Ma stripe accent
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.18)';
+    for (let x = 0; x < 64; x += 8) ctx.fillRect(x, 0, 2, 64);
+  } else if (seed % 3 === 1) {
+    // Collar V-neck trim
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.beginPath();
+    ctx.moveTo(22, 0);
+    ctx.lineTo(32, 12);
+    ctx.lineTo(42, 0);
+    ctx.lineTo(38, 0);
+    ctx.lineTo(32, 7);
+    ctx.lineTo(26, 0);
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  clothTexCache.set(key, tex);
+  return tex;
+}
+
+function getBambooHatTex(): THREE.CanvasTexture {
+  if (cachedBambooHatTex) return cachedBambooHatTex;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#b48a46';
+  ctx.fillRect(0, 0, 128, 128);
+  for (let y = 0; y < 128; y += 6) {
+    ctx.fillStyle = y % 12 === 0 ? '#8c662d' : '#cfa861';
+    ctx.fillRect(0, y, 128, 3);
+  }
+  for (let x = 0; x < 128; x += 6) {
+    ctx.fillStyle = 'rgba(40, 25, 10, 0.22)';
+    ctx.fillRect(x, 0, 2, 128);
+  }
+  // Darker weathered rim edge
+  ctx.fillStyle = '#5c4018';
+  ctx.fillRect(0, 114, 128, 14);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  cachedBambooHatTex = tex;
+  return tex;
+}
+
+function getSpeakerFrontTex(accentGold: boolean): THREE.CanvasTexture {
+  if (cachedSpeakerFrontTex && !accentGold) return cachedSpeakerFrontTex;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#111318';
+  ctx.fillRect(0, 0, 128, 256);
+  // Metal corner trim
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(3, 3, 122, 250);
+  // Perforated speaker mesh grill texture
+  ctx.fillStyle = '#1e222b';
+  for (let y = 12; y < 244; y += 6) {
+    for (let x = 12; x < 116; x += 6) {
+      ctx.fillRect(x, y, 3, 3);
+    }
+  }
+  // Dual 18-inch subwoofers with realistic recessed cone & dust cap
+  [72, 184].forEach((cy) => {
+    const outer = ctx.createRadialGradient(64, cy, 8, 64, cy, 46);
+    outer.addColorStop(0, '#090a0d');
+    outer.addColorStop(0.5, accentGold ? '#a16207' : '#272c38');
+    outer.addColorStop(0.82, accentGold ? '#eab308' : '#181b22');
+    outer.addColorStop(1, '#050608');
+    ctx.fillStyle = outer;
+    ctx.beginPath();
+    ctx.arc(64, cy, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    // Center dust cap
+    ctx.fillStyle = '#07080a';
+    ctx.beginPath();
+    ctx.arc(64, cy, 14, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  if (!accentGold) cachedSpeakerFrontTex = tex;
+  return tex;
+}
+
+function getContactShadowTex(): THREE.CanvasTexture {
+  if (cachedContactShadowTex) return cachedContactShadowTex;
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  g.addColorStop(0, 'rgba(0,0,0,0.58)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  cachedContactShadowTex = tex;
+  return tex;
+}
+
 function attach3DFace(
   g: THREE.Group,
   headY: number,
@@ -155,22 +283,36 @@ function makeVillagerFigure(shirtCol: string, pantsCol: string, hatCol?: string,
   makeLegPivot(-0.08, 'legL');
   makeLegPivot(0.08, 'legR');
 
-  // Sculpted torso + neck + clean waist belt (zero z-fighting!)
+  // Sculpted torso + textured Thai cotton shirt & waist Pha Khao Ma
   const torso = new THREE.Mesh(
     new THREE.CylinderGeometry(0.16, 0.18, 0.62, 12),
-    new THREE.MeshStandardMaterial({ color: shirtCol, roughness: 0.72 })
+    new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      map: getClothShirtTex(shirtCol, seed),
+      roughness: 0.84,
+    })
   );
   torso.position.set(0, 0.84, 0);
+  torso.castShadow = true;
   g.add(torso);
   if (seed % 3 === 0 && shirtCol !== '#ffffff') {
     const belt = new THREE.Mesh(
       new THREE.CylinderGeometry(0.184, 0.186, 0.1, 12),
-      new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.75 })
+      new THREE.MeshStandardMaterial({ color: '#881337', roughness: 0.82 })
     );
     belt.position.set(0, 0.62, 0);
     g.add(belt);
   }
   addPart(g, 0.1, 0.12, 0.1, skinCol, 0, 1.18, 0);
+
+  // Soft contact shadow grounded under villager's feet
+  const shadowDisc = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.68, 0.42),
+    new THREE.MeshBasicMaterial({ map: getContactShadowTex(), transparent: true, depthWrite: false })
+  );
+  shadowDisc.rotation.x = -Math.PI / 2;
+  shadowDisc.position.set(0, 0.015, 0);
+  g.add(shadowDisc);
 
   // Articulated arms pivoting naturally from shoulders (y = 1.08) with rounded hands!
   const armGeo = new THREE.CylinderGeometry(0.048, 0.04, 0.44, 8);
@@ -213,8 +355,16 @@ function makeVillagerFigure(shirtCol: string, pantsCol: string, hatCol?: string,
   }
 
   if (hatCol) {
-    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.2, 12), new THREE.MeshStandardMaterial({ color: hatCol }));
+    const hat = new THREE.Mesh(
+      new THREE.ConeGeometry(0.32, 0.19, 14),
+      new THREE.MeshStandardMaterial({
+        color: '#e5d4b3',
+        map: getBambooHatTex(),
+        roughness: 0.88,
+      })
+    );
     hat.position.set(0, 1.54, 0);
+    hat.castShadow = true;
     g.add(hat);
   }
   if (bottleCol) {
@@ -333,17 +483,23 @@ export function buildRotHaeSystem(scene: THREE.Scene): RotHaeController {
 
   // Giant stacked concert speakers on truck bed! (ตู้ลำโพงรถแห่)
   [-1.55, -0.75, 0.05].forEach((sx, si) => {
-    addPart(group, 0.68, 1.35, 1.3, '#0f172a', sx, 1.62, 0, 0.8);
-    // Speaker cones on front/side facing camera (+Z)
-    [1.3, 1.92].forEach((cy) => {
-      const cone = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.22, 0.22, 0.08, 12),
-        new THREE.MeshStandardMaterial({ color: si === 1 ? '#facc15' : '#334155', roughness: 0.4 })
-      );
-      cone.rotation.x = Math.PI / 2;
-      cone.position.set(sx, cy, 0.66);
-      group.add(cone);
-    });
+    const cabMat = new THREE.MeshStandardMaterial({ color: '#14161c', roughness: 0.82, metalness: 0.18 });
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(0.68, 1.35, 1.3), [
+      cabMat,
+      cabMat,
+      cabMat,
+      cabMat,
+      new THREE.MeshStandardMaterial({
+        map: getSpeakerFrontTex(si === 1),
+        roughness: 0.55,
+        metalness: 0.25,
+      }),
+      cabMat,
+    ]);
+    cab.position.set(sx, 1.62, 0);
+    cab.castShadow = true;
+    cab.receiveShadow = true;
+    group.add(cab);
   });
 
   // Steel truss frame & glowing party banner
@@ -378,14 +534,14 @@ export function buildRotHaeSystem(scene: THREE.Scene): RotHaeController {
   group.position.set(-18, 0, 3.35);
   scene.add(group);
 
-  // 6 Villagers dancing both in front of and walking slowly behind the Rot Hae!
+  // 6 Villagers dancing both in front of and walking slowly behind the Rot Hae (authentic weathered Thai rural palette)!
   const dancerDefs = [
-    { offsetX: 2.9, offsetZ: -0.38, shirt: '#ec4899', pants: '#1e293b', hat: '#facc15' },
-    { offsetX: 3.7, offsetZ: 0.28, shirt: '#eab308', pants: '#1e3a8a', hat: undefined },
-    { offsetX: -2.85, offsetZ: -0.28, shirt: '#22c55e', pants: '#0f172a', hat: '#a16207' },
-    { offsetX: -3.55, offsetZ: 0.32, shirt: '#3b82f6', pants: '#334155', hat: undefined },
-    { offsetX: -4.25, offsetZ: -0.18, shirt: '#f97316', pants: '#172554', hat: '#ca8a04' },
-    { offsetX: 4.45, offsetZ: -0.1, shirt: '#a855f7', pants: '#18181b', hat: undefined },
+    { offsetX: 2.9, offsetZ: -0.38, shirt: '#9d3b5c', pants: '#1e293b', hat: '#c29b57' },
+    { offsetX: 3.7, offsetZ: 0.28, shirt: '#b8862d', pants: '#1e3a5f', hat: undefined },
+    { offsetX: -2.85, offsetZ: -0.28, shirt: '#2b6b45', pants: '#171c26', hat: '#a16207' },
+    { offsetX: -3.55, offsetZ: 0.32, shirt: '#2b548a', pants: '#27303f', hat: undefined },
+    { offsetX: -4.25, offsetZ: -0.18, shirt: '#b54d24', pants: '#172540', hat: '#b89448' },
+    { offsetX: 4.45, offsetZ: -0.1, shirt: '#6b3b7d', pants: '#18181b', hat: undefined },
   ];
   const dancers = dancerDefs.map((dd, idx) => {
     const dg = makeVillagerFigure(dd.shirt, dd.pants, dd.hat);

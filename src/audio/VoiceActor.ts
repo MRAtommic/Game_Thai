@@ -251,6 +251,22 @@ function fnv1a32(text: string): string {
   return h.toString(16).padStart(8, '0');
 }
 
+export function resolveVoiceHashAndSpec(
+  speaker: string,
+  role: string,
+  text: string,
+  portrait = 'narrator'
+): { hash: string; spoken: string; spec: VoiceSpec } | null {
+  const spoken = cleanDialogueForSpeech(text);
+  if (!spoken) return null;
+  const spec = classifyCharacter(speaker, role, portrait);
+  return {
+    hash: fnv1a32(`${spec.kind}|${spoken}`),
+    spoken,
+    spec,
+  };
+}
+
 function getVoiceOutputTarget(): { ctx: AudioContext; destination: AudioNode; includesBusGain: boolean } | null {
   const shared = sharedVoiceBusProvider?.();
   if (shared) {

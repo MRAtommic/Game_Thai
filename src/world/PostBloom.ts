@@ -19,7 +19,7 @@ const CinematicHorrorShader = {
     uTime: { value: 0 },
     uAbberation: { value: 0.0012 },
     uVignette: { value: 0.36 },
-    uGrain: { value: 0.032 },
+    uGrain: { value: 0.012 },
     uTint: { value: new THREE.Vector3(1.0, 1.0, 1.0) },
     uContrast: { value: 1.05 },
     uSaturation: { value: 1.0 },
