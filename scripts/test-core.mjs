@@ -230,6 +230,14 @@ test('Ending Rank & WorldPolish Presets: computes S/A/B/C ranks and unique chapt
   const ch5 = polishMod.getChapterGradeSpec('ch5');
   assert.notDeepEqual(ch2.tint, ch5.tint);
   assert.notEqual(ch2.moteColor, ch5.moteColor);
+
+  const voiceMod = await loadTsModule('src/audio/VoiceActor.ts');
+  const h1 = voiceMod.resolveVoiceHashAndSpec('หลวงพี่', 'วัดป่า', 'เจริญพร 100 ฿', 'uncle');
+  const h2 = voiceMod.resolveVoiceHashAndSpec('ผีกระสือ', 'วิญญาณ', 'ฮิๆ...', 'prim');
+  assert.ok(h1 && h1.hash.length === 8);
+  assert.equal(h1.spec.kind, 'monk');
+  assert.match(h1.spoken, /บาท/);
+  assert.ok(h2 && h2.spec.kind === 'ghost' && h2.spec.preferFemale === true);
 });
 
 test.after(() => {

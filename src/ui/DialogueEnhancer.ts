@@ -109,6 +109,22 @@ export function closeDialogueHistoryModal(): void {
   document.getElementById('dialogue-history-overlay')?.classList.add('hidden');
 }
 
+function updatePortraitMoodFrame(speaker: string, role: string): void {
+  const wrap = document.querySelector('.dialogue-portrait-wrap');
+  if (!wrap) return;
+  const tag = `${speaker} ${role}`.toLowerCase();
+  wrap.classList.remove('mood-ghost', 'mood-monk', 'mood-player', 'mood-suspect');
+  if (/ผี|วิญญาณ|กระสือ|ปอบ|พริม|นางรำ|เสลี่ยง/.test(tag)) {
+    wrap.classList.add('mood-ghost');
+  } else if (/หลวง|พระ|หมอธรรม/.test(tag)) {
+    wrap.classList.add('mood-monk');
+  } else if (/หน้าเปลี่ยนสี|พิรุธ|ผิดปกติ|ต้อม|เสี่ย|ก้อง|สมชาย|วิไล/.test(tag)) {
+    wrap.classList.add('mood-suspect');
+  } else if (/ต้น|หนุ่ม|ภีม|มั่น|กล้อง|พรานเข้ม/.test(tag)) {
+    wrap.classList.add('mood-player');
+  }
+}
+
 function escapeHtml(s: string): string {
   return s
     .replace(/&/g, '&amp;')
@@ -151,6 +167,7 @@ export function bindGlobalDialogueEnhancements(): void {
         const spk = document.getElementById('dialogue-speaker')?.textContent ?? '';
         const role = document.getElementById('dialogue-role')?.textContent ?? '';
         const txt = dText.textContent ?? '';
+        updatePortraitMoodFrame(spk, role);
         recordDialogueEntry(spk, role, txt);
       }
       decorateChoiceButtons();

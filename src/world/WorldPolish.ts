@@ -260,9 +260,84 @@ export function polishWorldScene(
   });
 
   if (!scene.getObjectByName('__world_polish_motes')) {
+    addGroundedContactAO(scene);
     return createAtmosphericDepthLayer(scene, spec);
   }
   return null;
+}
+
+let cachedAoTex: THREE.CanvasTexture | null = null;
+function getAoFootprintTexture(): THREE.CanvasTexture | null {
+  if (cachedAoTex) return cachedAoTex;
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
+  const g = ctx.createRadialGradient(32, 32, 8, 32, 32, 31);
+  g.addColorStop(0, 'rgba(5, 6, 10, 0.42)');
+  g.addColorStop(0.65, 'rgba(5, 6, 10, 0.22)');
+  g.addColorStop(1, 'rgba(5, 6, 10, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  cachedAoTex = new THREE.CanvasTexture(c);
+  return cachedAoTex;
+}
+
+/**
+ * Adds soft grounded ambient-occlusion footprint shadows beneath static building/wall bases
+ * resting near ground level (y ≈ 0) so structures sit heavily on terrain without extra lights.
+ */
+function addGroundedContactAO(scene: THREE.Scene): void {
+  const aoTex = getAoFootprintTexture();
+  if (!aoTex) return;
+  const aoMat = new THREE.MeshBasicMaterial({
+    map: aoTex,
+    transparent: true,
+    depthWrite: false,
+  });
+  const unitPlane = new THREE.PlaneGeometry(1, 1);
+  const box = new THREE.Box3();
+  const candidates: Array<{ x: number; z: number; sx: number; sz: number }> = [];
+
+  scene.updateMatrixWorld(true);
+  const isHierarchyVisible = (node: THREE.Object3D): boolean => {
+    let cur: THREE.Object3D | null = node;
+    while (cur) {
+      if (!cur.visible) return false;
+      cur = cur.parent;
+    }
+    return true;
+  };
+  scene.traverse((obj) => {
+    if (candidates.length >= 42) return;
+    if (!(obj instanceof THREE.Mesh)) return;
+    if (!(obj.geometry instanceof THREE.BoxGeometry)) return;
+    if (!isHierarchyVisible(obj)) return;
+    box.setFromObject(obj);
+    const sx = box.max.x - box.min.x;
+    const sy = box.max.y - box.min.y;
+    const sz = box.max.z - box.min.z;
+    // Only ground static building walls/columns resting on floor y=0 (exclude tiny props & sky planes)
+    if (Math.abs(box.min.y) <= 0.14 && sy >= 1.6 && sx >= 1.6 && sx <= 18 && sz >= 0.4 && sz <= 14) {
+      candidates.push({
+        x: (box.min.x + box.max.x) * 0.5,
+        z: (box.min.z + box.max.z) * 0.5,
+        sx: sx * 1.18,
+        sz: Math.max(1.2, sz * 1.45),
+      });
+    }
+  });
+
+  candidates.forEach((c) => {
+    const decal = new THREE.Mesh(unitPlane, aoMat);
+    decal.rotation.x = -Math.PI / 2;
+    decal.position.set(c.x, 0.014, c.z);
+    decal.scale.set(c.sx, c.sz, 1);
+    decal.name = '__world_ao';
+    scene.add(decal);
+  });
 }
 
 /**

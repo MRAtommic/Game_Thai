@@ -692,16 +692,49 @@ body,
 }
 
 .dialogue-portrait-wrap {
+  position: relative;
   width: 82px;
   height: 82px;
-  border-radius: 3px;
-  border: 1px solid rgba(208, 166, 94, 0.35);
-  background: #0d0e11;
+  border-radius: 5px;
+  border: 1px solid rgba(208, 166, 94, 0.45);
+  background: radial-gradient(circle at 50% 35%, #1c1f29 0%, #090a0e 85%);
   flex-shrink: 0;
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.72), 0 4px 12px rgba(0, 0, 0, 0.55);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.dialogue-portrait-wrap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 42%, transparent 48%, rgba(4, 5, 8, 0.58) 100%);
+}
+
+.dialogue-portrait-wrap.mood-ghost {
+  border-color: rgba(239, 68, 68, 0.72);
+  background: radial-gradient(circle at 50% 35%, rgba(127, 29, 29, 0.55) 0%, #070508 88%);
+  box-shadow: inset 0 0 18px rgba(220, 38, 38, 0.38), 0 0 14px rgba(185, 28, 28, 0.35);
+}
+
+.dialogue-portrait-wrap.mood-monk {
+  border-color: rgba(250, 204, 21, 0.72);
+  background: radial-gradient(circle at 50% 35%, rgba(161, 98, 7, 0.42) 0%, #0a0907 88%);
+  box-shadow: inset 0 0 18px rgba(234, 179, 8, 0.32);
+}
+
+.dialogue-portrait-wrap.mood-suspect {
+  border-color: rgba(249, 115, 22, 0.72);
+  background: radial-gradient(circle at 50% 35%, rgba(124, 45, 18, 0.42) 0%, #09080a 88%);
+}
+
+.dialogue-portrait-wrap.mood-player {
+  border-color: rgba(96, 165, 250, 0.58);
+  background: radial-gradient(circle at 50% 35%, rgba(30, 58, 138, 0.35) 0%, #090b10 88%);
 }
 
 #dialogue-portrait {

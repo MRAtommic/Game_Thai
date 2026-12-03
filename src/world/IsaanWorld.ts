@@ -2902,17 +2902,17 @@ export class IsaanWorld {
       this.skyTex.needsUpdate = true;
     }
 
-    let hemi = 0.72;
-    let sun = 0.55;
+    let hemi = 0.56;
+    let sun = 0.42;
     if (h >= 6.0 && h < 16.5) {
-      hemi = mood === 'lockdown' ? 0.82 : raining ? 0.88 : 1.15;
-      sun = mood === 'lockdown' ? 0.78 : raining ? 0.72 : 1.45;
+      hemi = mood === 'lockdown' ? 0.78 : raining ? 0.85 : 1.08;
+      sun = mood === 'lockdown' ? 0.72 : raining ? 0.68 : 1.38;
     } else if (h >= 16.5 && h < 19.0) {
-      hemi = mood === 'lockdown' ? 0.65 : 0.88;
-      sun = mood === 'lockdown' ? 0.45 : 0.78;
+      hemi = mood === 'lockdown' ? 0.52 : 0.72;
+      sun = mood === 'lockdown' ? 0.36 : 0.66;
     } else {
-      hemi = mood === 'lockdown' ? 0.56 : 0.72;
-      sun = mood === 'lockdown' ? 0.36 : 0.52;
+      hemi = mood === 'lockdown' ? 0.34 : 0.44;
+      sun = mood === 'lockdown' ? 0.22 : 0.32;
     }
 
     (this.scene.background as THREE.Color).lerp(new THREE.Color(horCol), Math.min(1, dt * 1.5));
@@ -2934,9 +2934,9 @@ export class IsaanWorld {
     }
     this.lightningDecay = Math.max(0, this.lightningDecay - dt * 4.5);
 
-    // Ensure mobile screens are brightly illuminated just like desktop!
-    const mobileHemiBoost = this.isMobileDevice ? 0.24 : 0;
-    const mobileSunBoost = this.isMobileDevice ? 0.18 : 0;
+    // Keep mobile readable while preserving nocturnal horror contrast & lantern pools
+    const mobileHemiBoost = this.isMobileDevice ? (isNightSky ? 0.1 : 0.14) : 0;
+    const mobileSunBoost = this.isMobileDevice ? (isNightSky ? 0.06 : 0.1) : 0;
     this.hemiLight.intensity = hemi + mobileHemiBoost + this.lightningDecay * 0.85;
     this.sunMoonLight.intensity = sun + mobileSunBoost + this.lightningDecay * 2.2;
 

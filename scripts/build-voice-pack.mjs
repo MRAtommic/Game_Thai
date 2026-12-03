@@ -95,22 +95,23 @@ with open(${JSON.stringify(jobsFile)}, 'r', encoding='utf-8') as f:
     jobs = json.load(f)
 
 voice_dir = ${JSON.stringify(voiceDir)}
-sem = asyncio.Semaphore(6)
+sem = asyncio.Semaphore(2)
 
 def pick_params(job):
     female = job['preferFemale']
     kind = job['kind']
     voice = 'th-TH-PremwadeeNeural' if female else 'th-TH-NiwatNeural'
-    rate = '-6%' if kind == 'ghost' else ('-4%' if kind in ('monk', 'elder') else '+2%' if kind == 'girl' else '+0%')
-    pitch = '-4Hz' if kind == 'ghost' else ('-5Hz' if kind in ('monk', 'elder') else '+4Hz' if kind == 'girl' else '+0Hz')
+    rate = '-6%' if kind == 'ghost' else ('-5%' if kind in ('monk', 'elder') else '+3%' if kind == 'girl' else '+0%')
+    pitch = '-5Hz' if kind == 'ghost' else ('-10Hz' if kind in ('monk', 'elder') else '+5Hz' if kind == 'girl' else '-2Hz' if kind == 'villain' else '+0Hz')
     return voice, rate, pitch
 
 async def synth_one(job):
     out_path = os.path.join(voice_dir, job['hash'] + '.mp3')
     voice, rate, pitch = pick_params(job)
     async with sem:
-        for attempt in range(3):
+        for attempt in range(4):
             try:
+                await asyncio.sleep(0.35)
                 comm = edge_tts.Communicate(job['spoken'], voice, rate=rate, pitch=pitch)
                 await comm.save(out_path)
                 if os.path.getsize(out_path) >= 512:
