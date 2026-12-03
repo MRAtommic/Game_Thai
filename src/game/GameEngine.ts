@@ -4248,7 +4248,7 @@ export class GameEngine {
 
         this.stepTimer -= dt;
         if (this.stepTimer <= 0 && !this.isSneaking) {
-          this.stepTimer = wantSprint ? 0.19 : 0.28;
+          this.stepTimer = wantSprint ? 0.28 : 0.4;
           const surf =
             this.state.floor === 0 && (this.state.weather === 'rain' || this.state.weather === 'storm')
               ? 'wet'
@@ -4257,6 +4257,8 @@ export class GameEngine {
                 : 'concrete';
           this.sound.playFootstep(surf);
         }
+      } else {
+        this.stepTimer = Math.min(this.stepTimer, 0.06);
       }
 
       const prevFloorMin = Math.floor(this.state.gameMinutes);

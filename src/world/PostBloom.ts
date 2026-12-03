@@ -4,6 +4,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { getQualityPreset } from '../ui/SettingsMenu';
 import {
   AtmosphericDepthController,
   ChapterVisualPreset,
@@ -77,6 +78,7 @@ export class PostBloomRenderer {
   private composer: EffectComposer | null = null;
   private bloomPass: UnrealBloomPass | null = null;
   private horrorPass: ShaderPass | null = null;
+  private lowQuality = false;
   private pulse = 0;
   private sanityStress = 0;
   private preset: ChapterVisualPreset;
@@ -98,7 +100,18 @@ export class PostBloomRenderer {
       const h = Math.max(1, window.innerHeight);
       const composer = new EffectComposer(renderer);
       composer.addPass(new RenderPass(scene, camera));
-      const bloom = new UnrealBloomPass(new THREE.Vector2(w, h), strength, radius, threshold);
+      // Keep bloom high-threshold & half-res so white interiors/clothing never glow out and GPU stays fast
+      const safeStrength = Math.min(0.2, strength);
+      const safeRadius = Math.min(0.35, radius);
+      const safeThreshold = Math.max(0.95, threshold);
+      const bloom = new UnrealBloomPass(
+        new THREE.Vector2(Math.max(1, Math.floor(w / 2)), Math.max(1, Math.floor(h / 2))),
+        safeStrength,
+        safeRadius,
+        safeThreshold
+      );
+      this.lowQuality = getQualityPreset().quality === 'low';
+      bloom.enabled = !this.lowQuality;
       composer.addPass(bloom);
       const horror = new ShaderPass(CinematicHorrorShader);
       composer.addPass(horror);
@@ -107,10 +120,20 @@ export class PostBloomRenderer {
       this.bloomPass = bloom;
       this.horrorPass = horror;
       this.applyPresetUniforms();
+      if (typeof window !== 'undefined') {
+        window.addEventListener('reuan-quality-changed', this.onQualityChange);
+      }
     } catch {
       this.composer = null;
     }
   }
+
+  private onQualityChange = (): void => {
+    this.lowQuality = getQualityPreset().quality === 'low';
+    if (this.bloomPass) {
+      this.bloomPass.enabled = !this.lowQuality;
+    }
+  };
 
   public setChapterPreset(preset: ChapterVisualPreset): void {
     this.preset = preset;
@@ -135,7 +158,7 @@ export class PostBloomRenderer {
 
   public resize(w: number, h: number): void {
     this.composer?.setSize(Math.max(1, w), Math.max(1, h));
-    this.bloomPass?.setSize(Math.max(1, w), Math.max(1, h));
+    this.bloomPass?.setSize(Math.max(1, Math.floor(w / 2)), Math.max(1, Math.floor(h / 2)));
   }
 
   public render(): void {
@@ -157,7 +180,7 @@ export class PostBloomRenderer {
       this.horrorPass.uniforms.uVignette.value = spec.vignette + stress * 0.26;
       this.horrorPass.uniforms.uSaturation.value = Math.max(0.65, spec.saturation - this.sanityStress * 0.22);
     }
-    if (this.composer) {
+    if (this.composer && !this.lowQuality) {
       this.composer.render();
     } else {
       this.renderer.render(this.scene, this.camera);
@@ -165,6 +188,9 @@ export class PostBloomRenderer {
   }
 
   public dispose(): void {
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('reuan-quality-changed', this.onQualityChange);
+    }
     this.motes?.dispose();
     this.motes = null;
     this.composer?.dispose();

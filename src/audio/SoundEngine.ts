@@ -14,6 +14,8 @@ export class SoundEngine {
   private rainGain: GainNode | null = null;
   private windGain: GainNode | null = null;
   private droneGain: GainNode | null = null;
+  private stepNoiseBuf: AudioBuffer | null = null;
+  private lastFootstepCtxTime = -1;
   private muted = typeof localStorage !== 'undefined' && localStorage.getItem('reuan_chan_sound_muted') === '1';
   private musicEnabled = typeof localStorage === 'undefined' || localStorage.getItem('reuan_chan_music_muted') !== '1';
   private initialized = false;
@@ -232,16 +234,17 @@ export class SoundEngine {
     if (!this.ctx || !this.masterGain) return;
     const noiseBuf = this.createNoiseBuffer(4);
     if (!noiseBuf) return;
+    this.stepNoiseBuf = this.createNoiseBuffer(0.14);
 
-    // Rain loop
+    // Rain loop (softened warm rain floor)
     const rainSrc = this.ctx.createBufferSource();
     rainSrc.buffer = noiseBuf;
     rainSrc.loop = true;
 
     const rainFilter = this.ctx.createBiquadFilter();
     rainFilter.type = 'bandpass';
-    rainFilter.frequency.value = 1450;
-    rainFilter.Q.value = 0.55;
+    rainFilter.frequency.value = 1100;
+    rainFilter.Q.value = 0.5;
 
     this.rainGain = this.ctx.createGain();
     this.rainGain.gain.value = 0;
@@ -250,20 +253,20 @@ export class SoundEngine {
     this.rainGain.connect(this.masterGain);
     rainSrc.start();
 
-    // Wind loop
+    // Wind loop (low Q prevents hollow whistling resonance)
     const windSrc = this.ctx.createBufferSource();
     windSrc.buffer = noiseBuf;
     windSrc.loop = true;
 
     const windFilter = this.ctx.createBiquadFilter();
     windFilter.type = 'bandpass';
-    windFilter.frequency.value = 340;
-    windFilter.Q.value = 2.6;
+    windFilter.frequency.value = 280;
+    windFilter.Q.value = 0.85;
 
     const lfo = this.ctx.createOscillator();
-    lfo.frequency.value = 0.16;
+    lfo.frequency.value = 0.14;
     const lfoGain = this.ctx.createGain();
-    lfoGain.gain.value = 140;
+    lfoGain.gain.value = 75;
     lfo.connect(lfoGain);
     lfoGain.connect(windFilter.frequency);
     lfo.start();
@@ -275,17 +278,17 @@ export class SoundEngine {
     this.windGain.connect(this.masterGain);
     windSrc.start();
 
-    // Low eerie tension drone
+    // Subtle sub-bass tension pad (pure low sine waves — no harsh triangle buzz)
     const droneOsc1 = this.ctx.createOscillator();
     const droneOsc2 = this.ctx.createOscillator();
     droneOsc1.type = 'sine';
-    droneOsc2.type = 'triangle';
+    droneOsc2.type = 'sine';
     droneOsc1.frequency.value = 55;
-    droneOsc2.frequency.value = 58.2;
+    droneOsc2.frequency.value = 82.4;
 
     const droneFilter = this.ctx.createBiquadFilter();
     droneFilter.type = 'lowpass';
-    droneFilter.frequency.value = 140;
+    droneFilter.frequency.value = 120;
 
     this.droneGain = this.ctx.createGain();
     this.droneGain.gain.value = 0;
@@ -310,20 +313,21 @@ export class SoundEngine {
     const now = this.ctx.currentTime;
 
     const targetRain =
-      weather === 'storm' ? 0.34 : weather === 'rain' ? 0.22 : 0;
+      weather === 'storm' ? 0.16 : weather === 'rain' ? 0.1 : 0;
     const targetWind =
-      weather === 'storm' ? 0.28 : weather === 'windy' ? 0.2 : weather === 'rain' ? 0.08 : 0.03;
+      weather === 'storm' ? 0.1 : weather === 'windy' ? 0.06 : weather === 'rain' ? 0.025 : 0;
 
     const tension = isChasing
-      ? 0.22
-      : Math.max(0, (70 - sanity) / 70) * 0.14 + (floor === 3 ? 0.06 : 0);
+      ? 0.08
+      : Math.max(0, (60 - sanity) / 60) * 0.055 + (floor === 3 ? 0.025 : 0);
 
     const usedRainPack = this.pack.updateAmbienceLoop('rain_loop', targetRain);
     const usedWindPack = this.pack.updateAmbienceLoop('wind_loop', targetWind);
-    this.pack.updateAmbienceLoop('forest_night', period === 'night' && floor === 0 ? 0.18 : 0);
+    // Rural forest night insects belong only to outdoor rural scenes (not city dorm alleys)
+    this.pack.updateAmbienceLoop('forest_night', includePretaWail && period === 'night' && floor === 0 ? 0.08 : 0);
     this.rainGain?.gain.setTargetAtTime(usedRainPack ? 0 : targetRain, now, 0.5);
     this.windGain?.gain.setTargetAtTime(usedWindPack ? 0 : targetWind, now, 0.5);
-    this.droneGain?.gain.setTargetAtTime(Math.min(0.24, tension), now, 0.25);
+    this.droneGain?.gain.setTargetAtTime(Math.min(0.08, tension), now, 0.35);
 
     // Thrilling chase ostinato music
     if (isChasing) {
@@ -338,30 +342,30 @@ export class SoundEngine {
       this.chaseStepIndex = 0;
     }
 
-    // Night crickets outdoors
-    if ((period === 'night' || period === 'evening') && floor === 0 && weather !== 'storm') {
+    // Night crickets only in quiet outdoor rural chapters (avoid shrill 4.2kHz beeps in city dorm/storms)
+    if (includePretaWail && (period === 'night' || period === 'evening') && floor === 0 && weather !== 'storm') {
       this.cricketTimer -= dt;
       if (this.cricketTimer <= 0) {
-        this.cricketTimer = 1.6 + Math.random() * 2.5;
+        this.cricketTimer = 2.8 + Math.random() * 3.5;
         this.playCricketChirp();
       }
     }
 
-    // Occasional distant Thai dog howl & Preta ghost wail at night
-    if (period === 'night') {
+    // Occasional distant dog howl & Preta ghost wail in outdoor rural night
+    if (period === 'night' && includePretaWail) {
       this.howlTimer -= dt;
       if (this.howlTimer <= 0) {
-        this.howlTimer = 18 + Math.random() * 22;
-        if (Math.random() < 0.6) {
-          this.playDistantHowl();
+        this.howlTimer = 22 + Math.random() * 24;
+        if (Math.random() < 0.5) {
+          if (!this.pack.playSfx('dog_howl', 0.12, 0.05)) {
+            this.playDistantHowl();
+          }
         }
       }
-      if (includePretaWail) {
-        this.pretaWailTimer -= dt;
-        if (this.pretaWailTimer <= 0) {
-          this.pretaWailTimer = 15 + Math.random() * 14;
-          this.playPretaWail();
-        }
+      this.pretaWailTimer -= dt;
+      if (this.pretaWailTimer <= 0) {
+        this.pretaWailTimer = 18 + Math.random() * 16;
+        this.playPretaWail();
       }
     }
 
@@ -514,41 +518,45 @@ export class SoundEngine {
   }
 
   public playFootstep(surface: 'concrete' | 'wood' | 'wet'): void {
-    if (!this.ctx || !this.masterGain) return;
-    const slot = surface === 'wood' ? 'footstep_wood' : surface === 'wet' ? 'footstep_wet' : 'footstep_concrete';
-    if (this.pack.playSfx(slot, 0.48, 0.08)) return;
-
+    if (!this.ctx || !this.masterGain || this.muted) return;
     const now = this.ctx.currentTime;
-    // Organic filtered noise grit + soft muted heel thud (much less synthetic than bare sine sweeps)
-    const nBuf = this.createNoiseBuffer(0.09);
+    // Prevent rapid-fire clicking when frames catch up or micro-tapping keys
+    if (this.lastFootstepCtxTime > 0 && now - this.lastFootstepCtxTime < 0.22) return;
+    this.lastFootstepCtxTime = now;
+
+    // Warm low-mid shoe sole scuff using cached buffer (avoids 2.2kHz sample click & 1.17s wet overlap)
+    const nBuf = this.stepNoiseBuf;
     if (nBuf) {
       const nSrc = this.ctx.createBufferSource();
       nSrc.buffer = nBuf;
+      nSrc.playbackRate.value = 0.92 + Math.random() * 0.16;
       const bp = this.ctx.createBiquadFilter();
-      bp.type = surface === 'wet' ? 'bandpass' : 'lowpass';
-      bp.frequency.value = surface === 'wet' ? 1200 + Math.random() * 300 : surface === 'wood' ? 520 : 780;
-      bp.Q.value = surface === 'wet' ? 1.4 : 0.7;
+      bp.type = 'lowpass';
+      bp.frequency.value = surface === 'wet' ? 760 + Math.random() * 120 : surface === 'wood' ? 360 : 450 + Math.random() * 70;
+      bp.Q.value = 0.65;
       const nGain = this.ctx.createGain();
-      nGain.gain.setValueAtTime(surface === 'wet' ? 0.08 : 0.055, now);
-      nGain.gain.exponentialRampToValueAtTime(0.0005, now + 0.075);
+      nGain.gain.setValueAtTime(0.0005, now);
+      nGain.gain.linearRampToValueAtTime(surface === 'wet' ? 0.048 : 0.036, now + 0.012);
+      nGain.gain.exponentialRampToValueAtTime(0.0005, now + (surface === 'wet' ? 0.1 : 0.075));
       nSrc.connect(bp);
       bp.connect(nGain);
       nGain.connect(this.masterGain);
       nSrc.start(now);
-      nSrc.stop(now + 0.085);
+      nSrc.stop(now + 0.12);
     }
 
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(surface === 'wood' ? 115 + Math.random() * 18 : 88 + Math.random() * 14, now);
-    osc.frequency.exponentialRampToValueAtTime(36, now + 0.055);
-    gain.gain.setValueAtTime(0.055, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+    osc.frequency.setValueAtTime(surface === 'wood' ? 102 + Math.random() * 14 : 78 + Math.random() * 10, now);
+    osc.frequency.exponentialRampToValueAtTime(36, now + 0.06);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.042, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.07);
     osc.connect(gain);
     gain.connect(this.masterGain);
     osc.start(now);
-    osc.stop(now + 0.07);
+    osc.stop(now + 0.08);
   }
 
   public playThunder(): void {

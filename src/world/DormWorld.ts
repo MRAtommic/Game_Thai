@@ -87,6 +87,13 @@ export class DormWorld {
   private floor3GateMesh: THREE.Group;
 
   private exteriorGroup: THREE.Group;
+  private virtualExtLights: { src: THREE.PointLight; wx: number; wy: number; wz: number }[] = [];
+  private extPoolLights: THREE.PointLight[] = [];
+  private roomPoolLights: THREE.PointLight[] = [];
+  private boxMatCache = new Map<string, THREE.MeshStandardMaterial>();
+  private skyColorScratch = new THREE.Color('#070b16');
+  private sunColorScratch = new THREE.Color('#9ab4ff');
+  private tmpColorScratch = new THREE.Color();
   private roomGroups: Partial<Record<RoomId, THREE.Group>> = {};
   private roomLights: { room: RoomId; light: THREE.PointLight; baseIntensity: number }[] = [];
 
@@ -195,7 +202,6 @@ export class DormWorld {
     );
     this.camera.position.set(0, 2.2, 12.6);
 
-    const isMobileOrTablet = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
     const qp = getQualityPreset();
     this.renderer = new THREE.WebGLRenderer({
       canvas,
@@ -207,8 +213,8 @@ export class DormWorld {
     this.renderer.shadowMap.enabled = qp.shadows;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.1;
-    this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.32, 0.42, 0.86, 'ch1');
+    this.renderer.toneMappingExposure = 0.96;
+    this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.16, 0.3, 0.96, 'ch1');
     this.resize();
     window.addEventListener('reuan-quality-changed', this.applyGraphicsQuality);
 
@@ -338,16 +344,6 @@ export class DormWorld {
     const extObjects = this.scene.children.slice(preExteriorCount);
     extObjects.forEach((obj) => this.exteriorGroup.add(obj));
     this.scene.add(this.exteriorGroup);
-    if (isMobileOrTablet) {
-      let keepIdx = 0;
-      this.exteriorGroup.traverse((obj) => {
-        if (obj instanceof THREE.PointLight) {
-          if (keepIdx % 4 !== 0) obj.visible = false;
-          keepIdx++;
-        }
-      });
-      this.hemiLight.intensity += 0.16;
-    }
 
     this.buildRoomInteriors();
     buildRooftopRoom(this.scene, this.roomGroups, this.roomLights, this.addBox.bind(this));
@@ -362,6 +358,33 @@ export class DormWorld {
       this.addBox.bind(this)
     );
 
+    // Detach static exterior/room PointLights into virtual descriptors and drive fixed GPU light pools
+    // so Three.js WebGL shaders keep a constant small NUM_POINT_LIGHTS without mid-game recompile stalls!
+    this.exteriorGroup.updateMatrixWorld(true);
+    const wp = new THREE.Vector3();
+    const toDetach: THREE.PointLight[] = [];
+    this.exteriorGroup.traverse((obj) => {
+      if (obj instanceof THREE.PointLight) toDetach.push(obj);
+    });
+    for (const pl of toDetach) {
+      pl.getWorldPosition(wp);
+      this.virtualExtLights.push({ src: pl, wx: wp.x, wy: wp.y, wz: wp.z });
+      pl.parent?.remove(pl);
+    }
+    this.roomLights.forEach((rl) => {
+      rl.light.parent?.remove(rl.light);
+    });
+    for (let i = 0; i < 4; i++) {
+      const p = new THREE.PointLight('#ffffff', 0, 14, 1.1);
+      this.scene.add(p);
+      this.extPoolLights.push(p);
+    }
+    for (let i = 0; i < 2; i++) {
+      const rp = new THREE.PointLight('#ffffff', 0, 14, 1.1);
+      this.scene.add(rp);
+      this.roomPoolLights.push(rp);
+    }
+
     this.playerMesh = this.makeLitCharacter(this.charFrames.player[0], 1.5, 2.25);
     this.playerMesh.position.set(-11.2, 0.94, 0.45);
     this.playerShadow = this.makeFloorShadow(shadowTex, 0.56);
@@ -369,8 +392,12 @@ export class DormWorld {
     this.scene.add(this.playerMesh, this.playerShadow);
 
     this.siaMansion = buildSiaMansionWorld(this.charFrames, shadowTex);
+    this.siaMansion.group.visible = false;
     this.scene.add(this.siaMansion.group);
-    Object.values(this.siaMansion.interiorRooms).forEach((rg) => this.scene.add(rg));
+    Object.values(this.siaMansion.interiorRooms).forEach((rg) => {
+      rg.visible = false;
+      this.scene.add(rg);
+    });
 
     this.uncleMesh = this.makeLitCharacter(this.charFrames.uncle[0], 1.5, 2.25);
     this.uncleMesh.position.set(-8.4, 0.94, 0.18);
@@ -630,12 +657,15 @@ export class DormWorld {
     z: number,
     roughness = 0.85
   ): THREE.Mesh {
-    const mesh = new THREE.Mesh(
-      new THREE.BoxGeometry(w, h, d),
-      new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.08 })
-    );
+    const matKey = `${color}|${roughness.toFixed(2)}`;
+    let mat = this.boxMatCache.get(matKey);
+    if (!mat) {
+      mat = new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.08 });
+      this.boxMatCache.set(matKey, mat);
+    }
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
     mesh.position.set(x, y, z);
-    mesh.castShadow = true;
+    mesh.castShadow = parent === this.scene && h >= 0.45 && w >= 0.3 && Math.abs(z) < 6;
     mesh.receiveShadow = true;
     parent.add(mesh);
     return mesh;
@@ -1697,12 +1727,12 @@ export class DormWorld {
 
     // 4) True 3D Recessed 24-Seven Convenience Store Front (เซเว่นปากซอย at x = -51.5) — Deep interior visible through real glass!
     const sX = -51.5;
-    // Recessed store back wall (z = -2.25) + interior light ceiling, terrazzo floor & framing pillars
-    this.addBox(this.scene, 6.4, 2.75, 0.16, '#f8fafc', sX, 1.4, -2.25, 0.35);
-    this.addBox(this.scene, 6.4, 0.08, 2.2, '#e2e8f0', sX, 0.04, -1.2, 0.25); // bright floor
-    this.addBox(this.scene, 6.4, 0.14, 2.2, '#ffffff', sX, 2.78, -1.2, 0.25); // clean ceiling
+    // Recessed store back wall (z = -2.25) + matte interior walls/ceiling (balanced so glass never blows out white)
+    this.addBox(this.scene, 6.4, 2.75, 0.16, '#dbe4ee', sX, 1.4, -2.25, 0.65);
+    this.addBox(this.scene, 6.4, 0.08, 2.2, '#cbd5e1', sX, 0.04, -1.2, 0.55); // bright floor
+    this.addBox(this.scene, 6.4, 0.14, 2.2, '#e2e8f0', sX, 2.78, -1.2, 0.65); // ceiling
     [-54.45, -48.55].forEach((wx) => {
-      this.addBox(this.scene, 0.55, 2.8, 2.2, '#f1f5f9', wx, 1.4, -1.2, 0.45);
+      this.addBox(this.scene, 0.55, 2.8, 2.2, '#dbe4ee', wx, 1.4, -1.2, 0.65);
     });
     // Glowing interior 7-Eleven tri-color frieze + 3D stocked snack shelves & brightly lit cooler visible inside!
     this.addBox(this.scene, 5.4, 0.12, 0.05, '#f97316', sX, 2.48, -2.15);
@@ -1747,11 +1777,11 @@ export class DormWorld {
       this.addBox(this.scene, 0.24, 0.22, 0.12, dc, -51.95 + di * 0.3, 1.36, -1.73, 0.3);
       this.addBox(this.scene, 0.24, 0.22, 0.12, dc, -51.95 + di * 0.3, 0.88, -1.73, 0.3);
     });
-    const inShopLight = new THREE.PointLight('#ffffff', 4.6, 9.5, 0.9);
+    const inShopLight = new THREE.PointLight('#e2f1ff', 1.45, 8.5, 1.25);
     inShopLight.position.set(sX, 2.45, -1.0);
     this.scene.add(inShopLight);
-    // Protruding 3D Sign Canopy (z = -0.18 .. +0.32) with stepped bezel & glowing fascia!
-    this.addBox(this.scene, 6.65, 1.15, 0.55, '#f8fafc', sX, 3.32, -0.08, 0.35);
+    // Protruding 3D Sign Canopy (z = -0.18 .. +0.32) with stepped bezel & fascia
+    this.addBox(this.scene, 6.65, 1.15, 0.55, '#dbe4ee', sX, 3.32, -0.08, 0.55);
     this.addBox(this.scene, 6.72, 0.14, 0.62, '#cbd5e1', sX, 3.88, -0.05, 0.3);
     const fascia = new THREE.Mesh(
       new THREE.PlaneGeometry(6.35, 0.98),
@@ -1780,7 +1810,7 @@ export class DormWorld {
     this.addBox(this.scene, 1.5, 0.07, 0.42, '#16a34a', sX, 0.04, 0.16, 0.85);
     this.addBox(this.scene, 0.55, 1.45, 0.42, '#1d4ed8', sX - 2.95, 0.72, -0.04, 0.35); // sidewalk ATM
     this.addBox(this.scene, 0.38, 0.32, 0.05, '#bae6fd', sX - 2.95, 1.08, 0.18);
-    const storeLight = new THREE.PointLight('#eef8ff', 3.8, 13.5, 1.15);
+    const storeLight = new THREE.PointLight('#dbeafe', 1.3, 11.5, 1.35);
     storeLight.position.set(sX, 2.65, 1.65);
     this.scene.add(storeLight);
 
@@ -2268,6 +2298,7 @@ export class DormWorld {
     const deskLamp = new THREE.PointLight('#ffbe5e', 1.4, 4.2, 1.5);
     deskLamp.position.set(-1.02, 1.12, -0.78);
     r202.add(deskLamp);
+    this.roomLights.push({ room: 'room202', light: deskLamp, baseIntensity: 1.4 });
     this.addBox(r202, 0.42, 0.04, 0.3, '#cbd5e1', -0.45, 0.82, -0.92); // notebook/laptop
     this.addBox(r202, 0.48, 0.46, 0.48, '#3b2416', -0.45, 0.46, -0.45); // chair
     // Calendar + Thai wall fan
@@ -2370,6 +2401,7 @@ export class DormWorld {
     const diaryGlow = new THREE.PointLight('#ef4444', 0.6, 2.5, 1.5);
     diaryGlow.position.set(1.65, 1.05, -0.75);
     r304.add(diaryGlow);
+    this.roomLights.push({ room: 'room304', light: diaryGlow, baseIntensity: 0.6 });
     // Dusty bed with pink-grey blanket & fallen pillow (x = 3.6)
     this.addBox(r304, 0.12, 1.05, 1.26, '#332118', 2.48, 0.52, -0.78);
     this.addBox(r304, 2.25, 0.38, 1.22, '#332118', 3.6, 0.19, -0.78);
@@ -2377,26 +2409,26 @@ export class DormWorld {
     this.addBox(r304, 1.4, 0.26, 1.14, '#5e3c47', 3.9, 0.5, -0.78);
     this.addBox(r304, 0.48, 0.14, 0.68, '#cbd5e1', 2.65, 0.08, 0.1); // fallen pillow on floor
 
-    // 6. 24-Seven Convenience Store Interior ('seven24') — Super bright crisp Thai convenience store!
-    const seven = createShell('seven24', false, '#ffffff', '255, 255, 255', 7.5, false);
-    // Crisp bright white interior walls, ceiling panels & clean terrazzo floor covering dark shell
-    this.addBox(seven, 12.2, 3.9, 0.08, '#f8fafc', 0, 2.0, -1.49, 0.35);
-    this.addBox(seven, 0.1, 3.9, 4.8, '#f1f5f9', -5.9, 2.0, 0.6, 0.4);
-    this.addBox(seven, 0.1, 3.9, 4.8, '#f1f5f9', 5.9, 2.0, 0.6, 0.4);
-    this.addBox(seven, 12.0, 0.08, 4.8, '#ffffff', 0, 3.96, 0.6, 0.25);
-    this.addBox(seven, 12.0, 0.04, 4.8, '#e2e8f0', 0, 0.02, 0.6, 0.22);
-    // 3 overhead 6000K bright LED ceiling panels + front-aligned lights (illuminates player & shelf fronts!)
-    [-3.6, 0, 3.4].forEach((lx) => {
+    // 6. 24-Seven Convenience Store Interior ('seven24') — Clean crisp Thai convenience store (balanced exposure, no bloom blowout)
+    const seven = createShell('seven24', false, '#e2e8f0', '225, 240, 255', 1.15, false);
+    // Matte off-white walls, ceiling & clean terrazzo floor so shelves & characters stay sharp without glare
+    this.addBox(seven, 12.2, 3.9, 0.08, '#dce5ef', 0, 2.0, -1.49, 0.72);
+    this.addBox(seven, 0.1, 3.9, 4.8, '#d5dfe9', -5.9, 2.0, 0.6, 0.72);
+    this.addBox(seven, 0.1, 3.9, 4.8, '#d5dfe9', 5.9, 2.0, 0.6, 0.72);
+    this.addBox(seven, 12.0, 0.08, 4.8, '#cbd5e1', 0, 3.96, 0.6, 0.72);
+    this.addBox(seven, 12.0, 0.04, 4.8, '#cbd5e1', 0, 0.02, 0.6, 0.55);
+    // 2 overhead soft-daylight ceiling panels + balanced illumination
+    [-2.6, 2.6].forEach((lx) => {
       const panel = new THREE.Mesh(
         new THREE.BoxGeometry(2.1, 0.08, 0.55),
-        new THREE.MeshBasicMaterial({ color: '#ffffff' })
+        new THREE.MeshBasicMaterial({ color: '#e2e8f0' })
       );
       panel.position.set(lx, 3.88, 0.5);
       seven.add(panel);
-      const ledPt = new THREE.PointLight('#ffffff', 4.8, 15, 0.8);
+      const ledPt = new THREE.PointLight('#eef6ff', 0.95, 13, 1.2);
       ledPt.position.set(lx, 3.45, 1.75);
       seven.add(ledPt);
-      this.roomLights.push({ room: 'seven24', light: ledPt, baseIntensity: 4.8 });
+      this.roomLights.push({ room: 'seven24', light: ledPt, baseIntensity: 0.95 });
     });
     // Clean white & iconic 24-Seven tri-color horizontal wall stripes
     this.addBox(seven, 12.0, 0.2, 0.05, '#f97316', 0, 3.42, -1.43);
@@ -2468,9 +2500,10 @@ export class DormWorld {
     this.addBox(seven, 2.18, 0.14, 0.68, '#1e293b', -1.2, 0.08, -1.1, 0.5); // bottom plinth
     this.addBox(seven, 0.07, 2.15, 0.08, '#1e293b', -1.2, 1.2, -0.76, 0.35); // center double-door mullion
     [-1.34, -1.06].forEach((hx) => this.addBox(seven, 0.025, 0.55, 0.05, '#cbd5e1', hx, 1.22, -0.7, 0.2)); // chrome handles
-    const coolerLight = new THREE.PointLight('#e0f2fe', 2.4, 4.5, 1.0);
+    const coolerLight = new THREE.PointLight('#bae6fd', 0.85, 4.5, 1.2);
     coolerLight.position.set(-1.2, 2.1, -0.95);
     seven.add(coolerLight);
+    this.roomLights.push({ room: 'seven24', light: coolerLight, baseIntensity: 0.85 });
     [0.52, 1.08, 1.62].forEach((sy, si) => {
       this.addBox(seven, 2.06, 0.03, 0.54, '#cbd5e1', -1.2, sy, -1.12, 0.3);
       const bodyPalette = ['#38bdf8', '#dc2626', '#22c55e', '#f59e0b', '#7c3aed', '#ec4899'];
@@ -2630,7 +2663,7 @@ export class DormWorld {
     const bezelY = footGroundedY + 0.22;
     this.flashlight.position.set(bezelX, bezelY, playerZ + 0.16);
     this.flashlightTarget.position.set(playerX + playerFacing * 5.8, footGroundedY - 0.05, playerZ - 0.5);
-    this.flashlight.intensity = showTorch ? 18.0 : 0;
+    this.flashlight.intensity = showTorch ? 14.0 : 0;
     this.flashlightBeamMesh.visible = showTorch;
     if (showTorch) {
       this.flashlightBeamMesh.position.set(bezelX, bezelY, playerZ + 0.04);
@@ -2816,12 +2849,57 @@ export class DormWorld {
       }
     }
 
-    for (const rl of this.roomLights) {
-      rl.light.intensity =
-        rl.room === currentRoom && (!breakerTripped || rl.room === 'seven24') ? rl.baseIntensity : 0;
+    // Update fixed 3-light indoor pool (zero visibility toggling)
+    let roomSlot = 0;
+    if (isInsideRoom) {
+      for (const rl of this.roomLights) {
+        if (rl.room === currentRoom && (!breakerTripped || rl.room === 'seven24') && roomSlot < this.roomPoolLights.length) {
+          const dst = this.roomPoolLights[roomSlot++];
+          dst.color.copy(rl.light.color);
+          dst.position.copy(rl.light.position);
+          dst.intensity = rl.baseIntensity;
+          dst.distance = rl.light.distance;
+          dst.decay = rl.light.decay;
+        }
+      }
+    }
+    while (roomSlot < this.roomPoolLights.length) {
+      this.roomPoolLights[roomSlot++].intensity = 0;
     }
 
+    // Update fixed 6-light exterior pool with nearest active street/shop lights around playerX
     this.spiritCandleLight.intensity = 1.35 + Math.sin(this.animClock * 2.8) * 0.1;
+    let extSlot = 0;
+    if (currentRoom === 'outside') {
+      const picked: { dist: number; item: DormWorld['virtualExtLights'][number] }[] = [];
+      for (let i = 0; i < this.virtualExtLights.length; i++) {
+        const item = this.virtualExtLights[i];
+        if (item.src.intensity <= 0.01) continue;
+        const d = Math.abs(item.wx - playerX);
+        if (d > 22) continue;
+        if (picked.length < this.extPoolLights.length) {
+          picked.push({ dist: d, item });
+        } else {
+          let maxIdx = 0;
+          for (let j = 1; j < picked.length; j++) {
+            if (picked[j].dist > picked[maxIdx].dist) maxIdx = j;
+          }
+          if (d < picked[maxIdx].dist) picked[maxIdx] = { dist: d, item };
+        }
+      }
+      for (let i = 0; i < picked.length; i++) {
+        const { src, wx, wy, wz } = picked[i].item;
+        const dst = this.extPoolLights[extSlot++];
+        dst.color.copy(src.color);
+        dst.position.set(wx, wy, wz);
+        dst.intensity = src.intensity;
+        dst.distance = src.distance;
+        dst.decay = src.decay;
+      }
+    }
+    while (extSlot < this.extPoolLights.length) {
+      this.extPoolLights[extSlot++].intensity = 0;
+    }
     this.updateWeatherFX(dt, weather);
 
     // Render Player 3D Pistol, Zombies & Gunshot FX in Drunk Hallucination Mode
@@ -2888,7 +2966,7 @@ export class DormWorld {
     const desiredCamZ = inAlleyDepth ? playerZ + 12.6 : this.targetCamZ;
     const desiredLookZ = inAlleyDepth ? playerZ - 1.2 : 0;
 
-    this.renderer.toneMappingExposure = sanity < 40 ? 0.94 : 1.1;
+    this.renderer.toneMappingExposure = sanity < 40 ? 0.88 : currentRoom === 'seven24' ? 0.88 : 0.96;
     this.postBloom?.setSanityStress(Math.max(0, (65 - sanity) / 65));
 
     const camAlpha = 1 - Math.exp(-8.5 * Math.min(dt, 0.05));
@@ -2965,17 +3043,17 @@ export class DormWorld {
     isBrightStore = false
   ): void {
     const h = gameMinutes / 60;
-    const sky = new THREE.Color('#070b16');
+    const sky = this.skyColorScratch.set('#070b16');
     let hemiInt = 0.34;
     let sunInt = 0.22;
-    const sunColor = new THREE.Color('#9ab4ff');
+    const sunColor = this.sunColorScratch.set('#9ab4ff');
 
     if (h >= 5.5 && h < 7.5) {
       const t = (h - 5.5) / 2;
-      sky.lerpColors(new THREE.Color('#090e1c'), new THREE.Color('#5b5170'), t);
+      sky.set('#090e1c').lerp(this.tmpColorScratch.set('#5b5170'), t);
       hemiInt = THREE.MathUtils.lerp(0.34, 0.78, t);
       sunInt = THREE.MathUtils.lerp(0.25, 0.72, t);
-      sunColor.lerpColors(new THREE.Color('#8096d0'), new THREE.Color('#ffaa75'), t);
+      sunColor.set('#8096d0').lerp(this.tmpColorScratch.set('#ffaa75'), t);
     } else if (h >= 7.5 && h < 11.5) {
       sky.set('#4c6b8c');
       hemiInt = 0.94;
@@ -2988,10 +3066,10 @@ export class DormWorld {
       sunColor.set('#fff9ed');
     } else if (h >= 15.5 && h < 18.5) {
       const t = (h - 15.5) / 3;
-      sky.lerpColors(new THREE.Color('#6a5861'), new THREE.Color('#101424'), t);
+      sky.set('#6a5861').lerp(this.tmpColorScratch.set('#101424'), t);
       hemiInt = THREE.MathUtils.lerp(0.9, isOuterStreet ? 0.72 : 0.36, t);
       sunInt = THREE.MathUtils.lerp(0.95, isOuterStreet ? 0.44 : 0.24, t);
-      sunColor.lerpColors(new THREE.Color('#ff9457'), new THREE.Color('#6677aa'), t);
+      sunColor.set('#ff9457').lerp(this.tmpColorScratch.set('#6677aa'), t);
     } else {
       sky.set(isOuterStreet ? '#0f182c' : '#0a101e');
       hemiInt = isOuterStreet ? 0.78 : 0.46;
@@ -3006,12 +3084,16 @@ export class DormWorld {
     }
 
     if (isBrightStore) {
-      hemiInt = 1.95;
-      sunInt = 1.45;
-      sunColor.set('#ffffff');
+      hemiInt = 0.68;
+      sunInt = 0.26;
+      sunColor.set('#f8fafc');
     }
 
-    this.scene.background = sky;
+    if (!(this.scene.background instanceof THREE.Color)) {
+      this.scene.background = sky.clone();
+    } else {
+      this.scene.background.copy(sky);
+    }
     (this.scene.fog as THREE.FogExp2).color.copy(sky);
     this.hemiLight.intensity = hemiInt;
     this.sunMoonLight.intensity = sunInt;

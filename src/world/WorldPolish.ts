@@ -15,58 +15,58 @@ export interface ChapterGradeSpec {
 
 const CHAPTER_GRADES: Record<ChapterVisualPreset, ChapterGradeSpec> = {
   ch1: {
-    tint: [0.95, 1.02, 0.96], // Humid nocturnal dorm jade
-    contrast: 1.06,
+    tint: [0.95, 1.01, 0.96], // Humid nocturnal dorm jade
+    contrast: 1.03,
     saturation: 0.94,
-    vignette: 0.38,
+    vignette: 0.34,
     moteColor: '#fde68a',
-    moteOpacity: 0.42,
-    envIntensity: 0.36,
+    moteOpacity: 0.36,
+    envIntensity: 0.16,
   },
   ch2: {
-    tint: [1.04, 0.99, 0.92], // Warm Isaan kerosene amber
-    contrast: 1.05,
-    saturation: 1.05,
-    vignette: 0.32,
+    tint: [1.03, 0.99, 0.93], // Warm Isaan kerosene amber
+    contrast: 1.03,
+    saturation: 1.04,
+    vignette: 0.30,
     moteColor: '#bef264', // Firefly/Krasue spore hints
-    moteOpacity: 0.5,
-    envIntensity: 0.38,
+    moteOpacity: 0.42,
+    envIntensity: 0.2,
   },
   ch3: {
-    tint: [0.97, 0.99, 1.03], // Dusty high school twilight blue
-    contrast: 1.05,
+    tint: [0.97, 0.99, 1.02], // Dusty high school twilight blue
+    contrast: 1.03,
     saturation: 0.96,
-    vignette: 0.35,
+    vignette: 0.32,
     moteColor: '#fef3c7',
-    moteOpacity: 0.38,
-    envIntensity: 0.35,
+    moteOpacity: 0.34,
+    envIntensity: 0.18,
   },
   ch4: {
-    tint: [1.06, 0.97, 0.91], // Torchlit Ayutthaya twilight gold
-    contrast: 1.07,
-    saturation: 1.04,
-    vignette: 0.36,
+    tint: [1.05, 0.97, 0.92], // Torchlit Ayutthaya twilight gold
+    contrast: 1.04,
+    saturation: 1.03,
+    vignette: 0.34,
     moteColor: '#fdba74', // Ember ash & incense sparks
-    moteOpacity: 0.52,
-    envIntensity: 0.4,
+    moteOpacity: 0.44,
+    envIntensity: 0.22,
   },
   ch5: {
-    tint: [0.92, 0.99, 1.06], // Misty Lanna highland cool mist
-    contrast: 1.05,
+    tint: [0.93, 0.99, 1.05], // Misty Lanna highland cool mist
+    contrast: 1.03,
     saturation: 0.98,
-    vignette: 0.34,
+    vignette: 0.32,
     moteColor: '#bae6fd',
-    moteOpacity: 0.45,
-    envIntensity: 0.38,
+    moteOpacity: 0.38,
+    envIntensity: 0.2,
   },
   ch6: {
     tint: [1.03, 0.95, 0.94], // Blood-moon Phee Pop crimson tension
-    contrast: 1.09,
+    contrast: 1.05,
     saturation: 0.95,
-    vignette: 0.4,
+    vignette: 0.36,
     moteColor: '#fca5a5',
-    moteOpacity: 0.46,
-    envIntensity: 0.42,
+    moteOpacity: 0.4,
+    envIntensity: 0.22,
   },
 };
 
@@ -143,7 +143,7 @@ export interface AtmosphericDepthController {
 export function createAtmosphericDepthLayer(
   scene: THREE.Scene,
   spec: ChapterGradeSpec,
-  count = 85
+  count = 42
 ): AtmosphericDepthController {
   const positions = new Float32Array(count * 3);
   const speeds = new Float32Array(count);

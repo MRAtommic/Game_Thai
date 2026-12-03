@@ -3435,7 +3435,7 @@ export class Chapter2Engine {
         if (!this.ridingBike) {
           this.stepTimer -= dt;
           if (this.stepTimer <= 0) {
-            this.stepTimer = wantSprint ? 0.19 : 0.28;
+            this.stepTimer = wantSprint ? 0.28 : 0.4;
             this.sound.playFootstep(this.currentRoom === 'stilt_house' ? 'wood' : 'concrete');
           }
         }

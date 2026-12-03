@@ -140,9 +140,14 @@ export class SoundPackLoader {
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
       src.loop = true;
+      // Warm lowpass filter tames harsh high-frequency hiss/cicada static in ambient loops
+      const warmth = this.ctx.createBiquadFilter();
+      warmth.type = 'lowpass';
+      warmth.frequency.value = slot === 'wind_loop' ? 620 : 1450;
       const gain = this.ctx.createGain();
       gain.gain.value = 0;
-      src.connect(gain);
+      src.connect(warmth);
+      warmth.connect(gain);
       gain.connect(this.sfxDest);
       src.start();
       handle = { src, gain };
