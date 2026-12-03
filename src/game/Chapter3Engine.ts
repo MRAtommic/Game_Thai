@@ -11,11 +11,12 @@ import {
 import { DialogueLine, EndingType, FloorIndex, TimePeriod, WeatherType } from '../types';
 import { CutscenePlayer, IsaanCutsceneId } from '../ui/CutscenePlayer';
 import { clearDialogueHistory } from '../ui/DialogueEnhancer';
-import { hudStat, setTouchButtonIcon } from '../ui/HudIcons';
+import { hudStat, iconLabel, setTouchButtonIcon } from '../ui/HudIcons';
 import { adjustNpcRelation, evaluateChapterRank, resetChapterRelations } from './NpcTrustSystem';
 import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
 import { renderSharedInventoryBar } from '../ui/InventoryBar';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
+import { showSharedToast } from './SharedGameUtils';
 import {
   CH3_BLDG_MAX_X,
   CH3_BLDG_MIN_X,
@@ -1183,9 +1184,9 @@ export class Chapter3Engine {
       `
       <p style="margin-top:0">ครูสมชาย: "นักเรียนภีม! ลองตอบคำถามหน้ากระดานหน่อยซิ เครื่องดนตรีไทยชนิดใดเป็น 'เครื่องตีทำนองเอก' ที่ทำจากไม้ไผ่บงและใช้บรรเลงนำวงปี่พาทย์?"</p>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
-        <button class="primary-btn" data-ans="right">🥁 ระนาดเอก</button>
-        <button class="secondary-btn" data-ans="wrong">🎸 จะเข้</button>
-        <button class="secondary-btn" data-ans="wrong">🎺 ปี่ชวา</button>
+        <button class="primary-btn" data-ans="right">${iconLabel('music', 'ระนาดเอก')}</button>
+        <button class="secondary-btn" data-ans="wrong">${iconLabel('music', 'จะเข้')}</button>
+        <button class="secondary-btn" data-ans="wrong">${iconLabel('music', 'ปี่ชวา')}</button>
       </div>
       `
     );
@@ -1571,7 +1572,7 @@ export class Chapter3Engine {
               this.ghostFloor = 3;
               this.ghostX = 4.5;
               const cLabel = this.chaseBanner.querySelector('span:last-child');
-        if (cLabel) cLabel.textContent = '💃 ผีนางรำกำลังตามแสงไฟฉายมา! รีบวิ่งไปซ่อนในล็อกเกอร์ หรือ ห้องน้ำหลบภัย!';
+        if (cLabel) cLabel.textContent = 'ผีนางรำกำลังตามแสงไฟฉายมา! รีบวิ่งไปซ่อนในล็อกเกอร์ หรือ ห้องน้ำหลบภัย!';
         this.chaseBanner.classList.remove('hidden');
               this.sound.playScare();
               this.showToast('วิญญาณผีนางรำตื่นขึ้นหน้ากระจกแล้ว!! ถ่ายรูปหน้ากระจก [C / E] แล้วรีบหนี!', true);
@@ -1727,9 +1728,9 @@ export class Chapter3Engine {
       `
       <p style="margin-top:0">เลือกจุดจอดรถสองแถว (ฟรีสำหรับนักเรียน):</p>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
-        <button class="secondary-btn" data-bus="-110">🏠 หน้าบ้านของภีม (-110 ม.)</button>
-        <button class="secondary-btn" data-bus="-52">🏫 หน้าซุ้มประตูโรงเรียนมัธยมจันทรารัตน์ (-52 ม.)</button>
-        <button class="secondary-btn" data-bus="50">🍱 หน้าโรงอาหาร & สหกรณ์โรงเรียน (+50 ม.)</button>
+        <button class="secondary-btn" data-bus="-110">${iconLabel('home', 'หน้าบ้านของภีม (-110 ม.)')}</button>
+        <button class="secondary-btn" data-bus="-52">${iconLabel('compass', 'หน้าซุ้มประตูโรงเรียนมัธยมจันทรารัตน์ (-52 ม.)')}</button>
+        <button class="secondary-btn" data-bus="50">${iconLabel('coin', 'หน้าโรงอาหาร &amp; สหกรณ์โรงเรียน (+50 ม.)')}</button>
       </div>
       `
     );
@@ -1760,10 +1761,10 @@ export class Chapter3Engine {
       `
       <p style="margin-top:0">ป้าแม่ค้าสหกรณ์: "เอาอะไรดีลูกภีม เตรียมเสบียงไว้หน่อยไหม เย็นๆ เดี๋ยวป้าก็เก็บร้านแล้วนะ"</p>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
-        ${canAskGossip ? '<button class="primary-btn" data-gossip="1">💬 กระซิบถามป้าเรื่องเหตุผิดปกติในโรงเรียน</button>' : ''}
-        <button class="secondary-btn" data-buy="battery_pack" data-p="30">🔋 ถ่านไฟฉายพลังสูง (30 ฿) — ฟื้นแบต +85%</button>
-        <button class="secondary-btn" data-buy="inhaler" data-p="25">🌿 ยาดมสมุนไพร (25 ฿) — ฟื้นสติ +35%</button>
-        <button class="secondary-btn" data-buy="chilled_soda" data-p="20">🥤 น้ำแดงโซดา (20 ฿) — ฟื้นสติ +30% & กำลังวิ่ง 100%</button>
+        ${canAskGossip ? `<button class="primary-btn" data-gossip="1">${iconLabel('search', 'กระซิบถามป้าเรื่องเหตุผิดปกติในโรงเรียน')}</button>` : ''}
+        <button class="secondary-btn" data-buy="battery_pack" data-p="30">${iconLabel('battery', 'ถ่านไฟฉายพลังสูง (30 ฿) — ฟื้นแบต +85%')}</button>
+        <button class="secondary-btn" data-buy="inhaler" data-p="25">${iconLabel('wind', 'ยาดมสมุนไพร (25 ฿) — ฟื้นสติ +35%')}</button>
+        <button class="secondary-btn" data-buy="chilled_soda" data-p="20">${iconLabel('water', 'น้ำแดงโซดา (20 ฿) — ฟื้นสติ +30% &amp; กำลังวิ่ง 100%')}</button>
       </div>
       `
     );
@@ -1803,7 +1804,7 @@ export class Chapter3Engine {
       `
       <p style="margin-top:0">ลุงพ่อค้าชายสี่: "รับบะหมี่เกี๊ยวหมูแดงร้อนๆ สักชามไหมไอ้หนุ่ม เติมพลังก่อนเข้าเรียนหรือท้าพิสูจน์!"</p>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
-        <button class="primary-btn" data-bami="35">🍜 บะหมี่เกี๊ยวหมูแดงพิเศษ (35 ฿) — ฟื้นสติ +40% & กำลังวิ่ง 100%</button>
+        <button class="primary-btn" data-bami="35">${iconLabel('flame', 'บะหมี่เกี๊ยวหมูแดงพิเศษ (35 ฿) — ฟื้นสติ +40% &amp; กำลังวิ่ง 100%')}</button>
       </div>
       `
     );
@@ -1827,7 +1828,7 @@ export class Chapter3Engine {
         <div style="position:absolute;left:38%;width:24%;top:0;bottom:0;background:rgba(249,115,22,0.4)"></div>
         <div id="ch3-bb" style="position:absolute;top:2px;bottom:2px;width:10px;background:#fde047;left:0%"></div>
       </div>
-      <button id="ch3-bb-go" class="primary-btn" style="width:100%">🏀 ชู้ตบาส!</button>
+      <button id="ch3-bb-go" class="primary-btn" style="width:100%">${iconLabel('shotgun', 'ชู้ตบาส!')}</button>
       `
     );
     const cur = document.getElementById('ch3-bb')!;
@@ -1903,10 +1904,10 @@ export class Chapter3Engine {
       `
       <p style="margin-top:0">เลือกเวลาตื่น ชาร์จแบตไฟฉายมือถือเต็ม 100% หรือเซฟเกม:</p>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
-        <button class="secondary-btn" data-slp="460">🌅 เช้าไปเรียน (07:40)</button>
-        <button class="secondary-btn" data-slp="750">☀️ เที่ยงวัน (12:30)</button>
-        <button class="primary-btn" data-slp="1260">🌙 คืนท้าพิสูจน์ (21:00)</button>
-        <button class="secondary-btn" id="ch3-save-now">💾 บันทึกเกมตอนนี้</button>
+        <button class="secondary-btn" data-slp="460">${iconLabel('sun', 'เช้าไปเรียน (07:40)')}</button>
+        <button class="secondary-btn" data-slp="750">${iconLabel('sun', 'เที่ยงวัน (12:30)')}</button>
+        <button class="primary-btn" data-slp="1260">${iconLabel('moon', 'คืนท้าพิสูจน์ (21:00)')}</button>
+        <button class="secondary-btn" id="ch3-save-now">${iconLabel('save', 'บันทึกเกมตอนนี้')}</button>
       </div>
       `
     );
@@ -2026,7 +2027,7 @@ export class Chapter3Engine {
       `
       <p style="margin-top:0">พนักงานคลินิก: "หนูมาซื้อยาหรือขอค้นประวัติเวชระเบียนเก่าคะ? ถ้าเป็นแฟ้มเอกสารเมื่อสิบกว่าปีก่อนทางร้านคิดค่าค้นเอกสาร 15 บาทนะจ๊ะ"</p>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
-        <button class="primary-btn" data-clinic="1">📂 ขอค้นแฟ้มเวชระเบียนปี 2554 (ค่าธรรมเนียม 15 ฿)</button>
+        <button class="primary-btn" data-clinic="1">ขอค้นแฟ้มเวชระเบียนปี 2554 (ค่าธรรมเนียม 15 ฿)</button>
       </div>
       `
     );
@@ -2088,8 +2089,8 @@ export class Chapter3Engine {
       `
       <p style="margin-top:0">ตู้เหล็กหมายเลข 2 ประตูแง้มอยู่เล็กน้อย ด้านในมืดสลัว:</p>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
-        <button class="primary-btn" data-lk="search">🔎 แง้มค้นซับในตู้ล็อกเกอร์หมายเลข 2</button>
-        <button class="secondary-btn" data-lk="hide">🚪 เข้าไปแอบซ่อนตัวในตู้ล็อกเกอร์</button>
+        <button class="primary-btn" data-lk="search">${iconLabel('search', 'แง้มค้นซับในตู้ล็อกเกอร์หมายเลข 2')}</button>
+        <button class="secondary-btn" data-lk="hide">${iconLabel('shield', 'เข้าไปแอบซ่อนตัวในตู้ล็อกเกอร์')}</button>
       </div>
       `
     );
@@ -2131,8 +2132,8 @@ export class Chapter3Engine {
       `
       <p style="margin-top:0">แปะเจ้าของร้าน: "รับโอเลี้ยงเย็นๆ สักแก้วไหมไอ้หนุ่ม? เด็กโรงเรียนนี้แวะมาพักเหนื่อยร้านแปะประจำ"</p>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
-        <button class="primary-btn" data-cf="talk">${knowsTeachers ? '🗣️ ถามแปะเรื่อง "ครูวิไล" กับ "ครูสมชาย" สมัยปี 2554' : '🗣️ ชวนแปะคุยเรื่องเก่าๆ แถวโรงเรียน'}</button>
-        <button class="secondary-btn" data-cf="buy">🧋 ซื้อโอเลี้ยงสูตรโบราณ (20 ฿ — ฟื้นสติ +30% & กำลังวิ่ง 100%)</button>
+        <button class="primary-btn" data-cf="talk">${iconLabel('scroll', knowsTeachers ? 'ถามแปะเรื่อง "ครูวิไล" กับ "ครูสมชาย" สมัยปี 2554' : 'ชวนแปะคุยเรื่องเก่าๆ แถวโรงเรียน')}</button>
+        <button class="secondary-btn" data-cf="buy">${iconLabel('water', 'ซื้อโอเลี้ยงสูตรโบราณ (20 ฿ — ฟื้นสติ +30% &amp; กำลังวิ่ง 100%)')}</button>
       </div>
       `
     );
@@ -2381,7 +2382,7 @@ export class Chapter3Engine {
       this.state.flags.endingReached = null;
       if (this.state.sanity <= 0) this.state.sanity = 60;
       this.updateHUD();
-      this.showToast('กลับสู่การสำรวจต่อ (เปิด ⚙ ตั้งค่า เพื่อกลับหน้าหลักได้ตลอด)');
+      this.showToast('กลับสู่การสำรวจต่อ (เปิด ตั้งค่า เพื่อกลับหน้าหลักได้ตลอด)');
     }
   }
 
@@ -2594,11 +2595,7 @@ export class Chapter3Engine {
   }
 
   private showToast(msg: string, horror = false): void {
-    const el = document.createElement('div');
-    el.className = `toast ${horror ? 'horror' : ''}`;
-    el.textContent = msg;
-    this.toastContainer.appendChild(el);
-    setTimeout(() => el.remove(), 4200);
+    showSharedToast(this.toastContainer, msg, horror, 4200);
   }
 
   private loop(now: number): void {
@@ -2749,7 +2746,7 @@ export class Chapter3Engine {
         this.ghostChaseTimer = 12;
         this.ghostShowTimer = 2.5;
         const cLabel = this.chaseBanner.querySelector('span:last-child');
-        if (cLabel) cLabel.textContent = '💃 ผีนางรำกำลังตามแสงไฟฉายมา! รีบวิ่งไปซ่อนในล็อกเกอร์ หรือ ห้องน้ำหลบภัย!';
+        if (cLabel) cLabel.textContent = 'ผีนางรำกำลังตามแสงไฟฉายมา! รีบวิ่งไปซ่อนในล็อกเกอร์ หรือ ห้องน้ำหลบภัย!';
         this.chaseBanner.classList.remove('hidden');
         this.sound.playScare();
         this.showToast('เสียงระนาดดังลั่น! ผีนางรำกำลังลอยตามแสงไฟฉายมาแล้ว — รีบหนีซ่อนในล็อกเกอร์!', true);

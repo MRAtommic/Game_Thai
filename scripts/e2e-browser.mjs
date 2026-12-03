@@ -135,13 +135,16 @@ try {
   await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#title-screen:not(.hidden)');
 
-  // 1. Verify Bestiary gallery modal on Title Screen
+  // 1. Verify Bestiary gallery modal & frame switcher on Title Screen
   await page.click('#btn-open-bestiary');
   await page.waitForSelector('#modal-backdrop:not(.hidden)');
+  await page.waitForSelector('.ghost-preview-card');
+  await page.click('.ghost-preview-card >> nth=0');
+  await page.click('#ghost-step-frame');
   await page.click('#modal-close');
   await page.waitForSelector('#modal-backdrop.hidden', { state: 'hidden' });
 
-  // 2. Boot & verify all 6 chapters load, render WebGL canvas, test settings/history, and exit cleanly
+  // 2. Boot & verify all 6 chapters load, render WebGL canvas, HUD layout, settings/history, and exit cleanly
   const chapters = [
     { id: 'ch1', btn: '#btn-start-game' },
     { id: 'ch2', btn: '#btn-start-ch2' },
@@ -159,13 +162,31 @@ try {
 
     await skipCutsceneIfActive(page);
 
-    const canvasOk = await page.evaluate(() => {
+    const layoutCheck = await page.evaluate(() => {
       const c = document.getElementById('game-canvas');
-      if (!c) return false;
-      const r = c.getBoundingClientRect();
-      return r.width > 100 && r.height > 100;
+      const r = c ? c.getBoundingClientRect() : null;
+      const mc = document.getElementById('mobile-controls');
+      const mobileHidden = !mc || mc.classList.contains('hidden') || getComputedStyle(mc).display === 'none';
+      const extra = document.getElementById('hud-extra');
+      const extraRect = extra && !extra.classList.contains('hidden') ? extra.getBoundingClientRect() : null;
+      const toast = document.getElementById('toast-container');
+      const hudStatus = document.querySelector('#hud-top .hud-status');
+      const toastTop = toast ? parseFloat(getComputedStyle(toast).top || '0') : 999;
+      const statusBottom = hudStatus ? hudStatus.getBoundingClientRect().bottom : 0;
+      const hudSvgCount = document.querySelectorAll('#hud-top .hud-svg').length;
+      return {
+        canvasOk: Boolean(r && r.width > 100 && r.height > 100),
+        mobileHidden,
+        extraSingleLine: !extraRect || extraRect.height <= 26,
+        toastClearOfHud: toastTop >= statusBottom - 2,
+        hudSvgCount,
+      };
     });
-    assert.equal(canvasOk, true, `${ch.id} canvas must have valid rendered dimensions`);
+    assert.equal(layoutCheck.canvasOk, true, `${ch.id} canvas must have valid rendered dimensions`);
+    assert.equal(layoutCheck.mobileHidden, true, `${ch.id} desktop must hide #mobile-controls`);
+    assert.equal(layoutCheck.extraSingleLine, true, `${ch.id} #hud-extra must stay on a single line`);
+    assert.equal(layoutCheck.toastClearOfHud, true, `${ch.id} #toast-container must sit below #hud-status`);
+    assert.ok(layoutCheck.hudSvgCount >= 2, `${ch.id} #hud-top must render crisp SVG icons`);
 
     if (ch.id === 'ch1') {
       await page.click('#btn-settings');

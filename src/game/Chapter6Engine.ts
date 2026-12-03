@@ -2,10 +2,10 @@ import { SoundEngine } from '../audio/SoundEngine';
 import { speakDialogueLine, stopVoiceActing } from '../audio/VoiceActor';
 import { CutscenePlayer } from '../ui/CutscenePlayer';
 import { clearDialogueHistory } from '../ui/DialogueEnhancer';
-import { hudStat, setTouchButtonIcon } from '../ui/HudIcons';
+import { hudStat, iconLabel, setTouchButtonIcon } from '../ui/HudIcons';
 import { CH6_MAX_X, CH6_MIN_X, Ch6VillagerRenderState, Chapter6World } from '../world/Chapter6World';
 import { adjustNpcRelation, evaluateChapterRank, formatRelationBadge, getNpcRelation, resetChapterRelations } from './NpcTrustSystem';
-import { formatClock24, showSharedToast } from './SharedGameUtils';
+import { formatClock24, isTouchControlViewport, showSharedToast } from './SharedGameUtils';
 
 const CH6_SAVE_KEY = 'reuan_chan_ch6_save_v1';
 
@@ -308,6 +308,20 @@ export class Chapter6Engine {
     this.beginPlay();
   }
 
+  private syncTouchControlsVisibility(): void {
+    const isTouch = isTouchControlViewport();
+    const tShoot = document.getElementById('touch-shoot');
+    if (tShoot) {
+      setTouchButtonIcon(tShoot, 'shotgun', 'ยิง [G]');
+      tShoot.classList.toggle('hidden', !isTouch);
+    }
+    document.getElementById('mobile-controls')?.classList.toggle('hidden', !isTouch);
+    document.getElementById('touch-flashlight')?.classList.toggle('hidden', !isTouch);
+    document.getElementById('touch-sprint')?.classList.add('hidden');
+    document.getElementById('touch-photo')?.classList.add('hidden');
+    document.getElementById('touch-bike')?.classList.add('hidden');
+  }
+
   private beginPlay(): void {
     this.sound.stopRegionalBgm();
     document.getElementById('title-screen')?.classList.add('hidden');
@@ -317,16 +331,7 @@ export class Chapter6Engine {
     this.invBar.classList.remove('hidden');
     this.renderActionBar();
     this.chaseBanner.classList.add('hidden');
-    const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth <= 900;
-    const tShoot = document.getElementById('touch-shoot');
-    if (tShoot) {
-      setTouchButtonIcon(tShoot, 'shotgun', 'ยิง [G]');
-      tShoot.classList.toggle('hidden', !isTouch);
-    }
-    if (isTouch) {
-      document.getElementById('mobile-controls')?.classList.remove('hidden');
-      document.getElementById('touch-flashlight')?.classList.remove('hidden');
-    }
+    this.syncTouchControlsVisibility();
     this.running = true;
     this.lastTime = performance.now();
     this.updateHUD();
@@ -351,12 +356,27 @@ export class Chapter6Engine {
     this.running = false;
     cancelAnimationFrame(this.rafId);
     this.ac.abort();
+    document.getElementById('mobile-controls')?.classList.add('hidden');
+    this.hudLayer.classList.add('hidden');
+    this.hudExtra?.classList.add('hidden');
+    this.invBar.classList.add('hidden');
+    this.chaseBanner.classList.add('hidden');
+    this.interactPrompt.classList.add('hidden');
+    this.dialogueOverlay.classList.add('hidden');
+    this.modal.classList.add('hidden');
     this.world.dispose();
   }
 
   private bindInputs(): void {
     const sig = { signal: this.ac.signal };
-    window.addEventListener('resize', () => this.world.resize(), sig);
+    window.addEventListener(
+      'resize',
+      () => {
+        this.world.resize();
+        if (this.running) this.syncTouchControlsVisibility();
+      },
+      sig
+    );
 
     window.addEventListener(
       'keydown',
@@ -365,7 +385,13 @@ export class Chapter6Engine {
         this.codes.add(e.code);
         if (e.code === 'Escape') {
           if (this.modalOpen) this.closeModal();
+          else if (this.introSweepTimer > 0) this.introSweepTimer = 0.01;
           else this.onExitToMenu();
+          return;
+        }
+        if (this.introSweepTimer > 0 && (e.code === 'Space' || e.code === 'Enter')) {
+          e.preventDefault();
+          this.introSweepTimer = 0.01;
           return;
         }
         if (this.dialogueActive) {
@@ -714,7 +740,7 @@ export class Chapter6Engine {
               }
               this.showDialogue(
                 v.name,
-                isHost ? '⚠️ ปฏิกิริยาผิดปกติ!' : `${role} (ไม่มีพิรุธ)`,
+                isHost ? 'ปฏิกิริยาผิดปกติ!' : `${role} (ไม่มีพิรุธ)`,
                 reply
               );
             },
@@ -813,7 +839,7 @@ export class Chapter6Engine {
     this.chaseBanner.classList.remove('hidden');
     const cLabel = this.chaseBanner.querySelector('span:last-child');
     if (cLabel) {
-      cLabel.textContent = `🩸 ${host.name} กลายร่างเป็นผีปอบวิ่งสี่ขา!! กด [G] ยิงลูกซอง | [R] รีโหลด | [Q] ข้าวสารเสก`;
+      cLabel.textContent = `${host.name} กลายร่างเป็นผีปอบวิ่งสี่ขา!! กด [G] ยิงลูกซอง | [R] รีโหลด | [Q] ข้าวสารเสก`;
     }
     this.showToast(`⚠️ ${host.name} ตาวาวแดงกลายร่างเป็น "ผีปอบ" แล้ว!!`, true);
     this.saveGame();
@@ -972,8 +998,8 @@ export class Chapter6Engine {
       this.hudNav.textContent = 'คุยชาวบ้าน [E] ตั้งแต่ทุ่งนา (-94) ถึงป่าช้า (+56) แล้วชี้ตัวที่หมอธรรม (x=-52)';
     } else {
       const dx = this.pheePopX - this.state.x;
-      this.hudQuest.textContent = `🩸 ปราบผีปอบ! (HP: ${this.state.pheePopHp}) • กด [G] ยิงลูกซอง | [Q] ข้าวสารเสก (${this.state.holyCharms})`;
-      this.hudNav.textContent = Math.abs(dx) < 4 ? '🔥 ผีปอบอยู่ใกล้!' : dx < 0 ? '⬅️ ผีปอบอยู่ทางซ้าย' : '➡️ ผีปอบอยู่ทางขวา';
+      this.hudQuest.textContent = `ปราบผีปอบ (HP: ${this.state.pheePopHp}) • กด [G] ยิงลูกซอง | [Q] ข้าวสารเสก (${this.state.holyCharms})`;
+      this.hudNav.textContent = Math.abs(dx) < 4 ? 'ผีปอบอยู่ใกล้!' : dx < 0 ? '◄ ผีปอบอยู่ทางซ้าย' : '► ผีปอบอยู่ทางขวา';
     }
     if (this.hudExtra) {
       this.hudExtra.innerHTML = [
@@ -992,10 +1018,10 @@ export class Chapter6Engine {
     if (sig === this.lastActionSig) return;
     this.lastActionSig = sig;
     this.invBar.innerHTML = `
-      <button type="button" class="inv-slot" id="ch6-slot-shoot">🔫 ลูกซอง ${this.state.shotgunMag}/6 [G]</button>
-      <button type="button" class="inv-slot" id="ch6-slot-reload">🔄 รีโหลด (${this.state.shotgunReserve}) [R]</button>
-      <button type="button" class="inv-slot" id="ch6-slot-charm">✨ ข้าวสารเสก (${this.state.holyCharms}) [Q]</button>
-      <button type="button" class="inv-slot ${this.state.flashlightOn ? 'active' : ''}" id="ch6-slot-torch">🔦 ไฟฉาย [F]</button>
+      <button type="button" class="inv-slot inv-slot-row" id="ch6-slot-shoot">${iconLabel('shotgun', `ลูกซอง ${this.state.shotgunMag}/6 [G]`)}</button>
+      <button type="button" class="inv-slot inv-slot-row" id="ch6-slot-reload">${iconLabel('reload', `รีโหลด (${this.state.shotgunReserve}) [R]`)}</button>
+      <button type="button" class="inv-slot inv-slot-row" id="ch6-slot-charm">${iconLabel('charm', `ข้าวสารเสก (${this.state.holyCharms}) [Q]`)}</button>
+      <button type="button" class="inv-slot inv-slot-row ${this.state.flashlightOn ? 'active' : ''}" id="ch6-slot-torch">${iconLabel('flashlight', 'ไฟฉาย [F]')}</button>
     `;
     document.getElementById('ch6-slot-shoot')?.addEventListener('click', () => this.shootShotgun());
     document.getElementById('ch6-slot-reload')?.addEventListener('click', () => this.reloadShotgun());
@@ -1181,7 +1207,7 @@ export class Chapter6Engine {
             if (this.state.sanity <= 0) {
               this.running = false;
               this.openModal(
-                '💀 สติแตกพ่ายแพ้ต่อผีปอบ',
+                'สติแตกพ่ายแพ้ต่อผีปอบ',
                 `<div style="text-align:center;"><p>คุณถูกผีปอบป่าช้าบ้านดงเล่นงานจนหมดสติ...</p><button id="ch6-retry" class="menu-start-btn" style="margin-top:12px;">เริ่มล่าใหม่</button></div>`
               );
               document.getElementById('ch6-retry')?.addEventListener('click', () => {

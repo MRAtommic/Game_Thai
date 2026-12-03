@@ -6,11 +6,12 @@ import { formatDialectText } from '../data/dialectTranslator';
 import { DialogueLine, EndingType, TimePeriod, WeatherType } from '../types';
 import { CutscenePlayer } from '../ui/CutscenePlayer';
 import { clearDialogueHistory } from '../ui/DialogueEnhancer';
-import { hudStat, setTouchButtonIcon } from '../ui/HudIcons';
+import { hudStat, iconLabel, setTouchButtonIcon } from '../ui/HudIcons';
 import { adjustNpcRelation, evaluateChapterRank, resetChapterRelations } from './NpcTrustSystem';
 import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
 import { renderSharedInventoryBar } from '../ui/InventoryBar';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
+import { isTouchControlViewport, showSharedToast } from './SharedGameUtils';
 import { CH5_MAX_X, CH5_MIN_X, NorthernWorld } from '../world/NorthernWorld';
 
 const CH5_SAVE_KEY = 'reuan_chan_ch5_save_v1';
@@ -245,20 +246,25 @@ export class Chapter5Engine {
     this.showToast('โหลดบันทึกบทที่ ๕ — คืนเข้าพรรษา มช. & คุ้มเจ้านาง');
   }
 
+  private syncTouchControlsVisibility(): void {
+    const isTouch = isTouchControlViewport();
+    this.mobileControls.classList.toggle('hidden', !isTouch);
+    this.touchUp.classList.add('hidden');
+    this.touchDown.classList.add('hidden');
+    this.touchBow.classList.add('hidden');
+    this.touchShoot.classList.add('hidden');
+    this.touchFlashlight.classList.toggle('hidden', !isTouch);
+    this.touchPhoto.classList.toggle('hidden', !isTouch);
+    this.touchSprint.classList.toggle('hidden', !isTouch);
+    this.touchBike.classList.toggle('hidden', !(isTouch && this.state.inventory.includes('bicycle')));
+  }
+
   private enterGameView(): void {
     document.getElementById('title-screen')?.classList.add('hidden');
     this.hudTop.classList.remove('hidden');
     this.hudExtra?.classList.remove('hidden');
     this.invBar.classList.remove('hidden');
-    this.mobileControls.classList.remove('hidden');
-    this.touchUp.classList.add('hidden');
-    this.touchDown.classList.add('hidden');
-    this.touchBow.classList.add('hidden');
-    this.touchShoot.classList.add('hidden');
-    this.touchFlashlight.classList.remove('hidden');
-    this.touchPhoto.classList.remove('hidden');
-    this.touchSprint.classList.remove('hidden');
-    this.touchBike.classList.toggle('hidden', !this.state.inventory.includes('bicycle'));
+    this.syncTouchControlsVisibility();
     this.chaseBanner.classList.add('hidden');
     this.btnFlashlight.classList.toggle('active', this.state.flashlightOn);
     this.touchFlashlight.classList.toggle('active', this.state.flashlightOn);
@@ -297,7 +303,7 @@ export class Chapter5Engine {
         id: 'sala_tham',
         x: -44,
         range: 2.8,
-        getLabel: () => (this.palanquinActive ? '🤐 หลบหลังเสาศาลาธรรม! (กลั้นหายใจ)' : 'ศาลาธรรม มช. (เก็บภาพ / จุดปลอดภัย)'),
+        getLabel: () => (this.palanquinActive ? 'หลบหลังเสาศาลาธรรม! (กลั้นหายใจ)' : 'ศาลาธรรม มช. (เก็บภาพ / จุดปลอดภัย)'),
         onInteract: () => this.interactHideOrLandmark('เสาศาลาธรรม'),
       },
       {
@@ -306,9 +312,9 @@ export class Chapter5Engine {
         range: 3.4,
         getLabel: () => {
           const f = this.state.flags;
-          if (this.palanquinActive) return '🤐 ซ่อนหลังตอม่อสะพานแดง! (กลั้นหายใจ)';
+          if (this.palanquinActive) return 'ซ่อนหลังตอม่อสะพานแดง! (กลั้นหายใจ)';
           if (this.isNightTime() && !f.witnessedParade) return 'เดินตรวจสะพานแดงอ่างแก้วยามดึก';
-          if (f.tunedCaretakerTape && !f.foundSlaveRing) return '🔎 คุ้ยโคลนใต้สะพานแดงหาของแทนใจ';
+          if (f.tunedCaretakerTape && !f.foundSlaveRing) return 'คุ้ยโคลนใต้สะพานแดงหาของแทนใจ';
           return 'ชมวิวสะพานแดง & อ่างแก้ว';
         },
         onInteract: () => this.interactRedBridge(),
@@ -319,25 +325,25 @@ export class Chapter5Engine {
         id: 'arch_hide',
         x: 70,
         range: 2.6,
-        getLabel: () => (this.palanquinActive ? '🤐 แอบหลังซุ้มประตูโขงล้านนา! (กลั้นหายใจ)' : 'สำรวจซุ้มประตูโขงคุ้มเก่า'),
+        getLabel: () => (this.palanquinActive ? 'แอบหลังซุ้มประตูโขงล้านนา! (กลั้นหายใจ)' : 'สำรวจซุ้มประตูโขงคุ้มเก่า'),
         onInteract: () => this.interactHideOrLandmark('ซุ้มประตูโขง'),
       },
       { id: 'koom_door', x: 94, range: 2.6, label: 'เข้าคุ้มหลวงเจ้านางบัวคำ', onInteract: () => this.interactKoomDoor() },
       { id: 'wat_door', x: 113.2, range: 2.6, label: 'เข้าวิหารวัดพระธาตุเชิงดอย', onInteract: () => this.enterRoom('wat_chedi', 113.2) },
       { id: 'monk_lanna', x: 117, range: 2.5, label: 'กราบนมัสการพระครูบา', onInteract: () => this.interactMonk() },
       { id: 'bodhi_mound', x: 128, range: 3.0, label: 'ตรวจเนินดินใต้ต้นโพธิ์โบราณ', onInteract: () => this.interactBodhiMound() },
-      { id: 'forest_waterfall', x: 148, range: 3.2, label: '🌊 น้ำตกผาลาดดอยสุเทพ (ล้างหน้าเติมสติ / ถ่ายรูป)', onInteract: () => this.interactForestWaterfall() },
-      { id: 'mountain_pavilion', x: 154, range: 2.8, label: '🛖 ศาลาพักใจป่าดอย (พักเติมสติ + ชาร์จแบตโซลาร์)', onInteract: () => this.interactMountainPavilion() },
-      { id: 'doi_viewpoint', x: 168, range: 3.2, label: '🌄 จุดชมวิวทะเลหมอกดอยสุเทพ [E / C]', onInteract: () => this.interactDoiViewpoint() },
-      { id: 'wat_pa_monk', x: 191, range: 3.0, label: '🙏 กราบหลวงตาธุดงค์ วัดป่าผาธรรม (ฟังธรรม & ฟื้นสติ)', onInteract: () => this.interactWatPaMonk() },
-      { id: 'wat_pa_chedi', x: 202, range: 3.2, label: '🛕 ไหว้พระธาตุเจดีย์หินกลางป่า & เดินจงกรม', onInteract: () => this.interactWatPaChedi() },
+      { id: 'forest_waterfall', x: 148, range: 3.2, label: 'น้ำตกผาลาดดอยสุเทพ (ล้างหน้าเติมสติ / ถ่ายรูป)', onInteract: () => this.interactForestWaterfall() },
+      { id: 'mountain_pavilion', x: 154, range: 2.8, label: 'ศาลาพักใจป่าดอย (พักเติมสติ + ชาร์จแบตโซลาร์)', onInteract: () => this.interactMountainPavilion() },
+      { id: 'doi_viewpoint', x: 168, range: 3.2, label: 'จุดชมวิวทะเลหมอกดอยสุเทพ [E / C]', onInteract: () => this.interactDoiViewpoint() },
+      { id: 'wat_pa_monk', x: 191, range: 3.0, label: 'กราบหลวงตาธุดงค์ วัดป่าผาธรรม (ฟังธรรม & ฟื้นสติ)', onInteract: () => this.interactWatPaMonk() },
+      { id: 'wat_pa_chedi', x: 202, range: 3.2, label: 'ไหว้พระธาตุเจดีย์หินกลางป่า & เดินจงกรม', onInteract: () => this.interactWatPaChedi() },
 
       // Interiors
       { id: 'dorm_exit', room: 'dorm_room', x: -5.4, range: 1.8, label: 'ออกจากหอพักไปถนน มช.', onInteract: () => this.exitRoom() },
       { id: 'dorm_bed', room: 'dorm_room', x: 2.2, range: 2.2, label: 'พักผ่อน / รอเวลาเข้าพรรษากลางคืน / เซฟเกม', onInteract: () => this.openSleepModal() },
 
       { id: 'darkroom_exit', room: 'darkroom', x: -5.4, range: 1.8, label: 'ออกจากห้องล้างฟิล์มมืด', onInteract: () => this.exitRoom() },
-      { id: 'darkroom_sink', room: 'darkroom', x: 2.2, range: 2.3, label: '🎞️ ล้างฟิล์ม & อัดภาพไฟแดงพิสูจน์เงาวิญญาณ', onInteract: () => this.interactDarkroomBath() },
+      { id: 'darkroom_sink', room: 'darkroom', x: 2.2, range: 2.3, label: 'ล้างฟิล์ม & อัดภาพไฟแดงพิสูจน์เงาวิญญาณ', onInteract: () => this.interactDarkroomBath() },
 
       { id: 'mus_exit', room: 'lanna_museum', x: -5.4, range: 1.8, label: 'ออกจากหอจดหมายเหตุ', onInteract: () => this.exitRoom() },
       { id: 'mus_cabinet', room: 'lanna_museum', x: 2.2, range: 2.3, label: 'ตรวจตู้เอกสารประวัติคุ้มหลวง (พ.ศ. 2415)', onInteract: () => this.interactMuseumCabinet() },
@@ -348,7 +354,7 @@ export class Chapter5Engine {
         room: 'koom_palace',
         x: -1.2,
         range: 1.8,
-        getLabel: () => (this.palanquinActive ? '🤐 หลบหลังเสาไม้สักคุ้มหลวง!' : 'ชมเสาไม้สักและหิ้งเก๊าผี'),
+        getLabel: () => (this.palanquinActive ? 'หลบหลังเสาไม้สักคุ้มหลวง!' : 'ชมเสาไม้สักและหิ้งเก๊าผี'),
         onInteract: () => this.interactHideOrLandmark('เสาไม้สักคุ้มหลวง'),
       },
       { id: 'koom_chest', room: 'koom_palace', x: 2.8, range: 2.2, label: 'ตรวจหีบผ้าซิ่นตีนจกโบราณ', onInteract: () => this.interactKoomChest() },
@@ -385,6 +391,9 @@ export class Chapter5Engine {
       sig
     );
     window.addEventListener('keyup', (e) => this.codes.delete(e.code), sig);
+    window.addEventListener('resize', () => {
+      if (this.running) this.syncTouchControlsVisibility();
+    }, sig);
     window.addEventListener('blur', () => { this.codes.clear(); this.touchMoveDir = 0; }, sig);
 
     const bindHold = (el: HTMLElement, dir: -1 | 1) => {
@@ -577,11 +586,11 @@ export class Chapter5Engine {
       `
       <p style="margin-top:0">แม่คำปัน: "เอาอะหยั๋งติดเป๋าก่อนดีลูกหล้า? กิ๋นฮ้อนๆ ไว้ ขวัญจะได้บ่าหนีหายยามเจอของขึด!"</p>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
-        <button class="primary-btn" data-buy="khao_soi" data-p="45">🍜 ข้าวซอยไก่เข้มข้น (45 ฿ — ฟื้นสติ +40% & กำลังวิ่ง 100%)</button>
-        <button class="secondary-btn" data-buy="sai_oua" data-p="30">🌭 ไส้อั่วสมุนไพร (30 ฿ — ฟื้นสติ +30% & กำลังวิ่ง 100%)</button>
-        <button class="secondary-btn" data-buy="inhaler" data-p="25">🌿 ยาดมพิมเสนล้านนา (25 ฿ — ฟื้นสติ +35%)</button>
-        <button class="secondary-btn" data-buy="battery_cell" data-p="30">🔋 แบตสำรองไฟฉาย (30 ฿ — ฟื้นแบต +85%)</button>
-        <button class="secondary-btn" id="ch5-work-kad">🧺 ช่วยแม่คำปันจัดร้าน &amp; ถ่ายรูปโปรโมตกาด (+40 ฿ / ใช้แรง 15%)</button>
+        <button class="primary-btn" data-buy="khao_soi" data-p="45">${iconLabel('flame', 'ข้าวซอยไก่เข้มข้น (45 ฿ — ฟื้นสติ +40% &amp; กำลังวิ่ง 100%)')}</button>
+        <button class="secondary-btn" data-buy="sai_oua" data-p="30">${iconLabel('flame', 'ไส้อั่วสมุนไพร (30 ฿ — ฟื้นสติ +30% &amp; กำลังวิ่ง 100%)')}</button>
+        <button class="secondary-btn" data-buy="inhaler" data-p="25">${iconLabel('wind', 'ยาดมพิมเสนล้านนา (25 ฿ — ฟื้นสติ +35%)')}</button>
+        <button class="secondary-btn" data-buy="battery_cell" data-p="30">${iconLabel('battery', 'แบตสำรองไฟฉาย (30 ฿ — ฟื้นแบต +85%)')}</button>
+        <button class="secondary-btn" id="ch5-work-kad">${iconLabel('camera', 'ช่วยแม่คำปันจัดร้าน &amp; ถ่ายรูปโปรโมตกาด (+40 ฿ / ใช้แรง 15%)')}</button>
       </div>
       `
     );
@@ -620,13 +629,13 @@ export class Chapter5Engine {
       `
       <p style="margin-top:0">ลุงคนขับรถแดง: "ไปตางใดดีไอ้หล้า? คืนเข้าพรรษาคนขับแทบไม่มี ลุงส่งหื้อฟรีรอบมหาลัยเลย อย่าลงเดินคนเดียวแถวอ่างแก้วดึกๆ เน้อ!"</p>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
-        <button class="secondary-btn" data-rt="-104">🏠 หน้าหอพัก & กาดหมั้ว</button>
-        <button class="secondary-btn" data-rt="-44">🏛️ ศาลาธรรม มช.</button>
-        <button class="secondary-btn" data-rt="6">🌉 อ่างแก้ว & สะพานแดง</button>
-        <button class="secondary-btn" data-rt="46">📜 หอจดหมายเหตุล้านนา</button>
-        <button class="secondary-btn" data-rt="113">🛕 วัดพระธาตุเชิงดอย</button>
-        <button class="secondary-btn" data-rt="148">🌲 น้ำตกผาลาด &amp; ทางขึ้นดอย (+148 ม.)</button>
-        <button class="secondary-btn" data-rt="182">🏔️ วัดป่าผาธรรมบนดอย (+182 ม.)</button>
+        <button class="secondary-btn" data-rt="-104">${iconLabel('home', 'หน้าหอพัก &amp; กาดหมั้ว')}</button>
+        <button class="secondary-btn" data-rt="-44">${iconLabel('compass', 'ศาลาธรรม มช.')}</button>
+        <button class="secondary-btn" data-rt="6">${iconLabel('water', 'อ่างแก้ว &amp; สะพานแดง')}</button>
+        <button class="secondary-btn" data-rt="46">${iconLabel('scroll', 'หอจดหมายเหตุล้านนา')}</button>
+        <button class="secondary-btn" data-rt="113">${iconLabel('flame', 'วัดพระธาตุเชิงดอย')}</button>
+        <button class="secondary-btn" data-rt="148">${iconLabel('water', 'น้ำตกผาลาด &amp; ทางขึ้นดอย (+148 ม.)')}</button>
+        <button class="secondary-btn" data-rt="182">${iconLabel('sun', 'วัดป่าผาธรรมบนดอย (+182 ม.)')}</button>
       </div>
       `
     );
@@ -1426,11 +1435,11 @@ export class Chapter5Engine {
       `
       <p style="margin-top:0">เลือกเวลาตื่น ชาร์จแบตไฟฉาย 100% หรือเซฟเกม (สภาพอากาศ & แสงสว่างเปลี่ยนตามช่วงเวลา):</p>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
-        <button class="secondary-btn" data-slp="450">🌅 เช้าหมอกลงเชิงดอย (07:30)</button>
-        <button class="secondary-btn" data-slp="750">☀️ กลางวันแดดใส (12:30)</button>
-        <button class="secondary-btn" data-slp="1040">🌇 เย็นอาทิตย์อัสดง (17:20)</button>
-        <button class="primary-btn" data-slp="1230">🌙 คืนเข้าพรรษา (20:30)</button>
-        <button class="secondary-btn" id="ch5-save-now" style="grid-column:1 / -1">💾 บันทึกเกมตอนนี้</button>
+        <button class="secondary-btn" data-slp="450">${iconLabel('sun', 'เช้าหมอกลงเชิงดอย (07:30)')}</button>
+        <button class="secondary-btn" data-slp="750">${iconLabel('sun', 'กลางวันแดดใส (12:30)')}</button>
+        <button class="secondary-btn" data-slp="1040">${iconLabel('sun', 'เย็นอาทิตย์อัสดง (17:20)')}</button>
+        <button class="primary-btn" data-slp="1230">${iconLabel('moon', 'คืนเข้าพรรษา (20:30)')}</button>
+        <button class="secondary-btn" id="ch5-save-now" style="grid-column:1 / -1">${iconLabel('save', 'บันทึกเกมตอนนี้')}</button>
       </div>
       `
     );
@@ -1870,7 +1879,7 @@ export class Chapter5Engine {
       this.state.flags.endingReached = null;
       if (this.state.sanity <= 0) this.state.sanity = 60;
       this.updateHUD();
-      this.showToast('กลับสู่การสำรวจต่อ (เปิด ⚙ ตั้งค่า เพื่อกลับหน้าหลักได้ตลอด)');
+      this.showToast('กลับสู่การสำรวจต่อ (เปิด ตั้งค่า เพื่อกลับหน้าหลักได้ตลอด)');
     }
   }
 
@@ -1924,31 +1933,21 @@ export class Chapter5Engine {
       <div class="map-floor"><strong>อ่างแก้ว & สะพานแดง (+6) — เส้นทางขบวนผีเสลี่ยงไร้หัวหลัง 19:30 น.</strong></div>
       <div class="map-floor"><strong>ลุงหนาน (+38) • หอจดหมายเหตุล้านนา (+46) • ประตูโขง (+70)</strong></div>
       <div class="map-floor"><strong>คุ้มหลวงเจ้านาง (+94) • วัดเชิงดอย (+117) • ต้นโพธิ์ (+128)</strong></div>
-      <div class="map-floor"><strong>🌲 ทางเดินขึ้นเขาดอยสุเทพ: น้ำตกผาลาด (+148) • ศาลาป่าดอย (+154) • จุดชมวิวดอย (+168)</strong></div>
-      <div class="map-floor"><strong>🛕 เขตอภัยทานยอดดอย: วัดป่าผาธรรม (+180..+194) • ธาตุเจดีย์หินกลางป่า (+202)</strong></div>
+      <div class="map-floor"><strong>${iconLabel('water', 'ทางเดินขึ้นเขาดอยสุเทพ: น้ำตกผาลาด (+148) • ศาลาป่าดอย (+154) • จุดชมวิวดอย (+168)')}</strong></div>
+      <div class="map-floor"><strong>${iconLabel('flame', 'เขตอภัยทานยอดดอย: วัดป่าผาธรรม (+180..+194) • ธาตุเจดีย์หินกลางป่า (+202)')}</strong></div>
       `
     );
   }
 
   private showToast(msg: string, horror = false): void {
-    const text = formatDialectText(msg, 'lanna');
-    const existing = Array.from(this.toastContainer.children).find((c) => c.textContent === text);
-    if (existing) return;
-    while (this.toastContainer.children.length >= 3) {
-      this.toastContainer.firstElementChild?.remove();
-    }
-    const el = document.createElement('div');
-    el.className = `toast ${horror ? 'horror' : ''}`;
-    el.textContent = text;
-    this.toastContainer.appendChild(el);
-    setTimeout(() => el.remove(), 4200);
+    showSharedToast(this.toastContainer, formatDialectText(msg, 'lanna'), horror, 4200);
   }
 
   private setPalanquinChaseBanner(): void {
     const label = this.chaseBanner.querySelector('span:last-child');
     if (label) {
       label.textContent = formatDialectText(
-        '🥁 ขบวนเสลี่ยงผีแดงกำลังผ่านมา! ฮีบหลบหลังเสาศาลาธรรม / ตอม่อสะพาน แล้วกด [E] กลั้นหายใจ!',
+        'ขบวนเสลี่ยงผีแดงกำลังผ่านมา! ฮีบหลบหลังเสาศาลาธรรม / ตอม่อสะพาน แล้วกด [E] กลั้นหายใจ!',
         'lanna'
       );
     }
@@ -2023,7 +2022,7 @@ export class Chapter5Engine {
         this.setPalanquinChaseBanner();
         this.chaseBanner.classList.remove('hidden');
         this.sound.playPalanquinDrum();
-        this.showToast('🥁 เสียงกลองสะบัดชัยดังขึ้น! ขบวนเสลี่ยงแดงกำลังเดินผ่านมา รีบหาจุดกำบังและกลั้นหายใจ!', true);
+        this.showToast('เสียงกลองสะบัดชัยดังขึ้น! ขบวนเสลี่ยงแดงกำลังเดินผ่านมา รีบหาจุดกำบังและกลั้นหายใจ!', true);
       }
 
       if (this.palanquinActive && this.currentRoom === 'outside') {

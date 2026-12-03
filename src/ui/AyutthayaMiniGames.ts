@@ -1,4 +1,5 @@
 import { SoundEngine } from '../audio/SoundEngine';
+import { iconLabel } from './HudIcons';
 
 export type AyutthayaMiniGameKind = 'forge' | 'duel' | 'ranat';
 
@@ -37,10 +38,10 @@ export function launchAyutthayaMiniGame(
   };
 
   if (kind === 'forge') {
-    modalTitle.textContent = '🔨 มินิเกม: ตีดาบเหล็กน้ำพี้';
+    modalTitle.innerHTML = iconLabel('hammer', 'มินิเกม: ตีดาบเหล็กน้ำพี้', 17);
     modalBody.innerHTML = `
       <div class="mg-wrap">
-        <p class="mg-desc">กดปุ่ม <strong>[Space]</strong> หรือแตะ <strong>🔨 ทุบทั่ง!</strong> ให้ค้อนตรงแถบสีทอง เพื่อชุบคมดาบ (+35% ดาเมจ) และรับลูกดอกเพิ่ม!</p>
+        <p class="mg-desc">กดปุ่ม <strong>[Space]</strong> หรือแตะ <strong>ทุบทั่ง!</strong> ให้ค้อนตรงแถบสีทอง เพื่อชุบคมดาบ (+35% ดาเมจ) และรับลูกดอกเพิ่ม</p>
         <div class="mg-stats">
           <span id="mg-forge-hits">สำเร็จ: 0 / 5</span>
           <span id="mg-forge-tries">โอกาสเหลือ: 8</span>
@@ -49,8 +50,8 @@ export function launchAyutthayaMiniGame(
           <div class="mg-bar-zone" id="mg-forge-zone"></div>
           <div class="mg-bar-cursor" id="mg-forge-cursor"></div>
         </div>
-        <div id="mg-forge-feedback" class="mg-feedback">จังหวะดี = คมกริบ!</div>
-        <button id="mg-forge-btn" type="button" class="primary-btn mg-action-btn">🔨 ทุบเหล็กกลางทั่ง!</button>
+        <div id="mg-forge-feedback" class="mg-feedback">จังหวะดี = คมกริบ</div>
+        <button id="mg-forge-btn" type="button" class="primary-btn mg-action-btn">${iconLabel('hammer', 'ทุบเหล็กกลางทั่ง!')}</button>
       </div>
     `;
 
@@ -77,13 +78,13 @@ export function launchAyutthayaMiniGame(
       if (center >= zoneLeft - 1.5 && center <= zoneLeft + zoneW + 1.5) {
         hits++;
         sound.playSwordHit();
-        fbEl.textContent = hits >= 5 ? '🔥 เหล็กน้ำพี้สมบูรณ์แบบ!' : '✨ เปรี้ยง! ตรงจุดไฟแรง!';
+        fbEl.innerHTML = hits >= 5 ? iconLabel('flame', 'เหล็กน้ำพี้สมบูรณ์แบบ!') : iconLabel('check', 'เปรี้ยง! ตรงจุดไฟแรง');
         fbEl.style.color = '#facc15';
         zoneLeft = 15 + Math.random() * 55;
         zoneEl.style.left = `${zoneLeft}%`;
       } else {
         sound.playDoorCreak();
-        fbEl.textContent = '💨 พลาดเป้าเหล็กร้อน รีบตีใหม่!';
+        fbEl.innerHTML = iconLabel('wind', 'พลาดเป้าเหล็กร้อน รีบตีใหม่!');
         fbEl.style.color = '#f87171';
       }
       hitsEl.textContent = `สำเร็จ: ${hits} / 5`;
@@ -121,10 +122,10 @@ export function launchAyutthayaMiniGame(
   }
 
   if (kind === 'duel') {
-    modalTitle.textContent = '⚔️ มินิเกม: ลานประลองยุทธ์อยุธยา';
+    modalTitle.innerHTML = iconLabel('sword', 'มินิเกม: ลานประลองยุทธ์อยุธยา', 17);
     modalBody.innerHTML = `
       <div class="mg-wrap">
-        <p class="mg-desc">รีบฟัน <strong>👹 โจร / ผีห่า</strong> หรือรับ <strong>🏹 ธนู</strong> ให้ไว! <strong>ห้ามฟัน 👨‍🌾 ชาวบ้าน!</strong> (กดปุ่ม 1-3 หรือแตะช่อง)</p>
+        <p class="mg-desc">รีบฟัน <strong>โจร / ผีห่า</strong> ให้ไว <strong>ห้ามฟันชาวบ้าน!</strong> (กดปุ่ม 1-3 หรือแตะช่อง)</p>
         <div class="mg-stats">
           <span id="mg-duel-score">คะแนน: 0 (เป้า 8)</span>
           <span id="mg-duel-time">เวลา: 18 วิ</span>
@@ -153,7 +154,7 @@ export function launchAyutthayaMiniGame(
         const t = slots[idx];
         el.classList.toggle('is-enemy', t === 'enemy');
         el.classList.toggle('is-civ', t === 'civ');
-        sp.textContent = t === 'enemy' ? '👹 โจร/ผีห่า!' : t === 'civ' ? '👨‍🌾 ชาวบ้าน' : '· ว่าง ·';
+        sp.innerHTML = t === 'enemy' ? iconLabel('sword', 'โจร/ผีห่า') : t === 'civ' ? iconLabel('shield', 'ชาวบ้าน') : '· ว่าง ·';
       });
     };
 
@@ -175,7 +176,7 @@ export function launchAyutthayaMiniGame(
       if (t === 'enemy') {
         score++;
         sound.playSwordHit();
-        fbEl.textContent = '⚔️ ฉับ! ฟันโดนจังๆ +1';
+        fbEl.innerHTML = iconLabel('sword', 'ฉับ! ฟันโดนจังๆ +1');
         fbEl.style.color = '#4ade80';
         slots[idx] = 'empty';
         renderSlots();
@@ -183,13 +184,13 @@ export function launchAyutthayaMiniGame(
       } else if (t === 'civ') {
         score = Math.max(0, score - 2);
         sound.playHurt();
-        fbEl.textContent = '⚠️ ฟันถูกชาวบ้าน! -2 คะแนน';
+        fbEl.innerHTML = iconLabel('alert', 'ฟันถูกชาวบ้าน! -2 คะแนน');
         fbEl.style.color = '#f87171';
         slots[idx] = 'empty';
         renderSlots();
       } else {
         sound.playSwordSlash();
-        fbEl.textContent = '💨 ฟันลม!';
+        fbEl.innerHTML = iconLabel('wind', 'ฟันลม!');
         fbEl.style.color = '#94a3b8';
       }
       scoreEl.textContent = `คะแนน: ${score} (เป้า 8)`;
@@ -225,7 +226,7 @@ export function launchAyutthayaMiniGame(
   }
 
   // 'ranat' Thai Classical Ranat Ek Rhythm Mini-Game
-  modalTitle.textContent = '🎵 มินิเกม: ตีระนาดเอกถวายพระ';
+  modalTitle.innerHTML = iconLabel('music', 'มินิเกม: ตีระนาดเอกถวายพระ', 17);
   modalBody.innerHTML = `
     <div class="mg-wrap">
       <p class="mg-desc">ฟังและจำทำนองลูกระนาดที่เรืองแสง แล้วกดตีตามลำดับ (กด <strong>1–5</strong> หรือแตะไม้ระนาด) ให้ผ่าน 3 รอบ!</p>
@@ -296,14 +297,14 @@ export function launchAyutthayaMiniGame(
       if (userStep >= seq.length) {
         if (round >= 3) {
           lockingInput = true;
-          fbEl.textContent = '🎶 ไพเราะจับใจ! จิตใจสงบและได้น้ำมนต์ศักดิ์สิทธิ์!';
+          fbEl.innerHTML = iconLabel('music', 'ไพเราะจับใจ! จิตใจสงบและได้น้ำมนต์ศักดิ์สิทธิ์');
           fbEl.style.color = '#4ade80';
           cleanup();
           setTimeout(() => onComplete({ kind: 'ranat', won: true, score: 3 }), 450);
         } else {
           round++;
           lockingInput = true;
-          fbEl.textContent = '✨ ถูกต้อง! เตรียมฟังบทถัดไป...';
+          fbEl.innerHTML = iconLabel('check', 'ถูกต้อง! เตรียมฟังบทถัดไป...');
           fbEl.style.color = '#4ade80';
           setTimeout(startRound, 700);
         }
@@ -311,7 +312,7 @@ export function launchAyutthayaMiniGame(
     } else {
       lockingInput = true;
       sound.playRanatNote(k, true);
-      fbEl.textContent = '❌ ตีผิดจังหวะ ลองฟังใหม่อีกรอบ!';
+      fbEl.innerHTML = iconLabel('alert', 'ตีผิดจังหวะ ลองฟังใหม่อีกรอบ!');
       fbEl.style.color = '#f87171';
       setTimeout(startRound, 800);
     }

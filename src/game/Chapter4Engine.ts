@@ -5,12 +5,13 @@ import { CH4_CLUES, CH4_ITEMS, CH4_RULES, CH4_ZONE_NAMES } from '../data/chapter
 import { DialogueLine, EndingType, FloorIndex, TimePeriod, WeatherType } from '../types';
 import { CutscenePlayer, IsaanCutsceneId } from '../ui/CutscenePlayer';
 import { clearDialogueHistory } from '../ui/DialogueEnhancer';
-import { hudStat, setTouchButtonIcon } from '../ui/HudIcons';
+import { hudStat, iconLabel, setTouchButtonIcon } from '../ui/HudIcons';
 import { adjustNpcRelation, evaluateChapterRank, resetChapterRelations } from './NpcTrustSystem';
 import { AyutthayaMiniGameKind, launchAyutthayaMiniGame } from '../ui/AyutthayaMiniGames';
 import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
 import { renderSharedInventoryBar } from '../ui/InventoryBar';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
+import { showSharedToast } from './SharedGameUtils';
 import { CH4_ROOM_META, Ch4RoomId } from '../world/AyutthayaInteriorRooms';
 import { AyutthayaMood, AyutthayaWorld, CH4_MAX_X, CH4_MIN_X } from '../world/AyutthayaWorld';
 
@@ -318,7 +319,7 @@ export class Chapter4Engine {
     if (this.touchBow) this.touchBow.classList.add('hidden');
     if (this.touchPhoto) {
       this.touchPhoto.classList.add('hidden');
-      this.touchPhoto.textContent = '📷';
+      setTouchButtonIcon(this.touchPhoto, 'camera');
     }
     this.miniGameCleanup?.();
     this.miniGameCleanup = null;
@@ -562,7 +563,7 @@ export class Chapter4Engine {
     if (parriedAny) {
       this.sound.playSwordHit();
       this.state.stamina = Math.min(100, this.state.stamina + 20);
-      this.showCombatFloat('🛡️ ปัดดาบสำเร็จ! ศัตรูมึนงง!', '#38bdf8');
+      this.showCombatFloat('ปัดดาบสำเร็จ! ศัตรูมึนงง!', '#38bdf8');
     }
   }
 
@@ -609,7 +610,7 @@ export class Chapter4Engine {
         hitAny = true;
         this.world.triggerHitImpact(ev.x, this.playerFacing, crit, ev.hp <= 0);
         this.showCombatFloat(
-          crit ? `⚔️ -${finalDmg} คริ!` : `⚔️ -${finalDmg}`,
+          crit ? `-${finalDmg} คริ!` : `-${finalDmg}`,
           crit ? '#facc15' : '#f87171'
         );
         if (ev.hp <= 0) {
@@ -994,12 +995,12 @@ export class Chapter4Engine {
 
   private openMiniGameHub(): void {
     this.modalOpen = true;
-    this.modalTitle.textContent = '🎮 มินิเกมกรุงศรีอยุธยา [J]';
+    this.modalTitle.innerHTML = iconLabel('sword', 'มินิเกมกรุงศรีอยุธยา [J]', 17);
     this.modalBody.innerHTML = `
       <div class="mg-hub-grid">
-        <button type="button" class="secondary-btn" id="mg-pick-forge">🔨 ตีดาบเหล็กน้ำพี้ (เพิ่มลูกดอก &amp; คมดาบ +35%)</button>
-        <button type="button" class="secondary-btn" id="mg-pick-duel">⚔️ ประลองยุทธ์ค่ายทหาร (รับสมุนไพร &amp; ฟื้นเลือด)</button>
-        <button type="button" class="secondary-btn" id="mg-pick-ranat">🎵 ตีระนาดเอกถวายพระ (ฟื้นเลือด 100% &amp; น้ำมนต์)</button>
+        <button type="button" class="secondary-btn" id="mg-pick-forge">${iconLabel('hammer', 'ตีดาบเหล็กน้ำพี้ (เพิ่มลูกดอก &amp; คมดาบ +35%)')}</button>
+        <button type="button" class="secondary-btn" id="mg-pick-duel">${iconLabel('sword', 'ประลองยุทธ์ค่ายทหาร (รับสมุนไพร &amp; ฟื้นเลือด)')}</button>
+        <button type="button" class="secondary-btn" id="mg-pick-ranat">${iconLabel('music', 'ตีระนาดเอกถวายพระ (ฟื้นเลือด 100% &amp; น้ำมนต์)')}</button>
       </div>
     `;
     document.getElementById('mg-pick-forge')?.addEventListener('click', () => this.openMiniGame('forge'));
@@ -1678,7 +1679,7 @@ export class Chapter4Engine {
           ev.flashTimer = 0.24;
           ev.x += Math.sign(proj.vx) * 1.1;
           this.world.triggerHitImpact(ev.x, Math.sign(proj.vx), false, ev.hp <= 0);
-          this.showCombatFloat(`🏹 -${bDmg}`, '#fde047');
+          this.showCombatFloat(`ธนู -${bDmg}`, '#fde047');
           this.sound.playSwordHit();
           if (ev.hp <= 0) {
             ev.alive = false;
@@ -1742,7 +1743,7 @@ export class Chapter4Engine {
                 ev.stunTimer = 2.0;
                 this.world.triggerParryGuard(this.state.x, ev.dir, true);
                 this.sound.playSwordHit();
-                this.showCombatFloat('🛡️ ปัดดาบสำเร็จ!', '#38bdf8');
+                this.showCombatFloat('ปัดดาบสำเร็จ!', '#38bdf8');
                 return;
               }
               const rawDmg = ev.kind === 'suea_kham' ? 16 : 11;
@@ -1752,7 +1753,7 @@ export class Chapter4Engine {
               this.bleedingTimer = Math.max(this.bleedingTimer, 7.0);
               this.world.triggerPlayerHurt(this.state.x, ev.dir);
               this.sound.playHurt();
-              this.showCombatFloat(`🩸 -${dmg} บาดเจ็บ!`, '#ef4444');
+              this.showCombatFloat(`-${dmg} บาดเจ็บ!`, '#ef4444');
               if (this.state.hp <= 0) {
                 this.finishChapter('bad');
               }
@@ -1962,15 +1963,15 @@ export class Chapter4Engine {
     this.modalOpen = true;
     this.modalTitle.textContent = 'แผนที่ราชอาณาจักรอโยธยา (๓๘๐ เมตร)';
     this.modalBody.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;font-size:0.88rem">
-      <div>📍 ตำแหน่งปัจจุบัน: <strong>${Math.round(this.state.x)} ม.</strong> (${this.state.isRowing ? 'กำลังพายเรือในคลอง' : 'อยู่บนบก'})</div>
-      <div>🚣 <strong>-174 ถึง -135 ม. ท่าเรือสำเภา & ตลาดน้ำอโยธยา</strong> — แพค้าขายและเรือประทุน</div>
-      <div>⚒️ <strong>-82 ม. ชุมชนนาข้าว & โรงตีดาบลุงสิน</strong> — ตีดาบเหล็กน้ำพี้ หน้าไม้ & เติมยา</div>
-      <div>🏯 <strong>-38 ม. เรือนหมู่ขุนนางพระยาวิชัย</strong> — คฤหาสน์เรือนไทยในกำแพง</div>
-      <div>🐘 <strong>+10 ถึง +35 ม. ประตูชัยกำแพงพระนคร & กองช้างศึก</strong> — ค่ายทหารขุนราม</div>
-      <div>👑 <strong>+66 ม. พระบรมมหาราชวังอโยธยา</strong> — พระที่นั่งสรรเพชญ์ อุทยานสระบัว & สุพรรณหงส์</div>
-      <div>🛕 <strong>+102 ถึง +136 ม. วัดพระศรีสรรเพชญ์ & วัดไชยฯ ๕ ยอด</strong> — เขตอภัยทานปลอดภัย</div>
-      <div>💀 <strong>+160 ม. ป่าช้าหลุมศพใหญ่ (หลังประตูผี) • +171.5 ม. โรงทานหมอหลวง (เข้าด้านในได้) & +178 ม. กองสำเภาอพยพ</strong></div>
-      <button type="button" class="primary-btn" id="map-open-mg" style="margin-top:6px">🎮 เปิดเล่นมินิเกมกรุงศรีอยุธยา (3 เกม) [J]</button>
+      <div>${iconLabel('compass', `ตำแหน่งปัจจุบัน: <strong>${Math.round(this.state.x)} ม.</strong> (${this.state.isRowing ? 'กำลังพายเรือในคลอง' : 'อยู่บนบก'})`)}</div>
+      <div>${iconLabel('boat', '<strong>-174 ถึง -135 ม. ท่าเรือสำเภา &amp; ตลาดน้ำอโยธยา</strong> — แพค้าขายและเรือประทุน')}</div>
+      <div>${iconLabel('hammer', '<strong>-82 ม. ชุมชนนาข้าว &amp; โรงตีดาบลุงสิน</strong> — ตีดาบเหล็กน้ำพี้ หน้าไม้ &amp; เติมยา')}</div>
+      <div>${iconLabel('home', '<strong>-38 ม. เรือนหมู่ขุนนางพระยาวิชัย</strong> — คฤหาสน์เรือนไทยในกำแพง')}</div>
+      <div>${iconLabel('shield', '<strong>+10 ถึง +35 ม. ประตูชัยกำแพงพระนคร &amp; กองช้างศึก</strong> — ค่ายทหารขุนราม')}</div>
+      <div>${iconLabel('charm', '<strong>+66 ม. พระบรมมหาราชวังอโยธยา</strong> — พระที่นั่งสรรเพชญ์ อุทยานสระบัว &amp; สุพรรณหงส์')}</div>
+      <div>${iconLabel('flame', '<strong>+102 ถึง +136 ม. วัดพระศรีสรรเพชญ์ &amp; วัดไชยฯ ๕ ยอด</strong> — เขตอภัยทานปลอดภัย')}</div>
+      <div>${iconLabel('alert', '<strong>+160 ม. ป่าช้าหลุมศพใหญ่ (หลังประตูผี) • +171.5 ม. โรงทานหมอหลวง &amp; +178 ม. กองสำเภาอพยพ</strong>')}</div>
+      <button type="button" class="primary-btn" id="map-open-mg" style="margin-top:6px">${iconLabel('sword', 'เปิดเล่นมินิเกมกรุงศรีอยุธยา (3 เกม) [J]')}</button>
     </div>`;
     document.getElementById('map-open-mg')?.addEventListener('click', () => this.openMiniGameHub());
     this.modalBackdrop.classList.remove('hidden');
@@ -1990,7 +1991,7 @@ export class Chapter4Engine {
         this.rebuildPhaseActorsFromSave();
       }
       this.updateHUD();
-      this.showToast('กลับสู่การเล่นต่อ (เปิด ⚙ ตั้งค่า เพื่อกลับหน้าหลักได้ตลอด)');
+      this.showToast('กลับสู่การเล่นต่อ (เปิด ตั้งค่า เพื่อกลับหน้าหลักได้ตลอด)');
     }
   }
 
@@ -2020,10 +2021,6 @@ export class Chapter4Engine {
   }
 
   private showToast(msg: string): void {
-    const el = document.createElement('div');
-    el.className = 'toast-msg';
-    el.textContent = msg;
-    this.toastContainer.appendChild(el);
-    setTimeout(() => el.remove(), 3400);
+    showSharedToast(this.toastContainer, msg, false, 3400);
   }
 }

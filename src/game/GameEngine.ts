@@ -4,12 +4,13 @@ import { SoundEngine } from '../audio/SoundEngine';
 import { speakDialogueLine, stopVoiceActing } from '../audio/VoiceActor';
 import { CLUES, DORM_RULES, FLOOR_NAMES, ITEMS } from '../data/storyData';
 import { clearDialogueHistory } from '../ui/DialogueEnhancer';
-import { setTouchButtonIcon } from '../ui/HudIcons';
+import { iconLabel, setTouchButtonIcon } from '../ui/HudIcons';
 import { renderSharedInventoryBar } from '../ui/InventoryBar';
 import { adjustNpcRelation, evaluateChapterRank, resetChapterRelations } from './NpcTrustSystem';
 import { CutscenePlayer, IsaanCutsceneId } from '../ui/CutscenePlayer';
 import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
+import { showSharedToast } from './SharedGameUtils';
 import {
   DialogueLine,
   EndingType,
@@ -2602,12 +2603,12 @@ export class GameEngine {
       `
       <p style="margin-top:0">พี่เบิร์ด: "ดึกแล้วเดินไกลเดี๋ยวเมื่อย! เลือกจุดที่จะให้พี่ไปส่งได้เลย ฟรีสำหรับลูกบ้านเรือนจันทร์:"</p>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
-        <button class="secondary-btn" data-win="-118.5">🌉 สะพานข้ามคลองซอย 9 (-118 ม.)</button>
-        <button class="secondary-btn" data-win="-104.5">🚓 ป้อมตำรวจชุมชนซอย 9 (-104 ม.)</button>
-        <button class="secondary-btn" data-win="-72.5">🍲 ร้านอาหารอีสาน แซ่บซอย 9 (-72 ม.)</button>
-        <button class="secondary-btn" data-win="-51.5">🏪 หน้าเซเว่น 24-Seven (-51 ม.)</button>
-        <button class="secondary-btn" data-win="-11.2">🏢 ป้อมยามหน้าหอพักเรือนจันทร์ (-11 ม.)</button>
-        <button class="secondary-btn" data-win="27.5">🧺 ร้านซักรีด 24 ชม. & สนามบาส (+27 ม.)</button>
+        <button class="secondary-btn" data-win="-118.5">${iconLabel('compass', 'สะพานข้ามคลองซอย 9 (-118 ม.)')}</button>
+        <button class="secondary-btn" data-win="-104.5">${iconLabel('shield', 'ป้อมตำรวจชุมชนซอย 9 (-104 ม.)')}</button>
+        <button class="secondary-btn" data-win="-72.5">${iconLabel('flame', 'ร้านอาหารอีสาน แซ่บซอย 9 (-72 ม.)')}</button>
+        <button class="secondary-btn" data-win="-51.5">${iconLabel('home', 'หน้าเซเว่น 24-Seven (-51 ม.)')}</button>
+        <button class="secondary-btn" data-win="-11.2">${iconLabel('key', 'ป้อมยามหน้าหอพักเรือนจันทร์ (-11 ม.)')}</button>
+        <button class="secondary-btn" data-win="27.5">${iconLabel('water', 'ร้านซักรีด 24 ชม. & สนามบาส (+27 ม.)')}</button>
       </div>
       `
     );
@@ -2708,7 +2709,7 @@ export class GameEngine {
         <div style="position:absolute;left:40%;width:20%;top:0;bottom:0;background:rgba(34,197,94,0.38);border-left:2px solid #4ade80;border-right:2px solid #4ade80"></div>
         <div id="canal-cursor" style="position:absolute;top:2px;bottom:2px;width:10px;background:#facc15;border-radius:4px;left:0%"></div>
       </div>
-      <button id="btn-hook-canal" class="primary-btn" style="width:100%">🪝 ดึงเชือกเกี่ยวกล่องใต้น้ำ!</button>
+      <button id="btn-hook-canal" class="primary-btn" style="width:100%">${iconLabel('hook', 'ดึงเชือกเกี่ยวกล่องใต้น้ำ!')}</button>
       `
     );
     const cur = document.getElementById('canal-cursor')!;
@@ -2762,7 +2763,7 @@ export class GameEngine {
         <div style="position:absolute;left:37%;width:26%;top:0;bottom:0;background:rgba(249,115,22,0.38);border-left:2px solid #fb923c;border-right:2px solid #fb923c"></div>
         <div id="bball-cursor" style="position:absolute;top:2px;bottom:2px;width:12px;background:#fde047;border-radius:4px;left:0%"></div>
       </div>
-      <button id="btn-shoot-ball" class="primary-btn" style="width:100%">🏀 ปล่อยบอลชู้ตลงห่วง!</button>
+      <button id="btn-shoot-ball" class="primary-btn" style="width:100%">${iconLabel('shotgun', 'ปล่อยบอลชู้ตลงห่วง!')}</button>
       `
     );
     const cur = document.getElementById('bball-cursor')!;
@@ -3571,7 +3572,7 @@ export class GameEngine {
       this.state.flags.endingReached = null;
       if (this.state.sanity <= 0) this.state.sanity = 60;
       this.updateHUD();
-      this.showToast('กลับสู่การสำรวจต่อ (เปิด ⚙ ตั้งค่า เพื่อกลับหน้าหลักได้ตลอด)');
+      this.showToast('กลับสู่การสำรวจต่อ (เปิด ตั้งค่า เพื่อกลับหน้าหลักได้ตลอด)');
     }
   }
 
@@ -3641,7 +3642,7 @@ export class GameEngine {
       </div>`
         )
         .join('') +
-      '<p style="font-size:0.82rem;color:#9fa6b8">ทิป: กด [Shift] หรือปุ่ม 🏃 เพื่อวิ่งไว หรือเรียก "วินมอไซค์พี่เบิร์ด" (-20 ม.) นั่งข้ามจุดได้เลย!</p>'
+      '<p style="font-size:0.82rem;color:#9fa6b8">ทิป: กด [Shift] หรือปุ่ม วิ่ง เพื่อเดินทางไว หรือเรียก "วินมอไซค์พี่เบิร์ด" (-20 ม.) นั่งข้ามจุดได้เลย</p>'
     );
   }
 
@@ -3734,7 +3735,7 @@ export class GameEngine {
       </div>
       <div style="margin-top:18px;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">
         <button id="btn-end-restart" class="secondary-btn">เล่น Chapter 1 ใหม่</button>
-        <button id="btn-end-menu" class="secondary-btn">🏠 กลับหน้าหลักเลือกบท</button>
+        <button id="btn-end-menu" class="secondary-btn">${iconLabel('home', 'กลับหน้าหลักเลือกบท')}</button>
         <button id="btn-end-ch2" class="primary-btn">เล่นต่อ Chapter 2: บ้านทุ่งผีกระสือ (อีสาน)</button>
       </div>
       `
@@ -3772,11 +3773,7 @@ export class GameEngine {
   }
 
   private showToast(msg: string, horror = false): void {
-    const el = document.createElement('div');
-    el.className = `toast ${horror ? 'horror' : ''}`;
-    el.textContent = msg;
-    this.toastContainer.appendChild(el);
-    setTimeout(() => el.remove(), 4200);
+    showSharedToast(this.toastContainer, msg, horror, 4200);
   }
 
   private rollWeather(): void {

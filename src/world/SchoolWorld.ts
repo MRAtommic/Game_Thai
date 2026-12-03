@@ -114,8 +114,8 @@ export class SchoolWorld {
     this.renderer.shadowMap.enabled = qp.shadows;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
-    this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.34, 0.44, 0.85, 'ch3');
+    this.renderer.toneMappingExposure = 1.02;
+    this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.3, 0.4, 0.95, 'ch3');
     this.resize();
     window.addEventListener('reuan-quality-changed', this.applyGraphicsQuality);
 

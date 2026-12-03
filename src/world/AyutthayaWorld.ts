@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PostBloomRenderer } from './PostBloom';
+import { FixedLightPool, createRadialGlowTexture } from './FixedLightPool';
 import { apply2DBillboardMotion } from './WorldPolish';
 import { Ch4CharacterKind, drawCh4CharacterCanvas } from '../art/Chapter4Sprites';
 import { WeatherType } from '../types';
@@ -134,6 +135,7 @@ export class AyutthayaWorld {
   private lightningDecay = 0;
   private zoomFactor = 1.0;
   private targetCamZ = 14.2;
+  private extLightPool: FixedLightPool;
 
   constructor(canvas: HTMLCanvasElement) {
     this.scene = new THREE.Scene();
@@ -155,8 +157,8 @@ export class AyutthayaWorld {
     this.renderer.shadowMap.enabled = qp.shadows;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
-    this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.34, 0.44, 0.85, 'ch4');
+    this.renderer.toneMappingExposure = 1.0;
+    this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.3, 0.4, 0.95, 'ch4');
     window.addEventListener('reuan-quality-changed', this.applyGraphicsQuality);
 
     this.hemiLight = new THREE.HemisphereLight('#bae6fd', '#443222', 0.68);
@@ -198,13 +200,27 @@ export class AyutthayaWorld {
     this.skyPlane.position.set(0, 32, -38);
     this.exteriorGroup.add(this.skyPlane);
 
+    const haloTex = createRadialGlowTexture([
+      [0, 'rgba(254,249,195,0.88)'],
+      [0.3, 'rgba(253,224,71,0.34)'],
+      [0.68, 'rgba(251,146,60,0.08)'],
+      [1, 'rgba(251,146,60,0)'],
+    ]);
     this.celestialOrb = new THREE.Mesh(
-      new THREE.CircleGeometry(3.6, 20),
+      new THREE.CircleGeometry(2.1, 20),
       new THREE.MeshBasicMaterial({ color: '#fef08a', fog: false })
     );
     this.celestialGlow = new THREE.Mesh(
-      new THREE.CircleGeometry(9.5, 20),
-      new THREE.MeshBasicMaterial({ color: '#fde68a', transparent: true, opacity: 0.25, fog: false, depthWrite: false })
+      new THREE.PlaneGeometry(19, 19),
+      new THREE.MeshBasicMaterial({
+        map: haloTex,
+        color: '#fde68a',
+        transparent: true,
+        opacity: 0.78,
+        fog: false,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
     );
     this.celestialOrb.position.set(-40, 22, -35);
     this.celestialGlow.position.set(-40, 22, -35.5);
@@ -470,15 +486,12 @@ export class AyutthayaWorld {
     this.rainSystem.visible = false;
     this.exteriorGroup.add(this.rainSystem);
 
-    // Optimize static PointLights once on mobile/tablet (ZERO per-frame light .visible changes!)
+    this.extLightPool = new FixedLightPool(this.scene, 6);
+    this.extLightPool.captureFromContainer(
+      this.exteriorGroup,
+      new Set([this.torchLight, ...this.fireViews.map((f) => f.light)])
+    );
     if (isMobileOrTablet) {
-      let keep = 0;
-      this.scene.traverse((obj) => {
-        if (obj instanceof THREE.PointLight && obj !== this.torchLight && !this.fireViews.some((f) => f.light === obj)) {
-          if (keep % 2 !== 0) obj.visible = false;
-          keep++;
-        }
-      });
       this.hemiLight.intensity += 0.18;
     }
 
@@ -825,7 +838,8 @@ export class AyutthayaWorld {
     (this.celestialOrb.material as THREE.MeshBasicMaterial).color.set(
       isNight ? '#e2e8f0' : hr >= 16.5 ? '#fb923c' : '#fef08a'
     );
-    (this.celestialGlow.material as THREE.MeshBasicMaterial).opacity = weather === 'storm' ? 0.06 : isNight ? 0.18 : 0.28;
+    (this.celestialGlow.material as THREE.MeshBasicMaterial).opacity = weather === 'storm' ? 0.14 : isNight ? 0.52 : 0.84;
+    this.extLightPool.update(playerX, isInside ? 0 : isNight ? 1.25 : 0.48, this.animClock, 44);
 
     const windMult = weather === 'windy' ? 2.4 : weather === 'storm' ? 3.2 : weather === 'rain' ? 1.8 : 1.0;
     const cloudCol =

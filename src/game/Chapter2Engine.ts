@@ -6,11 +6,12 @@ import { formatDialectText } from '../data/dialectTranslator';
 import { DialogueLine, EndingType, FloorIndex, TimePeriod, WeatherType } from '../types';
 import { CutscenePlayer, IsaanCutsceneId } from '../ui/CutscenePlayer';
 import { clearDialogueHistory } from '../ui/DialogueEnhancer';
-import { hudStat, setTouchButtonIcon } from '../ui/HudIcons';
+import { hudStat, iconLabel, setTouchButtonIcon } from '../ui/HudIcons';
 import { adjustNpcRelation, evaluateChapterRank, getNpcRelation, resetChapterRelations } from './NpcTrustSystem';
 import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
 import { renderSharedInventoryBar } from '../ui/InventoryBar';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
+import { showSharedToast } from './SharedGameUtils';
 import { CH2_MAX_X, CH2_MIN_X, Ch2RoomId, IsaanWorld, VillageMood } from '../world/IsaanWorld';
 
 const CH2_SAVE_KEY = 'reuan_chan_ch2_save_v1';
@@ -295,7 +296,7 @@ export class Chapter2Engine {
     this.ridingBike = false;
     this.beginPlay();
     this.spawnHuntWave(1);
-    this.showToast('🔫 ด่านล่ากระสือ (Wave 1/5) — กด [G] ยิงปืนลูกซอง | [R] รีโหลด | [F] ไฟฉาย | [B] จักรยาน!');
+    this.showToast('ด่านล่ากระสือ (Wave 1/5) — กด [G] ยิงปืนลูกซอง | [R] รีโหลด | [F] ไฟฉาย | [B] จักรยาน!');
   }
 
   private spawnHuntWave(wave: number): void {
@@ -312,7 +313,7 @@ export class Chapter2Engine {
     this.chaseBanner.classList.remove('hidden');
     const cLabel = this.chaseBanner.querySelector('span:last-child');
     if (cLabel) {
-      cLabel.textContent = `🔥 ล่ากระสือ Wave ${wave}/${this.huntMaxWaves} — กด [G] ยิงลูกซอง (${this.shotgunMag}/6) | [R] รีโหลด!`;
+      cLabel.textContent = `ล่ากระสือ Wave ${wave}/${this.huntMaxWaves} — กด [G] ยิงลูกซอง (${this.shotgunMag}/6) | [R] รีโหลด`;
     }
     this.updateHUD();
   }
@@ -333,7 +334,7 @@ export class Chapter2Engine {
     this.shotgunReserve -= take;
     this.reloadTimer = 0.72;
     this.sound.playShotgunReload();
-    this.showToast(`🔫 รีโหลดลูกซอง ${this.shotgunMag}/6 (สำรอง ${this.shotgunReserve})`);
+    this.showToast(`รีโหลดลูกซอง ${this.shotgunMag}/6 (สำรอง ${this.shotgunReserve})`);
     this.updateHUD();
   }
 
@@ -2526,9 +2527,9 @@ export class Chapter2Engine {
     const photos = this.state.photos ?? [];
     const photoHtml =
       photos.length === 0
-        ? '<p style="color:#9fa6b8;font-size:0.85rem">ยังไม่มีภาพถ่ายหลักฐาน (กด [C] หรือปุ่ม 📷 ใกล้สิ่งผิดปกติ)</p>'
+        ? '<p style="color:#9fa6b8;font-size:0.85rem">ยังไม่มีภาพถ่ายหลักฐาน (กด [C] หรือปุ่มกล้องใกล้สิ่งผิดปกติ)</p>'
         : photos
-          .map((p, idx) => `<div class="clue-item"><div class="clue-title">📷 ภาพหลักฐานที่ ${idx + 1}</div><div>${formatDialectText(p, 'isaan')}</div></div>`)
+          .map((p, idx) => `<div class="clue-item"><div class="clue-title">${iconLabel('camera', `ภาพหลักฐานที่ ${idx + 1}`, 14)}</div><div>${formatDialectText(p, 'isaan')}</div></div>`)
           .join('');
     this.openModal(
       `สมุดสืบ & ภาพหลักฐาน (${this.state.clues.length}/${Object.keys(CH2_CLUES).length})`,
@@ -2589,11 +2590,11 @@ export class Chapter2Engine {
       `
       <p style="color:#d6d3d1;margin-top:0">เลือกป้ายปลายทางที่ต้องการลง (ฟรีสำหรับคนในหมู่บ้าน!):</p>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
-        <button class="secondary-btn" data-bus="-82">🚌 ท่ารถปากหมู่บ้าน & ศาลเจ้าแม่ตะเคียน (-82 ม.)</button>
-        <button class="secondary-btn" data-bus="-24.5">🚌 หน้าตลาดใหญ่บ้านทุ่ง — ส้มตำ เขียงหมู สมุนไพร (-24 ม.)</button>
-        <button class="secondary-btn" data-bus="0">🚌 หน้าบ้านไม้ยกสูงของหนุ่ม (0 ม.)</button>
-        <button class="secondary-btn" data-bus="26.5">🚌 หน้าซุ้มประตูวัดป่า & วงสายสิญจน์ (+26 ม.)</button>
-        <button class="secondary-btn" data-bus="61.4">🎡 ป้ายรถวัดป่า & ลานงานวัดชิงช้าสวรรค์ (+61 ม.)</button>
+        <button class="secondary-btn" data-bus="-82">${iconLabel('compass', 'ท่ารถปากหมู่บ้าน &amp; ศาลเจ้าแม่ตะเคียน (-82 ม.)')}</button>
+        <button class="secondary-btn" data-bus="-24.5">${iconLabel('coin', 'หน้าตลาดใหญ่บ้านทุ่ง — ส้มตำ เขียงหมู สมุนไพร (-24 ม.)')}</button>
+        <button class="secondary-btn" data-bus="0">${iconLabel('home', 'หน้าบ้านไม้ยกสูงของหนุ่ม (0 ม.)')}</button>
+        <button class="secondary-btn" data-bus="26.5">${iconLabel('flame', 'หน้าซุ้มประตูวัดป่า &amp; วงสายสิญจน์ (+26 ม.)')}</button>
+        <button class="secondary-btn" data-bus="61.4">${iconLabel('sun', 'ป้ายรถวัดป่า &amp; ลานงานวัดชิงช้าสวรรค์ (+61 ม.)')}</button>
       </div>
       `
     );
@@ -2685,7 +2686,7 @@ export class Chapter2Engine {
         <div style="position:absolute;left:38%;width:24%;top:0;bottom:0;background:rgba(34,197,94,0.35);border-left:2px solid #4ade80;border-right:2px solid #4ade80"></div>
         <div id="fish-cursor" style="position:absolute;top:2px;bottom:2px;width:10px;background:#facc15;border-radius:4px;left:0%"></div>
       </div>
-      <button id="btn-pull-fish" class="primary-btn" style="width:100%">🎣 วัดเบ็ด / ดึงแหจับปลา!</button>
+      <button id="btn-pull-fish" class="primary-btn" style="width:100%">${iconLabel('hook', 'วัดเบ็ด / ดึงแหจับปลา!')}</button>
       `
     );
     const cursor = document.getElementById('fish-cursor')!;
@@ -2740,12 +2741,12 @@ export class Chapter2Engine {
       return;
     }
     this.openModal(
-      'งานบุญประจำปี วัดป่าบ้านทุ่ง 🎡',
+      'งานบุญประจำปี วัดป่าบ้านทุ่ง',
       `
       <p style="margin-top:0">บรรยากาศงานวัดคึกคักสุดๆ! มีทั้งชิงช้าสวรรค์ เวทีหมอลำ ซุ้มปาลูกโป่ง และซุ้มสอยดาวลุ้นโชค:</p>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
-        <button id="btn-fair-dart" class="primary-btn">🎈 เล่นปาลูกโป่งงานวัด (ฟื้น +20 สติ & ฟังข่าวชาวบ้าน)</button>
-        <button id="btn-fair-soidao" class="secondary-btn">⭐ สอยดาวลุ้นโชควัดป่า ${this.state.flags.wonFairPrize ? '(สอยได้รางวัลแล้ว ✓)' : '(ลุ้นของขลังวัดป่า!)'}</button>
+        <button id="btn-fair-dart" class="primary-btn">${iconLabel('shotgun', 'เล่นปาลูกโป่งงานวัด (ฟื้น +20 สติ &amp; ฟังข่าวชาวบ้าน)')}</button>
+        <button id="btn-fair-soidao" class="secondary-btn">${iconLabel('charm', `สอยดาวลุ้นโชควัดป่า ${this.state.flags.wonFairPrize ? '(สอยได้รางวัลแล้ว)' : '(ลุ้นของขลังวัดป่า!)'}`)}</button>
       </div>
       `
     );
@@ -2796,10 +2797,10 @@ export class Chapter2Engine {
     }
     const text =
       mood === 'lockdown'
-        ? '📣 [เสียงตามสายผู้ใหญ่บ้าน] "ประกาศด่วน! ขณะนี้พบผีกระสือออกอาละวาดในบ้านทุ่ง! ขอให้ทุกบ้านปิดประตูหน้าต่าง ขัดหนามพุทรา และงดวิ่งรถทุกชนิดหลังค่ำ!"'
+        ? '[เสียงตามสายผู้ใหญ่บ้าน] "ประกาศด่วน! ขณะนี้พบผีกระสือออกอาละวาดในบ้านทุ่ง! ขอให้ทุกบ้านปิดประตูหน้าต่าง ขัดหนามพุทรา และงดวิ่งรถทุกชนิดหลังค่ำ!"'
         : mood === 'uneasy'
-          ? '📣 [เสียงตามสายผู้ใหญ่บ้าน] "แจ้งข่าวลูกบ้านบ้านทุ่ง... ช่วงนี้มีข่าวลือเรื่องตับหมูหายและดวงไฟประหลาด จึงของดรถแห่ชั่วคราว และอย่าออกจากบ้านยามวิกาลเด้อ!"'
-          : '📣 [เสียงตามสายผู้ใหญ่บ้าน] "สวัสดีพี่น้องบ้านทุ่งอีสาน! มื้อนี้มีงานวัดประจำปีและขบวนรถแห่ ขอให้ทุกคนม่วนซื่นและคอยช่วยสอดส่องดูแลกันนะจ๊ะ!"';
+          ? '[เสียงตามสายผู้ใหญ่บ้าน] "แจ้งข่าวลูกบ้านบ้านทุ่ง... ช่วงนี้มีข่าวลือเรื่องตับหมูหายและดวงไฟประหลาด จึงของดรถแห่ชั่วคราว และอย่าออกจากบ้านยามวิกาลเด้อ!"'
+          : '[เสียงตามสายผู้ใหญ่บ้าน] "สวัสดีพี่น้องบ้านทุ่งอีสาน! มื้อนี้มีงานวัดประจำปีและขบวนรถแห่ ขอให้ทุกคนม่วนซื่นและคอยช่วยสอดส่องดูแลกันนะจ๊ะ!"';
     this.startDialogue([{ speaker: 'เสียงจากหอกระจายข่าว', role: 'ผู้ใหญ่บ้านบ้านทุ่ง', portrait: 'uncle', text }]);
   }
 
@@ -2944,9 +2945,9 @@ export class Chapter2Engine {
       `
       <p style="margin-top:0">เจ๊แตนยิ้มต้อนรับหน้าร้าน: "เอาหยังล่ะหนุ่ม? มีทั้งถ่านไฟฉายตรากบ ยาดม และน้ำแดงเย็นๆ!"</p>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
-        <button class="primary-btn" data-buy="battery_cell" data-price="30">🔋 ถ่านไฟฉายตรากบ (30 ฿) — ฟื้นแบตไฟฉาย +85%</button>
-        <button class="secondary-btn" data-buy="inhaler" data-price="25">🌿 ยาดมสมุนไพร (25 ฿) — เรียกสติ +35%</button>
-        <button class="secondary-btn" data-buy="red_soda" data-price="20">🥤 น้ำแดงเย็น (20 ฿) — ฟื้นสติ +30% & กำลังวิ่งเต็ม 100%</button>
+        <button class="primary-btn" data-buy="battery_cell" data-price="30">${iconLabel('battery', 'ถ่านไฟฉายตรากบ (30 ฿) — ฟื้นแบตไฟฉาย +85%')}</button>
+        <button class="secondary-btn" data-buy="inhaler" data-price="25">${iconLabel('wind', 'ยาดมสมุนไพร (25 ฿) — เรียกสติ +35%')}</button>
+        <button class="secondary-btn" data-buy="red_soda" data-price="20">${iconLabel('water', 'น้ำแดงเย็น (20 ฿) — ฟื้นสติ +30% &amp; กำลังวิ่งเต็ม 100%')}</button>
       </div>
       <p style="font-size:0.8rem;color:#9fa6b8;margin-top:10px">ทิป: จับปลาช่อนหนองน้ำมาขายป้าบัวที่ตลาดได้ตัวละ +60 ฿ หรือชาร์จแบตไฟฉายฟรีตอนนอนบนเรือน</p>
       `
@@ -3307,9 +3308,9 @@ export class Chapter2Engine {
 
     if (this.huntMode) {
       const dx = this.krasueX - this.state.x;
-      this.hudQuest.textContent = `🎯 ล่ากระสือ Wave ${this.huntWave}/${this.huntMaxWaves} • HP กระสือ: ${this.krasueHitsRemaining}`;
+      this.hudQuest.textContent = `ล่ากระสือ Wave ${this.huntWave}/${this.huntMaxWaves} • HP กระสือ: ${this.krasueHitsRemaining}`;
       this.hudNav.textContent =
-        Math.abs(dx) < 3.5 ? '🔥 กระสืออยู่ใกล้! กด [G] ยิง!' : dx < 0 ? '⬅️ กระสืออยู่ทางซ้าย' : '➡️ กระสืออยู่ทางขวา';
+        Math.abs(dx) < 3.5 ? 'กระสืออยู่ใกล้! กด [G] ยิง!' : dx < 0 ? '◄ กระสืออยู่ทางซ้าย' : '► กระสืออยู่ทางขวา';
     } else {
       const g = this.getNavigationGuide();
       this.hudQuest.textContent = `เป้าหมาย: ${g.text}`;
@@ -3336,7 +3337,7 @@ export class Chapter2Engine {
 
   private showHuntVictoryModal(): void {
     this.openModal(
-      '🏆 ล่ากระสือสำเร็จครบ 5 ระลอก!',
+      'ล่ากระสือสำเร็จครบ 5 ระลอก',
       `
       <div class="rules-list" style="text-align:center;line-height:1.7;">
         <p style="font-size:1.1rem;color:#fbbf24;">คุณใช้ปืนลูกซองปราบฝูงผีกระสือกลางทุ่งอีสานจนสิ้นซาก!</p>
@@ -3359,11 +3360,7 @@ export class Chapter2Engine {
   }
 
   private showToast(msg: string, horror = false): void {
-    const el = document.createElement('div');
-    el.className = `toast ${horror ? 'horror' : ''}`;
-    el.textContent = formatDialectText(msg, 'isaan');
-    this.toastContainer.appendChild(el);
-    setTimeout(() => el.remove(), 4200);
+    showSharedToast(this.toastContainer, formatDialectText(msg, 'isaan'), horror, 4200);
   }
 
   private loop(now: number): void {
@@ -3560,7 +3557,7 @@ export class Chapter2Engine {
         const cLabel = this.chaseBanner.querySelector('span:last-child');
         if (cLabel) {
           cLabel.textContent = formatDialectText(
-            '🔥 ดวงไฟผีกระสือกำลังไล่ตามมา! กด [G] ยิงสกัด หรือฮีบหนีเข้าวงสายสิญจน์ลานวัด!',
+            'ดวงไฟผีกระสือกำลังไล่ตามมา! กด [G] ยิงสกัด หรือฮีบหนีเข้าวงสายสิญจน์ลานวัด!',
             'isaan'
           );
         }

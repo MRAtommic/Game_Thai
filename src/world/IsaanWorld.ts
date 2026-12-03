@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PostBloomRenderer } from './PostBloom';
+import { FixedLightPool, createRadialGlowTexture } from './FixedLightPool';
 import { apply2DBillboardMotion } from './WorldPolish';
 import { TimePeriod, WeatherType } from '../types';
 import { getQualityPreset } from '../ui/SettingsMenu';
@@ -459,11 +460,9 @@ export class IsaanWorld {
   private flashlightBeamMesh: THREE.Mesh;
 
   private swayingPlants: THREE.Mesh[] = [];
-  private villageLights: { light: THREE.PointLight; base: number }[] = [];
+  private hillMeshes: { mat: THREE.MeshBasicMaterial; shade: number }[] = [];
   private isMobileDevice = false;
-  private exteriorPointLights: THREE.PointLight[] = [];
-  private tmpLightPos = new THREE.Vector3();
-  private lastLightCullX = Number.NaN;
+  private extLightPool!: FixedLightPool;
 
   private skyCanvas!: HTMLCanvasElement;
   private skyTex!: THREE.CanvasTexture;
@@ -524,8 +523,8 @@ export class IsaanWorld {
     this.renderer.shadowMap.enabled = qp.shadows;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.16;
-    this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.34, 0.44, 0.85, 'ch2');
+    this.renderer.toneMappingExposure = 1.02;
+    this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.3, 0.4, 0.95, 'ch2');
     this.resize();
     window.addEventListener('reuan-quality-changed', this.applyGraphicsQuality);
 
@@ -658,13 +657,27 @@ export class IsaanWorld {
     this.skyPlane.position.set(0, 28, -36);
     this.exteriorGroup.add(this.skyPlane);
 
+    const haloTex = createRadialGlowTexture([
+      [0, 'rgba(254,249,195,0.88)'],
+      [0.28, 'rgba(253,224,71,0.36)'],
+      [0.65, 'rgba(251,146,60,0.10)'],
+      [1, 'rgba(251,146,60,0)'],
+    ]);
     this.celestialOrb = new THREE.Mesh(
-      new THREE.CircleGeometry(3.2, 20),
+      new THREE.CircleGeometry(2.1, 20),
       new THREE.MeshBasicMaterial({ color: '#fef08a', fog: false })
     );
     this.celestialGlow = new THREE.Mesh(
-      new THREE.CircleGeometry(8.5, 20),
-      new THREE.MeshBasicMaterial({ color: '#fde68a', transparent: true, opacity: 0.25, fog: false, depthWrite: false })
+      new THREE.PlaneGeometry(18, 18),
+      new THREE.MeshBasicMaterial({
+        map: haloTex,
+        color: '#fde68a',
+        transparent: true,
+        opacity: 0.78,
+        fog: false,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
     );
     this.celestialOrb.position.set(0, 15, -33);
     this.celestialGlow.position.set(0, 15, -33.5);
@@ -696,14 +709,6 @@ export class IsaanWorld {
     const extObjs = this.scene.children.slice(preExt);
     extObjs.forEach((o) => this.exteriorGroup.add(o));
     this.scene.add(this.exteriorGroup);
-    // Collect exterior PointLights and dynamically keep only the nearest lights active
-    // so mobile WebGL GPUs never exceed MAX_FRAGMENT_UNIFORM_VECTORS (~60 lights caused blank renders).
-    this.exteriorGroup.traverse((obj) => {
-      if (obj instanceof THREE.PointLight && obj !== this.saiSinLight && obj !== this.krasueLight) {
-        this.exteriorPointLights.push(obj);
-      }
-    });
-    this.cullExteriorLights(0, true);
 
     this.buildInteriors();
 
@@ -738,6 +743,8 @@ export class IsaanWorld {
 
     this.krasueLight = new THREE.PointLight('#a3e635', 0, 8.5, 1.3);
     this.scene.add(this.krasueLight);
+    this.extLightPool = new FixedLightPool(this.scene, 6);
+    this.extLightPool.captureFromContainer(this.exteriorGroup, new Set([this.saiSinLight, this.krasueLight]));
 
     // Sacred pellet / cap-gun tracer beam & muzzle flash for repelling Krasue
     this.shootBeamMat = new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0, depthWrite: false });
@@ -1079,14 +1086,17 @@ export class IsaanWorld {
       this.addBox(this.scene, 2.4, 0.05, 0.1, '#facc15', lx, 0.022, 4.0, 0.6);
     }
 
-    // Smooth organic Phuphan mountain silhouettes across expanded horizon (layered rounded ridges, no pointy cones!)
+    // Soft distant Phuphan mountain ridges scaled low so daytime sky stays open above houses
     for (let mx = -125; mx <= 145; mx += 18) {
+      const shade = mx % 36 === 0 ? 0 : 1;
+      const hillMat = new THREE.MeshBasicMaterial({ color: shade === 0 ? '#2b4d57' : '#375d68', fog: true });
       const hill = new THREE.Mesh(
         new THREE.SphereGeometry(14, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
-        new THREE.MeshBasicMaterial({ color: mx % 36 === 0 ? '#0d1522' : '#121d2e' })
+        hillMat
       );
-      hill.scale.set(1.35, 0.62 + (Math.abs(mx) % 4) * 0.1, 0.55);
-      hill.position.set(mx, 0, mx % 36 === 0 ? -21 : -17);
+      hill.scale.set(1.42, 0.22 + (Math.abs(mx) % 4) * 0.045, 0.45);
+      hill.position.set(mx, 0, shade === 0 ? -25.5 : -22.5);
+      this.hillMeshes.push({ mat: hillMat, shade });
       this.scene.add(hill);
     }
 
@@ -1269,7 +1279,6 @@ export class IsaanWorld {
       const l = new THREE.PointLight('#ffcc78', 8.5, 24, 0.78);
       l.position.set(px, 5.2, 1.95);
       this.scene.add(l);
-      this.villageLights.push({ light: l, base: 8.5 });
     });
     for (let i = 0; i < vPoles.length - 1; i++) {
       const mid = new THREE.Vector3((vPoles[i] + vPoles[i + 1]) / 2, 6.3, -3.4);
@@ -2677,9 +2686,6 @@ export class IsaanWorld {
     this.baiSriGroup.visible = showBaiSri && currentRoom === 'stilt_house';
 
     this.exteriorGroup.visible = !isInside;
-    if (!isInside) {
-      this.cullExteriorLights(playerX);
-    }
     (Object.keys(this.roomGroups) as Ch2RoomId[]).forEach((rid) => {
       const grp = this.roomGroups[rid];
       if (grp) grp.visible = rid === currentRoom;
@@ -2959,7 +2965,17 @@ export class IsaanWorld {
     (this.celestialOrb.material as THREE.MeshBasicMaterial).color.set(
       isNightSky ? '#e2e8f0' : h >= 16.5 ? '#fb923c' : '#fef08a'
     );
-    (this.celestialGlow.material as THREE.MeshBasicMaterial).opacity = weather === 'storm' ? 0.06 : isNightSky ? 0.2 : 0.3;
+    (this.celestialGlow.material as THREE.MeshBasicMaterial).opacity = weather === 'storm' ? 0.14 : isNightSky ? 0.55 : 0.85;
+    const hillPalette = isNightSky
+      ? ['#0d1626', '#121f33']
+      : weather === 'storm' || raining
+        ? ['#273549', '#334155']
+        : h >= 16.5 || h < 7.0
+          ? ['#4b2c3d', '#5c384a']
+          : ['#2e535d', '#3a6571'];
+    for (const hm of this.hillMeshes) {
+      hm.mat.color.set(hillPalette[hm.shade]);
+    }
 
     const windMult = weather === 'windy' ? 2.4 : weather === 'storm' ? 3.2 : weather === 'rain' ? 1.8 : 1.0;
     const cloudCol = raining ? '#64748b' : isNightSky ? '#334155' : h >= 16.5 ? '#fed7aa' : '#fffdf7';
@@ -2987,10 +3003,8 @@ export class IsaanWorld {
       this.ruralActorsCtrl
     );
 
-    for (const vl of this.villageLights) {
-      const moodDim = mood === 'lockdown' ? 0.55 : 1.0;
-      vl.light.intensity = (isDay ? vl.base * 0.18 : vl.base) * moodDim;
-    }
+    const extMult = isInside ? 0 : (isDay ? 0.18 : 1.0) * (mood === 'lockdown' ? 0.55 : 1.0);
+    this.extLightPool.update(playerX, extMult, this.animClock, 42);
     for (const rl of this.roomLights) {
       rl.light.intensity = rl.room === currentRoom ? rl.baseIntensity : 0;
     }
@@ -3059,27 +3073,6 @@ export class IsaanWorld {
     return this.ruralActorsCtrl.morningMonk.x;
   }
 
-  private cullExteriorLights(playerX: number, force = false): void {
-    if (!force && Math.abs(playerX - this.lastLightCullX) < 1.25) return;
-    this.lastLightCullX = playerX;
-    const qp = getQualityPreset();
-    const maxLights = this.isMobileDevice ? 8 : qp.quality === 'low' ? 10 : 18;
-    if (this.exteriorPointLights.length <= maxLights) {
-      this.exteriorPointLights.forEach((l) => {
-        l.visible = true;
-      });
-      return;
-    }
-    const ranked = this.exteriorPointLights.map((light) => {
-      light.getWorldPosition(this.tmpLightPos);
-      return { light, dist: Math.abs(this.tmpLightPos.x - playerX) };
-    });
-    ranked.sort((a, b) => a.dist - b.dist);
-    for (let i = 0; i < ranked.length; i++) {
-      ranked[i].light.visible = i < maxLights;
-    }
-  }
-
   private applyGraphicsQuality = (): void => {
     const qp = getQualityPreset();
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qp.maxDpr));
@@ -3087,7 +3080,6 @@ export class IsaanWorld {
     this.sunMoonLight.shadow.mapSize.set(qp.shadowSize, qp.shadowSize);
     this.sunMoonLight.shadow.map?.dispose();
     this.sunMoonLight.shadow.map = null;
-    this.cullExteriorLights(Number.isFinite(this.lastLightCullX) ? this.lastLightCullX : 0, true);
     this.renderer.setSize(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight));
   };
 

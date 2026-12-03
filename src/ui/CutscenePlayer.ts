@@ -3,6 +3,7 @@ import { Ch2CharacterKind, drawCh2CharacterCanvas } from '../art/Chapter2Sprites
 import { Ch3CharKind, drawCh3CharacterCanvas } from '../art/Chapter3Sprites';
 import { Ch4CharacterKind, drawCh4CharacterCanvas } from '../art/Chapter4Sprites';
 import { Ch5CharacterKind, drawCh5CharacterCanvas } from '../art/Chapter5Sprites';
+import { svgIcon } from './HudIcons';
 
 export type IsaanCutsceneId =
   | 'dorm_arrival'
@@ -48,7 +49,7 @@ interface CutsceneMeta {
 
 const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
   dorm_arrival: {
-    title: '🎬 บทนำ Chapter 1 — คืนฝนพรำหน้าหอพักเรือนจันทร์ ซอย 9',
+    title: 'บทนำ Chapter 1 — คืนฝนพรำหน้าหอพักเรือนจันทร์ ซอย 9',
     durationMs: 4900,
     captions: [
       'สายฝนกลางดึกโปรยปรายลงบนซอย 9 เสาไฟเก่าๆ ส่องแสงสลัวหน้าหอพักเรือนจันทร์...',
@@ -57,7 +58,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   dorm_spirit_shrine: {
-    title: '🎬 คัทซีน — จุดธูปน้ำแดงไหว้ศาลพระภูมิ & สายสิญจน์คุ้มภัย',
+    title: 'คัทซีน — จุดธูปน้ำแดงไหว้ศาลพระภูมิ & สายสิญจน์คุ้มภัย',
     durationMs: 4700,
     captions: [
       'ควันธูปลอยเอื่อยขึ้นสู่ราตรี ต้นวางน้ำแดงถวายเจ้าที่เจ้าทางใต้ร่มเงาศาลพระภูมิหน้าหอ...',
@@ -66,7 +67,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   dorm_bath_ghost: {
-    title: '🎬 คัทซีนสยอง — เงาเปียกโชกในกระจกห้องน้ำรวมชั้น 2',
+    title: 'คัทซีนสยอง — เงาเปียกโชกในกระจกห้องน้ำรวมชั้น 2',
     durationMs: 4600,
     captions: [
       'หลอดฟลูออเรสเซนต์เหนือกระจกห้องน้ำรวมกะพริบวาบ... เสียงหยดน้ำดังติ๋ง... ติ๋ง... จากด้านหลัง!',
@@ -75,7 +76,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   dorm_tom_confront: {
-    title: '🎬 คัทซีน — เปิดกล่องเหล็กห้อง 204 & ไฟล์เสียงคืน 14 ต.ค.',
+    title: 'คัทซีน — เปิดกล่องเหล็กห้อง 204 & ไฟล์เสียงคืน 14 ต.ค.',
     durationMs: 5000,
     captions: [
       'รหัส 414 คลายล็อกกล่องเหล็กใต้เตียง เผยให้เห็นเครื่องอัดเสียงที่หน้าจอแตกร้าวของพริม...',
@@ -84,7 +85,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   dorm_climax_304: {
-    title: '🎬 คัทซีนไคลแมกซ์ — เปิดประตูห้อง 304 สู่ความจริงรุ่งอรุณ',
+    title: 'คัทซีนไคลแมกซ์ — เปิดประตูห้อง 304 สู่ความจริงรุ่งอรุณ',
     durationMs: 5400,
     captions: [
       'สายสิญจน์ศักดิ์สิทธิ์และเครื่องรางช่วยคุ้มภัย ขณะลูกบิดเย็นเฉียบของห้อง 304 ค่อยๆ หมุนเปิดออก...',
@@ -93,7 +94,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   homecoming: {
-    title: '🎬 คัทซีน — กลับคืนสู่เรือนไม้บ้านทุ่งอีสาน',
+    title: 'คัทซีน — กลับคืนสู่เรือนไม้บ้านทุ่งอีสาน',
     durationMs: 4800,
     captions: [
       'แสงแดดยามสนธยาสาดส่องทิวต้นตาลและทุ่งนาอีสานอันกว้างไกล...',
@@ -102,7 +103,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   family_dinner: {
-    title: '🎬 คัทซีน — ล้อมวงข้าวแลงใต้แสงตะเกียง',
+    title: 'คัทซีน — ล้อมวงข้าวแลงใต้แสงตะเกียง',
     durationMs: 4500,
     captions: [
       'บนชานเรือนไม้สัก กระติบข้าวเหนียวลายสานและหม้อดินต้มยำปลาช่อนกำลังส่งควันหอมกรุ่น...',
@@ -111,7 +112,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   cast_net_fishing: {
-    title: '🎬 คัทซีน — ชาวบ้านหว่านแห & ตกปลาช่อนหนองน้ำบ้านทุ่ง',
+    title: 'คัทซีน — ชาวบ้านหว่านแห & ตกปลาช่อนหนองน้ำบ้านทุ่ง',
     durationMs: 5000,
     captions: [
       'แสงเย็นสะท้อนผืนน้ำหนองบัวเป็นประกาย ชาวบ้านบนสะพานไม้รวบชายแหเตรียมเหวี่ยง...',
@@ -120,7 +121,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   pray_buddha: {
-    title: '🎬 คัทซีน — กราบสักการะพระประธานในพระอุโบสถ',
+    title: 'คัทซีน — กราบสักการะพระประธานในพระอุโบสถ',
     durationMs: 5000,
     captions: [
       'ลำแสงทองส่องผ่านหน้าต่างอุโบสถต้ององค์พระพุทธรูปทองคำอร่ามท่ามกลางควันธูปอ้อยอิ่ง...',
@@ -129,7 +130,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   morning_alms: {
-    title: '🎬 คัทซีน — ใส่บาตรหลวงพี่ยามรุ่งสาง',
+    title: 'คัทซีน — ใส่บาตรหลวงพี่ยามรุ่งสาง',
     durationMs: 4500,
     captions: [
       'ไอหมอกสีชมพูอมทองยามรุ่งอรุณปกคลุมถนนดินแดงหมู่บ้านบ้านทุ่ง...',
@@ -138,7 +139,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   somtam_feast: {
-    title: '🎬 คัทซีน — ส้มตำครกไม้ & ไก่ย่างแม่ลำไย',
+    title: 'คัทซีน — ส้มตำครกไม้ & ไก่ย่างแม่ลำไย',
     durationMs: 4300,
     captions: [
       'โป๊ก! โป๊ก! แม่ลำไยตำส้มตำปลาร้าครกไม้กลางตลาดสด กลิ่นมะนาวพริกสดหอมฟุ้ง...',
@@ -147,7 +148,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   temple_fair: {
-    title: '🎬 คัทซีน — เที่ยวงานบุญประจำปี ชิงช้าสวรรค์ & ปาลูกโป่ง',
+    title: 'คัทซีน — เที่ยวงานบุญประจำปี ชิงช้าสวรรค์ & ปาลูกโป่ง',
     durationMs: 4800,
     captions: [
       'แสงนีออนหลากสีจากชิงช้าสวรรค์ยักษ์หมุนสว่างไสวเหนือลานวัดป่าบ้านทุ่ง...',
@@ -156,7 +157,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   bangfai_festival: {
-    title: '🎬 คัทซีน — จุดบั้งไฟพญานาคประเพณีขอฝน',
+    title: 'คัทซีน — จุดบั้งไฟพญานาคประเพณีขอฝน',
     durationMs: 4600,
     captions: [
       'บั้งไฟลายกนกหัวพญานาคตระหง่านบนฐานยิงไม้ไผ่สูงเสียดฟ้า...',
@@ -165,7 +166,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   takian_shrine: {
-    title: '🎬 คัทซีน — กราบขอพรศาลเจ้าแม่ตะเคียนทอง',
+    title: 'คัทซีน — กราบขอพรศาลเจ้าแม่ตะเคียนทอง',
     durationMs: 4600,
     captions: [
       'โคนต้นตะเคียนคู่สูงเสียดฟ้าอาบหมอกเย็นยะเยือกในแสงจันทร์สีเงิน...',
@@ -174,7 +175,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   krasue_window: {
-    title: '🎬 คัทซีน — ผีกระสือลอยบุกหน้าต่างเรือนไม้กลางดึก!!',
+    title: 'คัทซีน — ผีกระสือลอยบุกหน้าต่างเรือนไม้กลางดึก!!',
     durationMs: 5100,
     captions: [
       'กลางดึกสงัด... ลมพายุพัดกระแทกบานหน้าต่างไม้สักเปิดผางออกในความมืด!',
@@ -183,7 +184,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   jujube_thorns: {
-    title: '🎬 คัทซีน — หนามพุทราขวางหน้าต่าง สยบกระสือกรีดร้องหนี!',
+    title: 'คัทซีน — หนามพุทราขวางหน้าต่าง สยบกระสือกรีดร้องหนี!',
     durationMs: 4600,
     captions: [
       'กิ่งหนามพุทราแหลมคมถูกขัดวางเรียงแน่นเต็มขอบหน้าต่างเรือนไม้ยกสูง...',
@@ -192,7 +193,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   paddy_shrine_dug: {
-    title: '🎬 คัทซีน — ขุดเชี่ยนหมากเงินโบราณใต้ศาลปู่ตากลางทุ่ง',
+    title: 'คัทซีน — ขุดเชี่ยนหมากเงินโบราณใต้ศาลปู่ตากลางทุ่ง',
     durationMs: 4600,
     captions: [
       'หลังสองทุ่มครึ่ง ลำแสงไฟฉายเจาะผ่านม่านหมอกลงไปยังฐานอิฐศาลปู่ตา...',
@@ -201,7 +202,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   monk_blessing: {
-    title: '🎬 คัทซีน — หลวงพี่ปลุกเสกธูป น้ำมนต์ & มีดหมออาคม',
+    title: 'คัทซีน — หลวงพี่ปลุกเสกธูป น้ำมนต์ & มีดหมออาคม',
     durationMs: 4800,
     captions: [
       'ท่ามกลางแสงเทียนชัยกลางกุฏิ หลวงพี่สวดพระคาถาถอนสายใยมนตร์ดำโบราณ...',
@@ -210,7 +211,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   saisin_ward: {
-    title: '🎬 คัทซีน — วงสายสิญจน์ลานวัด เปล่งแสงขวางผีกระสือ!',
+    title: 'คัทซีน — วงสายสิญจน์ลานวัด เปล่งแสงขวางผีกระสือ!',
     durationMs: 4600,
     captions: [
       'ด้ายสายสิญจน์จากอุโบสถถูกโยงล้อมเสาไม้ไผ่ 8 ทิศรอบลานวัดป่าอย่างแน่นหนา...',
@@ -219,7 +220,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   banish_ritual: {
-    title: '🎬 คัทซีนปิดตำนาน — พิธีตัดขาดอาคม & บายศรีสู่ขวัญรุ่งสาง',
+    title: 'คัทซีนปิดตำนาน — พิธีตัดขาดอาคม & บายศรีสู่ขวัญรุ่งสาง',
     durationMs: 5800,
     captions: [
       'หน้าโกศบรรจุอัฐิหมายเลข 4 — หนุ่มปักธูปสะกด สาดน้ำมนต์แผดเผาผ้าซิ่นอาคม!',
@@ -228,7 +229,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   school_dare: {
-    title: '🎬 คัทซีน — คำท้าสุดหลอนหน้าโรงเรียนมัธยมจันทรารัตน์',
+    title: 'คัทซีน — คำท้าสุดหลอนหน้าโรงเรียนมัธยมจันทรารัตน์',
     durationMs: 4700,
     captions: [
       'ยามเย็นหน้าซุ้มประตูโรงเรียน กลุ่มไอ้ก้องยืนท้าทายภีมใต้แสงโพล้เพล้...',
@@ -237,7 +238,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   classroom_lesson: {
-    title: '🎬 คัทซีน — บรรยากาศคาบเรียนห้อง ม.5/2 ยามกลางวัน',
+    title: 'คัทซีน — บรรยากาศคาบเรียนห้อง ม.5/2 ยามกลางวัน',
     durationMs: 4400,
     captions: [
       'แสงแดดส่องผ่านหน้าต่างห้องเรียน ครูสมชายสอนเรื่องเครื่องดนตรีไทยหน้ากระดาน...',
@@ -246,7 +247,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   music_room_ranat: {
-    title: '🎬 คัทซีน — ตีระนาดเอกหน้ากระจก... ผีนางรำปรากฏกาย!!',
+    title: 'คัทซีน — ตีระนาดเอกหน้ากระจก... ผีนางรำปรากฏกาย!!',
     durationMs: 5200,
     captions: [
       'ท่ามกลางความมืดมิดในห้องดนตรีไทย ภีมบรรเลงไม้ระนาดเอกตามโน้ตต้องสาป...',
@@ -255,7 +256,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   locker_hide: {
-    title: '🎬 คัทซีน — กลั้นหายใจในตู้ล็อกเกอร์ขณะผีนางรำผ่านไป',
+    title: 'คัทซีน — กลั้นหายใจในตู้ล็อกเกอร์ขณะผีนางรำผ่านไป',
     durationMs: 4500,
     captions: [
       'ภีมมุดเข้าตู้ล็อกเกอร์ ปิดประตูแง้มเหลือเพียงช่องแคบมองทางเดินสีเลือด...',
@@ -264,7 +265,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   dancer_finale: {
-    title: '🎬 คัทซีนปิดฉาก — คืนชฎาทองโบราณ & ปลดปล่อยวิญญาณ',
+    title: 'คัทซีนปิดฉาก — คืนชฎาทองโบราณ & ปลดปล่อยวิญญาณ',
     durationMs: 5600,
     captions: [
       'ภีมวาง "ชฎาทองโบราณ" ที่ถูกขโมยไว้กลับคืนบนแท่นบูชาหน้ากระจกอย่างนอบน้อม...',
@@ -273,7 +274,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   songthaew_ride: {
-    title: '🎬 คัทซีน — นั่งรถสองแถวออกเดินทางข้ามโซน',
+    title: 'คัทซีน — นั่งรถสองแถวออกเดินทางข้ามโซน',
     durationMs: 3800,
     captions: [
       'ก้าวขึ้นนั่งบนเบาะไม้ท้ายรถสองแถวหลังคาสังกะสี จับราวเหล็กให้มั่น!',
@@ -282,7 +283,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   ayutthaya_life: {
-    title: '🎬 บทนำ บทที่ ๔ — กรุงศรีอยุธยายามรุ่งเรือง',
+    title: 'บทนำ บทที่ ๔ — กรุงศรีอยุธยายามรุ่งเรือง',
     durationMs: 4900,
     captions: [
       'แสงทองสาดส่องเหนือลำน้ำเจ้าพระยา เรือสำเภาและเรือพายค้าขายแล่นขวักไขว่หน้าตลาดอโยธยา...',
@@ -291,7 +292,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   ayutthaya_plague: {
-    title: '🎬 คัทซีนวิปโยค — หลุมศพโรคห่าลุกเป็นผี & โจรก่อจลาจล',
+    title: 'คัทซีนวิปโยค — หลุมศพโรคห่าลุกเป็นผี & โจรก่อจลาจล',
     durationMs: 5200,
     captions: [
       'เสียงระฆังวัดมหาธาตุดังกึกก้อง! ศพผู้ป่วยโรคห่าที่ถูกฝังรวมกันในหลุมใหญ่เริ่มกระตุกขยับ...',
@@ -300,7 +301,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   ayutthaya_purify: {
-    title: '🎬 คัทซีนอโยธยา — ฝ่าเพลิงห่าคืนแสงธรรมสู่พระนคร',
+    title: 'คัทซีนอโยธยา — ฝ่าเพลิงห่าคืนแสงธรรมสู่พระนคร',
     durationMs: 5300,
     captions: [
       'เปลวเพลิงจลาจลมอดลงทีละย่าน ดาบกล้าและหน้าไม้ของเจ้ามั่นสยบขุนโจรเสือคำสิ้นฤทธิ์!',
@@ -309,7 +310,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   lanna_arrival: {
-    title: '🎬 บทนำ บทที่ ๕ — คืนเข้าพรรษา ณ เชิงดอยสุเทพ',
+    title: 'บทนำ บทที่ ๕ — คืนเข้าพรรษา ณ เชิงดอยสุเทพ',
     durationMs: 4800,
     captions: [
       'ลมหนาวอ่อนๆ ยามเย็นพัดผ่านอ่างแก้วและสะพานแดง ท่ามกลางทิวเขาดอยสุเทพสลัว...',
@@ -318,7 +319,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   palanquin_parade: {
-    title: '🎬 คัทซีนสยอง — ขบวนผีเสลี่ยงไร้หัว (ขบวนแดง) ข้ามสะพานแดง!!',
+    title: 'คัทซีนสยอง — ขบวนผีเสลี่ยงไร้หัว (ขบวนแดง) ข้ามสะพานแดง!!',
     durationMs: 5200,
     captions: [
       'เสียงกลองสะบัดชัยทุ้มต่ำดังแว่วมาจากซุ้มประตูโขงคุ้มเก่าในคืนวันเข้าพรรษา...',
@@ -327,7 +328,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   lanna_reunion: {
-    title: '🎬 คัทซีนล้านนา — คืนขวัญใจใต้ต้นโพธิ์และรุ่งสางเชิงดอย',
+    title: 'คัทซีนล้านนา — คืนขวัญใจใต้ต้นโพธิ์และรุ่งสางเชิงดอย',
     durationMs: 5300,
     captions: [
       'แหวนเงินสลักชื่อ "ไอ้มิ่ง" ถูกวางเคียงคู่ "ปิ่นหยกเจ้านางบัวคำ" บนขันดอกข้าวตอกดอกไม้...',
@@ -336,7 +337,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   phee_pop_intro: {
-    title: '🎬 บทนำ บทที่ 6 — เงาผีปอบป่าช้าบ้านดง',
+    title: 'บทนำ บทที่ 6 — เงาผีปอบป่าช้าบ้านดง',
     durationMs: 4900,
     captions: [
       'หมอกเย็นปกคลุมป่าช้าและเรือนไม้บ้านดง... มีเสียงหมาหอนเกรียวตั้งแต่หัวค่ำ',
@@ -345,7 +346,7 @@ const CUTSCENE_META: Record<IsaanCutsceneId, CutsceneMeta> = {
     ],
   },
   phee_pop_victory: {
-    title: '🎬 ปิดบทที่ 6 — สิ้นเสียงกรีดร้องผีปอบป่าช้า',
+    title: 'ปิดบทที่ 6 — สิ้นเสียงกรีดร้องผีปอบป่าช้า',
     durationMs: 4900,
     captions: [
       'กระสุนลูกซองอาคมนัดสุดท้ายเจาะทะลุร่างผีปอบกลางลานป่าช้า!!',
@@ -413,8 +414,8 @@ export class CutscenePlayer {
     el.id = 'cutscene-overlay';
     el.innerHTML = `
       <div class="cutscene-letterbox-top">
-        <span class="cutscene-title">${meta.title}</span>
-        <button type="button" class="cutscene-skip-btn" id="cs-skip">ข้ามคัทซีน [Space / Esc] ⏭</button>
+        <span class="cutscene-title">${svgIcon('film', 15)} <span>${meta.title}</span></span>
+        <button type="button" class="cutscene-skip-btn" id="cs-skip">ข้ามคัทซีน [Space / Esc] ››</button>
       </div>
       <div class="cutscene-stage">
         <canvas id="cutscene-canvas" width="960" height="540"></canvas>

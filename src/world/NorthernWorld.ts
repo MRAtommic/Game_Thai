@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PostBloomRenderer } from './PostBloom';
+import { FixedLightPool } from './FixedLightPool';
 import { apply2DBillboardMotion } from './WorldPolish';
 import { Ch5CharacterKind, createCh5BikeRiderTexture, createCh5CharacterTexture } from '../art/Chapter5Sprites';
 import { Ch5RoomId } from '../data/chapter5Data';
@@ -129,7 +130,7 @@ export class NorthernWorld {
   private ambientLight!: THREE.AmbientLight;
   private hemiLight!: THREE.HemisphereLight;
   private horrorBanners: THREE.Mesh[] = [];
-  private horrorShrineLights: THREE.PointLight[] = [];
+  private shrineLightPool!: FixedLightPool;
   private spiritWisps: Array<{ sprite: THREE.Sprite; baseX: number; baseY: number; phase: number }> = [];
   private sunLight!: THREE.DirectionalLight;
   private fillLight!: THREE.DirectionalLight;
@@ -176,9 +177,10 @@ export class NorthernWorld {
     this.camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.2, 260);
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.18;
+    this.renderer.toneMappingExposure = 1.02;
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.36, 0.45, 0.84, 'ch5');
+    this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.34, 0.42, 0.95, 'ch5');
+    this.shrineLightPool = new FixedLightPool(this.scene, 3);
 
     this.scene.background = new THREE.Color(0x090f1e);
     this.scene.fog = new THREE.FogExp2(0x0d1528, 0.011);
@@ -558,10 +560,16 @@ export class NorthernWorld {
       candle.position.set(-0.1, 1.46, 0.06);
       g.add(candle);
 
-      const light = new THREE.PointLight(idx % 2 === 0 ? 0xdc2626 : 0xf97316, 0, 7);
-      light.position.set(-0.1, 1.6, 0.25);
-      g.add(light);
-      this.horrorShrineLights.push(light);
+      this.shrineLightPool.addSource({
+        x: g.position.x - 0.1,
+        y: g.position.y + 1.6,
+        z: g.position.z + 0.25,
+        color: idx % 2 === 0 ? 0xdc2626 : 0xf97316,
+        intensity: 1.1,
+        distance: 7,
+        decay: 1.4,
+        flickerPhase: idx * 2.3,
+      });
 
       this.outdoorGroup.add(g);
     });
@@ -833,9 +841,7 @@ export class NorthernWorld {
       b.rotation.y = Math.sin(this.animClock * 1.7 + idx) * 0.18;
     });
     const isDarkHorror = isOut && (periodNow === 'night' || periodNow === 'evening' || showPalanquin);
-    this.horrorShrineLights.forEach((l, idx) => {
-      l.intensity = isDarkHorror ? 1.1 + Math.sin(this.animClock * 13 + idx * 2.3) * 0.45 : 0;
-    });
+    this.shrineLightPool.update(playerX, isDarkHorror ? 1.0 : 0, this.animClock, 34, 0.35);
     this.spiritWisps.forEach((w) => {
       w.sprite.visible = isOut && periodNow === 'night';
       if (w.sprite.visible) {

@@ -3,6 +3,7 @@ import { Ch6CharKind, createCh6CharacterTexture } from '../art/Chapter6Sprites';
 import { getQualityPreset } from '../ui/SettingsMenu';
 import { mountOptionalGlbModel } from './ModelAssetLoader';
 import { build25DBananaClump, build25DStreetTree } from './NatureModels';
+import { FixedLightPool, createRadialGlowTexture, createVerticalSkyTexture } from './FixedLightPool';
 import { PostBloomRenderer } from './PostBloom';
 
 export const CH6_MIN_X = -120;
@@ -92,13 +93,20 @@ export class Chapter6World {
   private flashTarget = new THREE.Object3D();
   private flashBeamMesh!: THREE.Mesh;
   private moonGroup!: THREE.Group;
+  private sunGroup!: THREE.Group;
+  private skyBackdrop!: THREE.Mesh;
+  private skyMat!: THREE.MeshBasicMaterial;
+  private daySkyTex!: THREE.CanvasTexture;
+  private sunsetSkyTex!: THREE.CanvasTexture;
+  private nightSkyTex!: THREE.CanvasTexture;
+  private mistMat!: THREE.MeshBasicMaterial;
 
   private playerMesh!: THREE.Mesh;
   private playerShadow!: THREE.Mesh;
   private shotgunGroup!: THREE.Group;
   private morThamMesh!: THREE.Mesh;
   private villagerMeshes = new Map<string, THREE.Mesh>();
-  private villagerEyeLights = new Map<string, THREE.PointLight>();
+  private villagerEyeLight!: THREE.PointLight;
   private pheePopMesh!: THREE.Mesh;
   private pheePopShadow!: THREE.Mesh;
   private pheePopLight!: THREE.PointLight;
@@ -116,7 +124,7 @@ export class Chapter6World {
   private smokeMeshes: { mesh: THREE.Mesh; vx: number; vy: number; life: number }[] = [];
   private hitSparkMeshes: { mesh: THREE.Mesh; vx: number; vy: number; vz: number; life: number }[] = [];
 
-  private torchLights: { light: THREE.PointLight; base: number; phase: number }[] = [];
+  private extLightPool!: FixedLightPool;
   private mistMeshes: THREE.Mesh[] = [];
   private fireflies!: THREE.Points;
   private saiSinMat!: THREE.MeshBasicMaterial;
@@ -138,11 +146,12 @@ export class Chapter6World {
     this.renderer.shadowMap.enabled = qp.shadows;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.toneMappingExposure = 1.0;
     window.addEventListener('reuan-quality-changed', this.applyQuality);
 
     this.scene.add(this.exteriorGroup, this.morThamRoomGroup);
     this.morThamRoomGroup.visible = false;
+    this.extLightPool = new FixedLightPool(this.scene, 6);
 
     this.preloadFrames();
     this.buildLights();
@@ -154,7 +163,7 @@ export class Chapter6World {
     this.buildMorThamInterior();
     this.buildCharacters();
     this.buildAtmosphere();
-    this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.36, 0.45, 0.84, 'ch6');
+    this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.34, 0.42, 0.95, 'ch6');
   }
 
   private buildMorThamInterior(): void {
@@ -349,14 +358,63 @@ export class Chapter6World {
     rail.position.set(19, 0.96, -1.45);
     this.scene.add(rail);
 
-    // Moon in sky
-    this.moonGroup = new THREE.Group();
-    const moon = new THREE.Mesh(new THREE.SphereGeometry(2.1, 18, 18), new THREE.MeshBasicMaterial({ color: '#fef9c3' }));
-    const halo = new THREE.Mesh(
-      new THREE.CircleGeometry(4.4, 24),
-      new THREE.MeshBasicMaterial({ color: '#fde68a', transparent: true, opacity: 0.14, depthWrite: false })
+    // Gradient sky backdrop + soft moon & afternoon sun
+    this.daySkyTex = createVerticalSkyTexture('#2b4c70', '#5882ad', '#a7c6dc');
+    this.sunsetSkyTex = createVerticalSkyTexture('#231018', '#7c2d12', '#f59e0b');
+    this.nightSkyTex = createVerticalSkyTexture('#030612', '#0b152c', '#1a2744');
+    this.skyMat = new THREE.MeshBasicMaterial({ map: this.daySkyTex, fog: false, depthWrite: false });
+    this.skyBackdrop = new THREE.Mesh(new THREE.PlaneGeometry(320, 76), this.skyMat);
+    this.skyBackdrop.position.set(0, 22, -52);
+    this.scene.add(this.skyBackdrop);
+
+    const sunHaloTex = createRadialGlowTexture([
+      [0, 'rgba(254,249,195,0.85)'],
+      [0.32, 'rgba(253,224,71,0.34)'],
+      [0.68, 'rgba(251,146,60,0.08)'],
+      [1, 'rgba(251,146,60,0)'],
+    ]);
+    this.sunGroup = new THREE.Group();
+    const sunOrb = new THREE.Mesh(
+      new THREE.CircleGeometry(1.75, 22),
+      new THREE.MeshBasicMaterial({ color: '#fef9c3', fog: false })
     );
-    this.moonGroup.add(moon, halo);
+    const sunGlow = new THREE.Mesh(
+      new THREE.PlaneGeometry(14, 14),
+      new THREE.MeshBasicMaterial({
+        map: sunHaloTex,
+        transparent: true,
+        opacity: 0.9,
+        fog: false,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    this.sunGroup.add(sunGlow, sunOrb);
+    this.sunGroup.position.set(16, 13.5, -34);
+    this.scene.add(this.sunGroup);
+
+    const moonHaloTex = createRadialGlowTexture([
+      [0, 'rgba(254,249,195,0.62)'],
+      [0.4, 'rgba(253,230,138,0.22)'],
+      [1, 'rgba(253,230,138,0)'],
+    ]);
+    this.moonGroup = new THREE.Group();
+    const moon = new THREE.Mesh(
+      new THREE.SphereGeometry(1.7, 18, 18),
+      new THREE.MeshBasicMaterial({ color: '#fef9c3', fog: false })
+    );
+    const halo = new THREE.Mesh(
+      new THREE.PlaneGeometry(11, 11),
+      new THREE.MeshBasicMaterial({
+        map: moonHaloTex,
+        transparent: true,
+        opacity: 0.85,
+        fog: false,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    this.moonGroup.add(halo, moon);
     this.moonGroup.position.set(18, 12.5, -28);
     this.scene.add(this.moonGroup);
 
@@ -445,10 +503,16 @@ export class Chapter6World {
     lantern.position.set(0, 2.05, 1.95);
     grp.add(lantern);
 
-    const light = new THREE.PointLight(lanternColor, 6.2, 12, 1.35);
-    light.position.set(x, 2.05, z + 2.05);
-    this.scene.add(light);
-    this.torchLights.push({ light, base: 6.2, phase: x * 0.4 });
+    this.extLightPool.addSource({
+      x,
+      y: 2.05,
+      z: z + 2.05,
+      color: lanternColor,
+      intensity: 6.2,
+      distance: 12,
+      decay: 1.35,
+      flickerPhase: x * 0.4,
+    });
 
     grp.position.set(x, 0, z);
     this.scene.add(grp);
@@ -607,10 +671,16 @@ export class Chapter6World {
       bulb.position.set(sx, 2.25, -2.05);
       this.scene.add(cord, bulb);
 
-      const l = new THREE.PointLight('#fbbf24', 5.8, 12, 1.35);
-      l.position.set(sx, 2.15, -1.8);
-      this.scene.add(l);
-      this.torchLights.push({ light: l, base: 5.8, phase: sx * 0.7 });
+      this.extLightPool.addSource({
+        x: sx,
+        y: 2.15,
+        z: -1.8,
+        color: '#fbbf24',
+        intensity: 5.8,
+        distance: 12,
+        decay: 1.35,
+        flickerPhase: sx * 0.7,
+      });
     });
 
     // Spirit Shrine at x = 8.5 (prefers sculpted .glb model with procedural fallback)
@@ -623,10 +693,17 @@ export class Chapter6World {
     shrineRoof.rotation.y = Math.PI / 4;
     shrineRoof.position.set(8.5, 2.52, -2.3);
     shrineFallback.add(shrinePost, shrineTop, shrineRoof);
-    const shrineLight = new THREE.PointLight('#f59e0b', 3.5, 8, 1.4);
-    shrineLight.position.set(8.5, 2.1, -1.8);
-    this.scene.add(shrineFallback, shrineLight);
-    this.torchLights.push({ light: shrineLight, base: 3.5, phase: 2.1 });
+    this.extLightPool.addSource({
+      x: 8.5,
+      y: 2.1,
+      z: -1.8,
+      color: '#f59e0b',
+      intensity: 3.5,
+      distance: 8,
+      decay: 1.4,
+      flickerPhase: 2.1,
+    });
+    this.scene.add(shrineFallback);
     void mountOptionalGlbModel('./models/thai_spirit_shrine.glb', this.exteriorGroup, {
       position: [8.5, 0, -2.3],
       scale: 0.98,
@@ -653,10 +730,16 @@ export class Chapter6World {
       lamp.position.set(px, 4.7, -3.8);
       this.scene.add(pole, arm, lamp);
 
-      const sLight = new THREE.PointLight('#fde68a', 4.6, 14, 1.3);
-      sLight.position.set(px, 4.5, -3.5);
-      this.scene.add(sLight);
-      this.torchLights.push({ light: sLight, base: 4.6, phase: idx * 1.3 });
+      this.extLightPool.addSource({
+        x: px,
+        y: 4.5,
+        z: -3.5,
+        color: '#fde68a',
+        intensity: 4.6,
+        distance: 14,
+        decay: 1.3,
+        flickerPhase: idx * 1.3,
+      });
 
       if (idx < poles.length - 1) {
         const nextX = poles[idx + 1];
@@ -719,10 +802,16 @@ export class Chapter6World {
       this.scene.add(mound, marker);
 
       if (idx % 2 === 0) {
-        const tLight = new THREE.PointLight('#f97316', 4.4, 10, 1.45);
-        tLight.position.set(gx, 1.4, -1.8);
-        this.scene.add(tLight);
-        this.torchLights.push({ light: tLight, base: 4.4, phase: idx * 1.9 });
+        this.extLightPool.addSource({
+          x: gx,
+          y: 1.4,
+          z: -1.8,
+          color: '#f97316',
+          intensity: 4.4,
+          distance: 10,
+          decay: 1.45,
+          flickerPhase: idx * 1.9,
+        });
       }
     });
 
@@ -824,11 +913,9 @@ export class Chapter6World {
       const vm = this.makeSpriteMesh(this.frames.get(vk)![0], 1.4, 2.12);
       this.villagerMeshes.set(vk, vm);
       this.scene.add(vm);
-
-      const eyeLight = new THREE.PointLight('#ef4444', 0, 4.5, 1.5);
-      this.villagerEyeLights.set(vk, eyeLight);
-      this.scene.add(eyeLight);
     });
+    this.villagerEyeLight = new THREE.PointLight('#ef4444', 0, 4.5, 1.5);
+    this.scene.add(this.villagerEyeLight);
 
     this.pheePopMesh = this.makeSpriteMesh(this.frames.get('phee_pop')![0], 1.78, 2.05);
     this.pheePopMesh.visible = false;
@@ -839,11 +926,24 @@ export class Chapter6World {
   }
 
   private buildAtmosphere(): void {
-    // Mist across bamboo forest & cemetery
-    const mistMat = new THREE.MeshBasicMaterial({ color: '#94a3b8', transparent: true, opacity: 0.14, depthWrite: false });
-    for (let i = 0; i < 16; i++) {
-      const mist = new THREE.Mesh(new THREE.PlaneGeometry(16, 2.2), mistMat);
-      mist.position.set(26 + i * 6.0, 0.75, -0.5 + (i % 2) * 0.9);
+    // Soft feathered low ground mist across bamboo forest & cemetery (no sharp rectangular cards)
+    const mistTex = createRadialGlowTexture([
+      [0, 'rgba(226,232,240,0.52)'],
+      [0.45, 'rgba(148,163,184,0.20)'],
+      [0.78, 'rgba(148,163,184,0.05)'],
+      [1, 'rgba(148,163,184,0)'],
+    ]);
+    this.mistMat = new THREE.MeshBasicMaterial({
+      map: mistTex,
+      color: '#cbd5e1',
+      transparent: true,
+      opacity: 0.24,
+      depthWrite: false,
+    });
+    for (let i = 0; i < 14; i++) {
+      const mist = new THREE.Mesh(new THREE.PlaneGeometry(13, 2.8), this.mistMat);
+      mist.position.set(28 + i * 6.2, 0.52 + (i % 3) * 0.14, -1.2 + (i % 2) * 0.85);
+      mist.rotation.x = -0.18;
       this.mistMeshes.push(mist);
       this.scene.add(mist);
     }
@@ -857,9 +957,25 @@ export class Chapter6World {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const fireflyTex = createRadialGlowTexture(
+      [
+        [0, 'rgba(254,240,138,1)'],
+        [0.45, 'rgba(250,204,21,0.5)'],
+        [1, 'rgba(250,204,21,0)'],
+      ],
+      64
+    );
     this.fireflies = new THREE.Points(
       geo,
-      new THREE.PointsMaterial({ color: '#fde047', size: 0.11, transparent: true, opacity: 0.75 })
+      new THREE.PointsMaterial({
+        map: fireflyTex,
+        color: '#fde047',
+        size: 0.24,
+        transparent: true,
+        opacity: 0.82,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
     );
     this.scene.add(this.fireflies);
 
@@ -991,21 +1107,30 @@ export class Chapter6World {
     const isNight = hr >= 18.5 || hr < 5.5;
     const isSunset = hr >= 17.2 && hr < 18.5;
 
-    const skyCol = isInside ? '#140c08' : isNight ? '#0a0e1a' : isSunset ? '#431407' : '#3b526b';
+    const skyCol = isInside ? '#140c08' : isNight ? '#0a0e1a' : isSunset ? '#542010' : '#4a6b8c';
     (this.scene.background as THREE.Color).set(skyCol);
     (this.scene.fog as THREE.FogExp2).color.set(skyCol);
-    (this.scene.fog as THREE.FogExp2).density = isInside ? 0.01 : isNight ? 0.026 : 0.012;
-    this.ambientLight.intensity = isInside ? 0.65 : isNight ? 0.55 : isSunset ? 0.72 : 1.0;
-    this.dirLight.intensity = isInside ? 0.3 : isNight ? 0.45 : isSunset ? 0.95 : 1.35;
+    (this.scene.fog as THREE.FogExp2).density = isInside ? 0.009 : isNight ? 0.022 : 0.0078;
+    const wantedSkyTex = isNight ? this.nightSkyTex : isSunset ? this.sunsetSkyTex : this.daySkyTex;
+    if (this.skyMat.map !== wantedSkyTex) {
+      this.skyMat.map = wantedSkyTex;
+      this.skyMat.needsUpdate = true;
+    }
+    const focusX = cameraOverrideX ?? worldX;
+    this.skyBackdrop.visible = !isInside;
+    this.skyBackdrop.position.x = focusX;
+    this.ambientLight.intensity = isInside ? 0.65 : isNight ? 0.55 : isSunset ? 0.76 : 1.05;
+    this.dirLight.intensity = isInside ? 0.3 : isNight ? 0.45 : isSunset ? 0.95 : 1.32;
     this.dirLight.color.set(isNight ? '#cbd5e1' : isSunset ? '#fb923c' : '#fef3c7');
-    this.dirLight.position.set(worldX + 14, 18, 10);
-    this.dirLight.target.position.set(worldX, 0, 0);
+    this.dirLight.position.set(focusX + 14, 18, 10);
+    this.dirLight.target.position.set(focusX, 0, 0);
+    this.sunGroup.visible = !isInside && !isNight;
+    this.sunGroup.position.set(focusX + 12, isSunset ? 8.2 : 13.5, -34);
     this.moonGroup.visible = !isInside && (isNight || isSunset);
-    this.moonGroup.position.x = worldX + 14;
+    this.moonGroup.position.x = focusX + 14;
+    this.mistMat.opacity = isNight ? 0.30 : isSunset ? 0.20 : 0.11;
 
-    this.torchLights.forEach((tl) => {
-      tl.light.intensity = tl.base * (isNight ? 1.35 : 0.55) + Math.sin(this.animClock * 11 + tl.phase) * 0.65;
-    });
+    this.extLightPool.update(focusX, isInside ? 0 : isNight ? 1.32 : isSunset ? 0.92 : 0.48, this.animClock, 42, 0.12);
 
     if (this.saiSinFlash > 0) this.saiSinFlash = Math.max(0, this.saiSinFlash - dt);
     this.saiSinMat.opacity = Math.min(1, 0.45 + Math.sin(this.animClock * 3) * 0.12 + this.saiSinFlash * 0.4);
@@ -1098,22 +1223,25 @@ export class Chapter6World {
     this.flashBeamMesh.position.set(worldX + facing * 0.55, isHiding ? 0.9 : 1.25, 0.72);
     this.flashBeamMesh.scale.x = facing;
 
+    let redVillagerPos: { x: number } | null = null;
     villagers.forEach((v) => {
       const vm = this.villagerMeshes.get(v.id);
-      const el = this.villagerEyeLights.get(v.id);
-      if (!vm || !el) return;
+      if (!vm) return;
       vm.visible = !isInside && v.visible;
       if (vm.visible) {
         const vf = v.moving ? Math.floor(this.animClock * 6) % 4 : 0;
         (vm.material as THREE.MeshStandardMaterial).map = this.frames.get(v.id)![vf];
         vm.position.set(v.x, 1.06, -0.65);
         vm.scale.x = v.facing;
-        el.position.set(v.x, 1.48, -0.45);
-        el.intensity = v.eyesRed ? 4.4 + Math.sin(this.animClock * 16) * 1.4 : 0;
-      } else {
-        el.intensity = 0;
+        if (v.eyesRed) redVillagerPos = { x: v.x };
       }
     });
+    if (redVillagerPos) {
+      this.villagerEyeLight.position.set((redVillagerPos as { x: number }).x, 1.48, -0.45);
+      this.villagerEyeLight.intensity = 4.4 + Math.sin(this.animClock * 16) * 1.4;
+    } else {
+      this.villagerEyeLight.intensity = 0;
+    }
 
     this.pheePopMesh.visible = !isInside && pheePopActive;
     this.pheePopShadow.visible = !isInside && pheePopActive;

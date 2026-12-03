@@ -1,6 +1,7 @@
 import { TimePeriod, WeatherType } from '../types';
 import { AudioVolumeSettings, computeEffectiveChannelGain, getAudioVolumes } from './AudioSettings';
 import { SoundPackLoader } from './SoundPackLoader';
+import { bindVoiceDuckListener } from './VoiceActor';
 
 export class SoundEngine {
   private ctx: AudioContext | null = null;
@@ -8,6 +9,7 @@ export class SoundEngine {
   private masterGain: GainNode | null = null;
   private musicGain: GainNode | null = null;
   private voiceGain: GainNode | null = null;
+  private voiceDucking = false;
   private ghostSpatialPanner: StereoPannerNode | null = null;
   private volumes: AudioVolumeSettings = getAudioVolumes();
   private pack = new SoundPackLoader();
@@ -108,8 +110,17 @@ export class SoundEngine {
     }
 
     this.pack.attach(this.ctx, this.masterGain, this.musicGain);
+    bindVoiceDuckListener((speaking) => this.setVoiceDucking(speaking));
     this.setupAmbienceLayers();
     this.initialized = true;
+  }
+
+  public setVoiceDucking(speaking: boolean): void {
+    if (this.voiceDucking === speaking) return;
+    this.voiceDucking = speaking;
+    if (!this.ctx || !this.musicGain) return;
+    const targetMusic = this.musicEnabled ? this.volumes.music * 0.92 * (speaking ? 0.56 : 1) : 0;
+    this.musicGain.gain.setTargetAtTime(targetMusic, this.ctx.currentTime, 0.14);
   }
 
   public getVoiceBus(): { ctx: AudioContext; destination: AudioNode } | null {
@@ -123,7 +134,8 @@ export class SoundEngine {
     const now = this.ctx.currentTime;
     this.finalOutGain?.gain.setTargetAtTime(this.volumes.master, now, 0.05);
     this.masterGain?.gain.setTargetAtTime(this.muted ? 0 : this.volumes.sfx * 0.8, now, 0.05);
-    this.musicGain?.gain.setTargetAtTime(this.musicEnabled ? this.volumes.music * 0.92 : 0, now, 0.05);
+    const duckMult = this.voiceDucking ? 0.56 : 1;
+    this.musicGain?.gain.setTargetAtTime(this.musicEnabled ? this.volumes.music * 0.92 * duckMult : 0, now, 0.05);
     this.voiceGain?.gain.setTargetAtTime(computeEffectiveChannelGain(this.volumes, 'voice', false) > 0 ? this.volumes.voice : 0, now, 0.05);
   }
 
@@ -1840,13 +1852,13 @@ export class SoundEngine {
       const bell = this.ctx.createOscillator();
       const bg = this.ctx.createGain();
       bell.type = 'sine';
-      bell.frequency.setValueAtTime(3100 + (s % 2) * 350, now);
-      bg.gain.setValueAtTime(0.045, now);
-      bg.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+      bell.frequency.setValueAtTime(2050 + (s % 2) * 260, now);
+      bg.gain.setValueAtTime(0.024, now);
+      bg.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
       bell.connect(bg);
       bg.connect(this.masterGain);
       bell.start(now);
-      bell.stop(now + 0.13);
+      bell.stop(now + 0.15);
     }
   }
 
@@ -1889,21 +1901,38 @@ export class SoundEngine {
     osc.stop(now + 0.14);
   }
 
-  /** Impact thud + steel ring when hitting a Phee Ha or bandit. */
+  /** Weighty filtered impact thud + crisp iron ring when hitting a Phee Ha or bandit. */
   public playSwordHit(): void {
     if (!this.ctx || !this.masterGain || this.muted) return;
     const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
+    const thud = this.ctx.createOscillator();
+    const lp = this.ctx.createBiquadFilter();
     const g = this.ctx.createGain();
-    osc.type = 'square';
-    osc.frequency.setValueAtTime(190, now);
-    osc.frequency.exponentialRampToValueAtTime(55, now + 0.11);
-    g.gain.setValueAtTime(0.12, now);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
-    osc.connect(g);
+    thud.type = 'triangle';
+    thud.frequency.setValueAtTime(175, now);
+    thud.frequency.exponentialRampToValueAtTime(48, now + 0.11);
+    lp.type = 'lowpass';
+    lp.frequency.value = 650;
+    g.gain.setValueAtTime(0.002, now);
+    g.gain.linearRampToValueAtTime(0.14, now + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
+    thud.connect(lp);
+    lp.connect(g);
     g.connect(this.masterGain);
-    osc.start(now);
-    osc.stop(now + 0.13);
+    thud.start(now);
+    thud.stop(now + 0.14);
+
+    const clang = this.ctx.createOscillator();
+    const cg = this.ctx.createGain();
+    clang.type = 'sine';
+    clang.frequency.setValueAtTime(880, now);
+    clang.frequency.exponentialRampToValueAtTime(520, now + 0.09);
+    cg.gain.setValueAtTime(0.036, now);
+    cg.gain.exponentialRampToValueAtTime(0.0001, now + 0.1);
+    clang.connect(cg);
+    cg.connect(this.masterGain);
+    clang.start(now);
+    clang.stop(now + 0.11);
   }
 
   /** Heavy flesh-tear & thump cue when the player takes damage. */

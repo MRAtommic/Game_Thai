@@ -1,7 +1,26 @@
+const LEADING_EMOJI_RE = /^(?:[\u{1F300}-\u{1FAFF}\u2600-\u27BF][\uFE0F\u200D]*\s*)+/u;
+
+/** Remove leading decorative pictographs so UI toasts stay crisp and consistent. */
+export function stripLeadingUiEmoji(text: string): string {
+  return text.replace(LEADING_EMOJI_RE, '').trimStart();
+}
+
+/** Return true on touchscreens or narrow mobile viewports that need on-screen controls. */
+export function isTouchControlViewport(): boolean {
+  return 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth <= 900;
+}
+
 export function showSharedToast(container: HTMLElement, msg: string, horror = false, durationMs = 4000): void {
+  const clean = stripLeadingUiEmoji(msg);
+  if (!clean) return;
+  const existing = Array.from(container.children).find((c) => c.textContent === clean);
+  if (existing) return;
+  while (container.children.length >= 3) {
+    container.firstElementChild?.remove();
+  }
   const el = document.createElement('div');
   el.className = `toast ${horror ? 'horror' : ''}`;
-  el.textContent = msg;
+  el.textContent = clean;
   container.appendChild(el);
   setTimeout(() => el.remove(), durationMs);
 }

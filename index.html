@@ -71,7 +71,11 @@
             <span id="hud-weather" class="badge badge-weather">ครึ้ม</span>
           </div>
           <div id="hud-location" class="hud-sub">หน้าหอพักเรือนจันทร์ (ชั้น 0)</div>
-          <div id="hud-extra" class="hud-extra hidden">💰 120 ฿ • 🏃 100% • 🔋 100%</div>
+          <div id="hud-extra" class="hud-extra hidden">
+            <span class="hud-stat"><svg class="hud-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v10"/></svg><span>120 ฿</span></span>
+            <span class="hud-stat"><svg class="hud-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M13 4v4l3 2 3-1"/><path d="M9 12l2-3 2 2-2 4-4 3"/><circle cx="14" cy="4" r="1.5"/></svg><span>100%</span></span>
+            <span class="hud-stat"><svg class="hud-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="7" width="16" height="10" rx="2"/><line x1="22" y1="11" x2="22" y2="13"/></svg><span>100%</span></span>
+          </div>
         </div>
 
         <div class="hud-card hud-status">
@@ -267,7 +271,10 @@
             </div>
             <div class="settings-row settings-row-action hidden" id="set-main-menu-row">
               <span class="settings-label">เปลี่ยนด่าน / เลือกบทอื่น</span>
-              <button id="set-main-menu" class="settings-link-btn" type="button">🏠 กลับหน้าหลักเลือกบท ›</button>
+              <button id="set-main-menu" class="settings-link-btn" type="button">
+                <svg class="hud-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                <span>กลับหน้าหลักเลือกบท ›</span>
+              </button>
             </div>
           </div>
         </div>
@@ -351,7 +358,10 @@
           <div class="settings-header">
             <div class="settings-title-wrap">
               <span class="settings-kicker">TRANSCRIPT • LOG</span>
-              <h3>📜 ประวัติบทสนทนาล่าสุด</h3>
+              <h3>
+                <svg class="hud-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
+                <span>ประวัติบทสนทนาล่าสุด</span>
+              </h3>
             </div>
             <button id="dialogue-history-close" class="settings-close-btn" type="button" aria-label="ปิดประวัติบทสนทนา">✕</button>
           </div>
@@ -483,7 +493,7 @@
               <button id="btn-install-app" class="menu-link-btn hidden" type="button">ติดตั้งแอป</button>
             </div>
             <p id="ios-install-hint" class="ios-install-hint hidden">
-              <strong>iPhone / iPad:</strong> แตะ <strong>แชร์ (⬆️)</strong> แล้วเลือก <strong>"เพิ่มไปยังหน้าจอโฮม"</strong>
+              <strong>iPhone / iPad:</strong> แตะ <strong>แชร์ (Share)</strong> แล้วเลือก <strong>"เพิ่มไปยังหน้าจอโฮม"</strong>
             </p>
           </div>
 
@@ -511,7 +521,9 @@
       <!-- Forced Landscape Prompt on Mobile Portrait -->
       <div id="rotate-landscape-overlay">
         <div class="rotate-card">
-          <div class="rotate-phone-icon" aria-hidden="true">📱↻</div>
+          <div class="rotate-phone-icon" aria-hidden="true">
+            <svg class="hud-svg" viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+          </div>
           <h2>กรุณาหมุนหน้าจอเป็นแนวนอน</h2>
           <p>เกมออกแบบมาสำหรับจอมือถือแนวนอนเพื่อไม่ให้ปุ่มบังตัวละครและฉาก</p>
           <button id="btn-lock-landscape" class="primary-btn" type="button">หมุนจอแนวนอนเต็มจอ</button>

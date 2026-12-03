@@ -7,6 +7,7 @@ import { drawCh6CharacterCanvas } from '../art/Chapter6Sprites';
 import { drawCharacterCanvas } from '../art/SpriteFactory';
 import { SoundEngine } from '../audio/SoundEngine';
 import { createNorthernPalanquinAssembly } from '../world/NorthernPalanquin';
+import { iconLabel } from './HudIcons';
 
 let cached3DPalanquinFrames: HTMLCanvasElement[] | null = null;
 
@@ -145,7 +146,7 @@ function openBestiaryModal(sound: SoundEngine): void {
   const modalClose = document.getElementById('modal-close');
   if (!modalBackdrop || !modalTitle || !modalBody) return;
 
-  modalTitle.textContent = '👁️ สารานุกรมหน้าตาผีจริงจากในเกม (คลิกเพื่อซูมดูรายละเอียด)';
+  modalTitle.innerHTML = iconLabel('eye', 'สารานุกรมหน้าตาผีจริงจากในเกม (คลิกเพื่อซูมดูรายละเอียด)', 17);
   modalBody.innerHTML = `<div class="ghost-preview-grid" id="ghost-preview-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:10px"></div>`;
   modalBackdrop.classList.remove('hidden');
 
@@ -219,8 +220,8 @@ function openGhostInspector(entry: GhostEntry, sound: SoundEngine): void {
       </div>
       <p style="margin:0;text-align:center;color:#e2e8f0;font-size:0.9rem">${entry.note}</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
-        <button id="ghost-test-scare" type="button" class="primary-btn">🔊 ทดลองฟังเสียงผี</button>
-        <button id="ghost-step-frame" type="button" class="secondary-btn">🎞️ เปลี่ยนเฟรมถัดไป</button>
+        <button id="ghost-test-scare" type="button" class="primary-btn">${iconLabel('volume', 'ทดลองฟังเสียงผี')}</button>
+        <button id="ghost-step-frame" type="button" class="secondary-btn">${iconLabel('film', 'เปลี่ยนเฟรมถัดไป')}</button>
       </div>
     </div>
   `;

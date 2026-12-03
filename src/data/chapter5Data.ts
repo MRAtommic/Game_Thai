@@ -13,7 +13,7 @@ export const CH5_ITEMS: Record<string, ItemDef> = {
     id: 'camera_phone',
     name: 'มือถือกล้องฟิล์ม',
     icon: '',
-    description: 'ใช้ถ่ายภาพสถาปัตยกรรมและหลักฐานลี้ลับ [C / 📷] รอบอ่างแก้วและสะพานแดง',
+    description: 'ใช้ถ่ายภาพสถาปัตยกรรมและหลักฐานลี้ลับ [C] รอบอ่างแก้วและสะพานแดง',
     usable: true,
   },
   inhaler: {
@@ -28,7 +28,7 @@ export const CH5_ITEMS: Record<string, ItemDef> = {
     id: 'bicycle',
     name: 'จักรยานนักศึกษา',
     icon: '',
-    description: 'ปั่นข้ามโซนระหว่างหอพัก อ่างแก้ว และวัดเชิงดอยได้ไวขึ้น x2.3 [B / 🚲]',
+    description: 'ปั่นข้ามโซนระหว่างหอพัก อ่างแก้ว และวัดเชิงดอยได้ไวขึ้น x2.3 [กด B]',
     usable: true,
   },
   khao_soi: {

@@ -8,10 +8,20 @@ import { computeEffectiveChannelGain, getAudioVolumes } from './AudioSettings';
  */
 
 export type VoiceBusProvider = () => { ctx: AudioContext; destination: AudioNode } | null;
+export type VoiceDuckListener = (speaking: boolean) => void;
 let sharedVoiceBusProvider: VoiceBusProvider | null = null;
+let voiceDuckListener: VoiceDuckListener | null = null;
 
 export function bindVoiceAudioBus(provider: VoiceBusProvider): void {
   sharedVoiceBusProvider = provider;
+}
+
+export function bindVoiceDuckListener(listener: VoiceDuckListener): void {
+  voiceDuckListener = listener;
+}
+
+function notifyVoiceDuck(speaking: boolean): void {
+  voiceDuckListener?.(speaking);
 }
 
 export type VoiceProfileKind =
@@ -341,10 +351,14 @@ async function playVoicePackLine(hash: string, spec: VoiceSpec, serial: number):
 
     activeVoiceSource = src;
     activeVoiceGain = gain;
+    notifyVoiceDuck(true);
     src.onended = () => {
       if (activeVoiceSource === src) {
         activeVoiceSource = null;
         activeVoiceGain = null;
+      }
+      if (serial === activeSerial) {
+        notifyVoiceDuck(false);
       }
     };
     src.start();
@@ -356,6 +370,7 @@ async function playVoicePackLine(hash: string, spec: VoiceSpec, serial: number):
 
 export function stopVoiceActing(): void {
   activeSerial++;
+  notifyVoiceDuck(false);
   if (activeVoiceSource) {
     try {
       activeVoiceSource.stop();
@@ -445,8 +460,17 @@ function speakWithBrowserTts(spoken: string, text: string, spec: VoiceSpec, seri
   const scaledVol = computeEffectiveChannelGain(getAudioVolumes(), 'voice', voiceMuted);
   if (scaledVol <= 0) return;
   utt.volume = Math.max(0.05, Math.min(1, spec.volume * scaledVol));
+  utt.onstart = () => {
+    if (serial === activeSerial) notifyVoiceDuck(true);
+  };
+  utt.onend = () => {
+    if (serial === activeSerial) notifyVoiceDuck(false);
+  };
   utt.onerror = () => {
-    if (serial === activeSerial) activeSerial++;
+    if (serial === activeSerial) {
+      activeSerial++;
+      notifyVoiceDuck(false);
+    }
   };
   window.speechSynthesis.speak(utt);
 }

@@ -1,4 +1,6 @@
 import { SoundEngine } from '../audio/SoundEngine';
+import { stripLeadingUiEmoji } from '../game/SharedGameUtils';
+import { iconLabel } from './HudIcons';
 
 export type HorrorMiniGameKind =
   | 'lockpick'
@@ -42,7 +44,7 @@ export function runHorrorMiniGameSession(
   host.prepareOpen();
   const stop = launchHorrorMiniGame({
     kind,
-    title,
+    title: stripLeadingUiEmoji(title),
     subtitle,
     sound: host.sound,
     modalBackdrop: host.modalBackdrop,
@@ -101,7 +103,7 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
 
   // ==================== 1. LOCKPICK (ไขกุญแจ / สะเดาะกลอนขึ้นสนิม) ====================
   if (kind === 'lockpick') {
-    modalTitle.textContent = opts.title ?? '🔓 ไขกลอนประตูเก่าขึ้นสนิม';
+    modalTitle.innerHTML = iconLabel('unlock', (opts.title ?? 'ไขกลอนประตูเก่าขึ้นสนิม').replace(/^[^\u0E00-\u0E7FA-Za-z0-9(\["']+/, '').trim(), 17);
     modalBody.innerHTML = `
       <div class="mg-wrap">
         <p class="mg-desc">${opts.subtitle ?? 'แตะปุ่มหรือกด <strong>[Space]</strong> ให้เข็มสลักตรงแถบสีทอง เพื่อปลดล็อกสลักทั้ง 3 ชั้น!'}</p>
@@ -110,16 +112,16 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
           <span id="hmg-lp-noise">เสียงดังพลาด: 0 / 4</span>
         </div>
         <div class="hmg-pin-row">
-          <span class="hmg-pin" id="hmg-pin-0">🔒 1</span>
-          <span class="hmg-pin" id="hmg-pin-1">🔒 2</span>
-          <span class="hmg-pin" id="hmg-pin-2">🔒 3</span>
+          <span class="hmg-pin" id="hmg-pin-0">${iconLabel('lock', '1', 13)}</span>
+          <span class="hmg-pin" id="hmg-pin-1">${iconLabel('lock', '2', 13)}</span>
+          <span class="hmg-pin" id="hmg-pin-2">${iconLabel('lock', '3', 13)}</span>
         </div>
         <div class="mg-bar-track">
           <div class="mg-bar-zone" id="hmg-lp-zone"></div>
           <div class="mg-bar-cursor" id="hmg-lp-cursor"></div>
         </div>
         <div id="hmg-lp-fb" class="mg-feedback">หมุนลูกบิดอย่างเบามือ...</div>
-        <button id="hmg-lp-btn" type="button" class="primary-btn mg-action-btn">🔑 กดล็อกสลัก! [Space]</button>
+        <button id="hmg-lp-btn" type="button" class="primary-btn mg-action-btn">${iconLabel('key', 'กดล็อกสลัก! [Space]')}</button>
       </div>
     `;
 
@@ -145,14 +147,14 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
         sound.playSwitchClick();
         const badge = document.getElementById(`hmg-pin-${pin}`);
         if (badge) {
-          badge.textContent = `🔓 ${pin + 1}`;
+          badge.innerHTML = iconLabel('unlock', String(pin + 1), 13);
           badge.classList.add('unlocked');
         }
         pin++;
         pinsEl.textContent = `สลักที่ไขแล้ว: ${pin} / 3`;
         if (pin >= 3) {
           sound.playClueChime();
-          fbEl.textContent = '✨ แกร๊ก... กลอนประตูหลุดออกอย่างเงียบเชียบ!';
+          fbEl.innerHTML = iconLabel('check', 'แกร๊ก... กลอนประตูหลุดออกอย่างเงียบเชียบ');
           fbEl.style.color = '#4ade80';
           finishSuccess(420);
           return;
@@ -175,7 +177,7 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
             pin = Math.max(0, pin - 1);
             const resetBadge = document.getElementById(`hmg-pin-${pin}`);
             if (resetBadge) {
-              resetBadge.textContent = `🔒 ${pin + 1}`;
+              resetBadge.innerHTML = iconLabel('lock', String(pin + 1), 13);
               resetBadge.classList.remove('unlocked');
             }
             pinsEl.textContent = `สลักที่ไขแล้ว: ${pin} / 3`;
@@ -214,7 +216,7 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
 
   // ==================== 2. BREATH HIDE (กลั้นหายใจแอบผี) ====================
   if (kind === 'breath_hide') {
-    modalTitle.textContent = opts.title ?? '🤐 กลั้นหายใจซ่อนตัว!';
+    modalTitle.innerHTML = iconLabel('wind', (opts.title ?? 'กลั้นหายใจซ่อนตัว!').replace(/^[^\u0E00-\u0E7FA-Za-z0-9(\["']+/, '').trim(), 17);
     modalBody.innerHTML = `
       <div class="mg-wrap">
         <p class="mg-desc">${opts.subtitle ?? 'กด <strong>[Space]</strong> หรือ <strong>แตะค้างที่ปุ่ม</strong> เฉพาะตอนผีเข้ามาใกล้ — ปล่อยมือตอนปลอดภัยเพื่อสูดอากาศ!'}</p>
@@ -222,9 +224,9 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
           <span id="hmg-bh-time">รอดชีวิตใน: 7.5 วิ</span>
           <span id="hmg-bh-oxy">อากาศ: 100%</span>
         </div>
-        <div id="hmg-bh-state" class="hmg-danger-banner safe">👂 ยังไม่ได้ยินเสียงใกล้ตัว... หายใจได้</div>
+        <div id="hmg-bh-state" class="hmg-danger-banner safe">${iconLabel('wind', 'ยังไม่ได้ยินเสียงใกล้ตัว... หายใจได้')}</div>
         <div class="hmg-oxy-track"><div id="hmg-bh-oxy-fill" class="hmg-oxy-fill"></div></div>
-        <button id="hmg-bh-hold" type="button" class="primary-btn mg-action-btn" style="touch-action:none;user-select:none;-webkit-user-select:none">🤐 กดค้างเพื่อกลั้นหายใจ! [Space]</button>
+        <button id="hmg-bh-hold" type="button" class="primary-btn mg-action-btn" style="touch-action:none;user-select:none;-webkit-user-select:none">${iconLabel('shield', 'กดค้างเพื่อกลั้นหายใจ! [Space]')}</button>
       </div>
     `;
 
@@ -245,7 +247,9 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
     const setHold = (v: boolean) => {
       holding = v;
       holdBtn.classList.toggle('holding', v);
-      holdBtn.textContent = v ? '🤐 กำลังกลั้นหายใจ... (ปล่อยเพื่อสูดอากาศ)' : '🤐 กดค้างเพื่อกลั้นหายใจ! [Space]';
+      holdBtn.innerHTML = v
+        ? iconLabel('shield', 'กำลังกลั้นหายใจ... (ปล่อยเพื่อสูดอากาศ)')
+        : iconLabel('shield', 'กดค้างเพื่อกลั้นหายใจ! [Space]');
     };
 
     holdBtn.addEventListener('contextmenu', (e) => e.preventDefault(), { signal: ac.signal });
@@ -307,14 +311,14 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
 
       if (danger) {
         stateEl.className = 'hmg-danger-banner danger';
-        stateEl.textContent = holding
-          ? '👁️ ผีกำลังหยุดยืนชิดจุดซ่อน! นิ่งไว้...'
-          : '⚠️ อย่าหายใจแรง!! กดค้างกลั้นหายใจเดี๋ยวนี้!';
+        stateEl.innerHTML = holding
+          ? iconLabel('eye', 'ผีกำลังหยุดยืนชิดจุดซ่อน! นิ่งไว้...')
+          : iconLabel('alert', 'อย่าหายใจแรง! กดค้างกลั้นหายใจเดี๋ยวนี้');
         if (!holding) {
           exposure += dt;
           if (exposure > 1.35) {
             sound.playScare();
-            stateEl.textContent = '💀 มันได้ยินเสียงลมหายใจของคุณแล้ว!!';
+            stateEl.innerHTML = iconLabel('alert', 'มันได้ยินเสียงลมหายใจของคุณแล้ว!');
             if (onFail) finishFail(420);
             else finishSuccess(420);
             return;
@@ -324,11 +328,11 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
         }
       } else if (approaching) {
         stateEl.className = 'hmg-danger-banner warn';
-        stateEl.textContent = '👣 เสียงฝีเท้าเย็นเยียบกำลังใกล้เข้ามา... เตรียมกลั้นหายใจ!';
+        stateEl.innerHTML = iconLabel('sprint', 'เสียงฝีเท้าเย็นเยียบกำลังใกล้เข้ามา... เตรียมกลั้นหายใจ');
         exposure = Math.max(0, exposure - dt * 0.8);
       } else {
         stateEl.className = 'hmg-danger-banner safe';
-        stateEl.textContent = '💨 เงียบลงแล้ว — ปล่อยปุ่มเพื่อรีบสูดอากาศ!';
+        stateEl.innerHTML = iconLabel('wind', 'เงียบลงแล้ว — ปล่อยปุ่มเพื่อรีบสูดอากาศ');
         exposure = 0;
       }
 
@@ -337,7 +341,7 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
         if (suffocateTimer > 0.4) {
           sound.playScare();
           stateEl.className = 'hmg-danger-banner danger';
-          stateEl.textContent = '😵 ขาดอากาศหายใจจนสำลักเสียงดัง!!';
+          stateEl.innerHTML = iconLabel('alert', 'ขาดอากาศหายใจจนสำลักเสียงดัง!');
           if (onFail) finishFail(450);
           else finishSuccess(450);
           return;
@@ -354,7 +358,7 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
       if (timeLeft <= 0) {
         sound.playClueChime();
         stateEl.className = 'hmg-danger-banner safe';
-        stateEl.textContent = '✨ เงาผีเดินลับหายไปในความมืดแล้ว!';
+        stateEl.innerHTML = iconLabel('check', 'เงาผีเดินลับหายไปในความมืดแล้ว');
         finishSuccess(450);
         return;
       }
@@ -366,7 +370,7 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
 
   // ==================== 3. TAPE TUNE (จูนความถี่เทป/เครื่องอัดเสียง) ====================
   if (kind === 'tape_tune') {
-    modalTitle.textContent = opts.title ?? '📼 กู้ไฟล์เสียงที่ถูกทำลาย';
+    modalTitle.innerHTML = iconLabel('volume', (opts.title ?? 'กู้ไฟล์เสียงที่ถูกทำลาย').replace(/^[^\u0E00-\u0E7FA-Za-z0-9(\["']+/, '').trim(), 17);
     modalBody.innerHTML = `
       <div class="mg-wrap">
         <p class="mg-desc">${opts.subtitle ?? 'เลื่อนแถบปรับความเร็วเทปให้ตรงโซนสีทองเพื่อขจัดเสียงซ่า (ลากแถบ หรือกด <strong>[A]/[D]</strong>)'}</p>
@@ -431,18 +435,18 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
       const inZone = Math.abs(val - target) <= 10;
       if (inZone) {
         sync = Math.min(100, sync + 32 * dt);
-        fbEl.textContent = '🎙️ จับคลื่นเสียงพูดได้แล้ว! เลี้ยงให้ตรงโซนไว้!';
+        fbEl.innerHTML = iconLabel('volume', 'จับคลื่นเสียงพูดได้แล้ว! เลี้ยงให้ตรงโซนไว้');
         fbEl.style.color = '#4ade80';
       } else {
         sync = Math.max(0, sync - 10 * dt);
-        fbEl.textContent = '📻 ซ่า... คลื่นเสียงขาดหาย รีบขยับแถบตามโซนสีทอง!';
+        fbEl.innerHTML = iconLabel('alert', 'ซ่า... คลื่นเสียงขาดหาย รีบขยับแถบตามโซนสีทอง');
         fbEl.style.color = '#facc15';
       }
       syncEl.textContent = `ความชัดเสียง: ${Math.round(sync)}%`;
 
       if (sync >= 100) {
         sound.playClueChime();
-        fbEl.textContent = '✅ กู้ไฟล์บันทึกเสียงลับสำเร็จ!';
+        fbEl.innerHTML = iconLabel('check', 'กู้ไฟล์บันทึกเสียงลับสำเร็จ');
         finishSuccess(420);
         return;
       }
@@ -454,7 +458,7 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
 
   // ==================== 4. STEALTH SEARCH (คุ้ยค้นหลักฐานเงียบๆ) ====================
   if (kind === 'stealth_search') {
-    modalTitle.textContent = opts.title ?? '🔎 ค้นหาหลักฐานอย่างเงียบกริบ';
+    modalTitle.innerHTML = iconLabel('search', (opts.title ?? 'ค้นหาหลักฐานอย่างเงียบกริบ').replace(/^[^\u0E00-\u0E7FA-Za-z0-9(\["']+/, '').trim(), 17);
     modalBody.innerHTML = `
       <div class="mg-wrap">
         <p class="mg-desc">${opts.subtitle ?? 'กด <strong>ค้าง</strong> เพื่อคุ้ยค้นหลักฐาน — <strong>หยุดมือทันที</strong> เมื่อมีสัญญาณเตือนคนกำลังเดินผ่าน!'}</p>
@@ -462,9 +466,9 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
           <span id="hmg-ss-prog">ความคืบหน้า: 0%</span>
           <span id="hmg-ss-noise">ความระแวง: 0 / 100</span>
         </div>
-        <div id="hmg-ss-alert" class="hmg-danger-banner safe">🤫 เงียบเชียบ — ลงมือค้นหาได้เลย</div>
+        <div id="hmg-ss-alert" class="hmg-danger-banner safe">${iconLabel('shield', 'เงียบเชียบ — ลงมือค้นหาได้เลย')}</div>
         <div class="hmg-oxy-track"><div id="hmg-ss-fill" class="hmg-oxy-fill" style="background:#eab308;width:0%"></div></div>
-        <button id="hmg-ss-btn" type="button" class="primary-btn mg-action-btn">🔎 กดค้างเพื่อค้นหาเงียบๆ [Space]</button>
+        <button id="hmg-ss-btn" type="button" class="primary-btn mg-action-btn">${iconLabel('search', 'กดค้างเพื่อค้นหาเงียบๆ [Space]')}</button>
       </div>
     `;
 
@@ -483,7 +487,9 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
     const setSearch = (v: boolean) => {
       searching = v;
       btn.classList.toggle('holding', v);
-      btn.textContent = v ? '🔎 กำลังรื้อค้น... (ปล่อยเพื่อนิ่งเงียบ)' : '🔎 กดค้างเพื่อค้นหาเงียบๆ [Space]';
+      btn.innerHTML = v
+        ? iconLabel('search', 'กำลังรื้อค้น... (ปล่อยเพื่อนิ่งเงียบ)')
+        : iconLabel('search', 'กดค้างเพื่อค้นหาเงียบๆ [Space]');
     };
 
     btn.addEventListener('pointerdown', (e) => { e.preventDefault(); setSearch(true); }, { signal: ac.signal });
@@ -519,7 +525,7 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
 
       if (alertOn) {
         alertEl.className = 'hmg-danger-banner danger';
-        alertEl.textContent = '👀 ระวัง!! มีคนหันมามอง / เสียงเคลื่อนไหว — หยุดมือเดี๋ยวนี้!';
+        alertEl.innerHTML = iconLabel('eye', 'ระวัง! มีคนหันมามอง / เสียงเคลื่อนไหว — หยุดมือเดี๋ยวนี้');
         if (searching) {
           suspicion = Math.min(100, suspicion + 75 * dt);
         } else {
@@ -527,11 +533,11 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
         }
       } else if (warningSoon) {
         alertEl.className = 'hmg-danger-banner warn';
-        alertEl.textContent = '⏳ ได้ยินเสียงกุกกักใกล้เข้ามา... เตรียมหยุดมือ!';
+        alertEl.innerHTML = iconLabel('alert', 'ได้ยินเสียงกุกกักใกล้เข้ามา... เตรียมหยุดมือ');
         if (searching) progress = Math.min(100, progress + 27 * dt);
       } else {
         alertEl.className = 'hmg-danger-banner safe';
-        alertEl.textContent = '🤫 ทางสะดวก — รีบคุ้ยค้นได้เลย!';
+        alertEl.innerHTML = iconLabel('shield', 'ทางสะดวก — รีบคุ้ยค้นได้เลย');
         if (searching) progress = Math.min(100, progress + 30 * dt);
         suspicion = Math.max(0, suspicion - 18 * dt);
       }
@@ -543,7 +549,7 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
       if (suspicion >= 100) {
         sound.playScare();
         alertEl.className = 'hmg-danger-banner danger';
-        alertEl.textContent = '❗ เผลอทำเสียงดัง! ต้องรีบถอยออกมาก่อน!';
+        alertEl.innerHTML = iconLabel('alert', 'เผลอทำเสียงดัง! ต้องรีบถอยออกมาก่อน');
         if (onFail) finishFail(450);
         else finishSuccess(450);
         return;
@@ -552,7 +558,7 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
       if (progress >= 100) {
         sound.playPickup();
         alertEl.className = 'hmg-danger-banner safe';
-        alertEl.textContent = '✅ เจอสิ่งของสำคัญแล้ว!';
+        alertEl.innerHTML = iconLabel('check', 'เจอสิ่งของสำคัญแล้ว!');
         finishSuccess(420);
         return;
       }
@@ -564,12 +570,12 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
 
   // ==================== 5. FUSE REPAIR (ต่อวงจรตู้ไฟที่ช็อต) ====================
   if (kind === 'fuse_repair') {
-    modalTitle.textContent = opts.title ?? '⚡ ซ่อมแผงวงจรเครื่องปั่นไฟ';
+    modalTitle.innerHTML = iconLabel('bolt', (opts.title ?? 'ซ่อมแผงวงจรเครื่องปั่นไฟ').replace(/^[^\u0E00-\u0E7FA-Za-z0-9(\["']+/, '').trim(), 17);
     const colors = [
-      { id: 'red', label: '🔴 สายไฟหลัก (แดง)', hex: '#ef4444' },
-      { id: 'blue', label: '🔵 สายนิวทรัล (น้ำเงิน)', hex: '#3b82f6' },
-      { id: 'yellow', label: '🟡 สายควบคุม (เหลือง)', hex: '#eab308' },
-      { id: 'green', label: '🟢 สายดิน (เขียว)', hex: '#22c55e' },
+      { id: 'red', label: 'สายไฟหลัก (แดง)', hex: '#ef4444' },
+      { id: 'blue', label: 'สายนิวทรัล (น้ำเงิน)', hex: '#3b82f6' },
+      { id: 'yellow', label: 'สายควบคุม (เหลือง)', hex: '#eab308' },
+      { id: 'green', label: 'สายดิน (เขียว)', hex: '#22c55e' },
     ];
     const shuffledRight = [...colors].sort(() => Math.random() - 0.5);
 
@@ -625,11 +631,11 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
           btn.classList.add('connected');
           selectedLeft = null;
           countEl.textContent = `เชื่อมต่อแล้ว: ${connected} / 4`;
-          fbEl.textContent = '⚡ ต่อติดเรียบร้อย!';
+          fbEl.innerHTML = iconLabel('bolt', 'ต่อติดเรียบร้อย');
           fbEl.style.color = '#4ade80';
           if (connected >= 4) {
             sound.playClueChime();
-            fbEl.textContent = '✨ วงจรจ่ายไฟกลับมาทำงานเต็มระบบแล้ว!';
+            fbEl.innerHTML = iconLabel('check', 'วงจรจ่ายไฟกลับมาทำงานเต็มระบบแล้ว!');
             finishSuccess(420);
           }
         } else {
@@ -638,7 +644,7 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
           selectedLeft = null;
           modalBody.querySelectorAll('.hmg-wire-l').forEach((x) => x.classList.remove('selected'));
           errEl.textContent = `ไฟช็อต: ${shorts}`;
-          fbEl.textContent = '💥 ต่อผิดขั้ว! ไฟช็อตกระตุก!';
+          fbEl.innerHTML = iconLabel('alert', 'ต่อผิดขั้ว! ไฟช็อตกระตุก');
           fbEl.style.color = '#f87171';
         }
       }, { signal: ac.signal });
@@ -648,7 +654,7 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
   }
 
   // ==================== 6. INCENSE RITUAL (จุดธูปตั้งจิต / ปัดเป่าอาคม) ====================
-  modalTitle.textContent = opts.title ?? '🕯️ พิธีตั้งจิตจุดธูปสะกดอาคม';
+  modalTitle.innerHTML = iconLabel('flame', (opts.title ?? 'พิธีตั้งจิตจุดธูปสะกดอาคม').replace(/^[^\u0E00-\u0E7FA-Za-z0-9(\["']+/, '').trim(), 17);
   modalBody.innerHTML = `
     <div class="mg-wrap">
       <p class="mg-desc">${opts.subtitle ?? 'ท่ามกลางลมกรรโชก กด <strong>[Space]</strong> หรือแตะปุ่มตอนเปลวเทียนนิ่งตรงกลางแถบสีทอง เพื่อปักธูปศักดิ์สิทธิ์ให้ครบ 3 ดอก!'}</p>
@@ -657,16 +663,16 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
         <span id="hmg-ir-wind">แรงลม: สงบ</span>
       </div>
       <div class="hmg-pin-row">
-        <span class="hmg-pin" id="hmg-inc-0">🕯️ ดอก 1</span>
-        <span class="hmg-pin" id="hmg-inc-1">🕯️ ดอก 2</span>
-        <span class="hmg-pin" id="hmg-inc-2">🕯️ ดอก 3</span>
+        <span class="hmg-pin" id="hmg-inc-0">${iconLabel('flame', 'ดอก 1', 13)}</span>
+        <span class="hmg-pin" id="hmg-inc-1">${iconLabel('flame', 'ดอก 2', 13)}</span>
+        <span class="hmg-pin" id="hmg-inc-2">${iconLabel('flame', 'ดอก 3', 13)}</span>
       </div>
       <div class="mg-bar-track">
         <div class="mg-bar-zone" id="hmg-ir-zone"></div>
         <div class="mg-bar-cursor" id="hmg-ir-cursor"></div>
       </div>
       <div id="hmg-ir-fb" class="mg-feedback">ประคองจิตให้นิ่ง... รอจังหวะไฟเทียนนิ่งตรงกลาง</div>
-      <button id="hmg-ir-btn" type="button" class="primary-btn mg-action-btn">🔥 จุดและปักธูป! [Space]</button>
+      <button id="hmg-ir-btn" type="button" class="primary-btn mg-action-btn">${iconLabel('flame', 'จุดและปักธูป! [Space]')}</button>
     </div>
   `;
 
@@ -691,14 +697,14 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
       sound.playTempleBell();
       const b = document.getElementById(`hmg-inc-${lit}`);
       if (b) {
-        b.textContent = `🔥 ติดแล้ว ${lit + 1}`;
+        b.innerHTML = iconLabel('check', `ติดแล้ว ${lit + 1}`, 13);
         b.classList.add('unlocked');
       }
       lit++;
       litEl.textContent = `ปักธูปแล้ว: ${lit} / 3 ดอก`;
       if (lit >= 3) {
         sound.playClueChime();
-        fbEl.textContent = '✨ ควันธูปลอยนิ่งเป็นเส้นตรง อาคมมืดเริ่มเสื่อมสลาย!';
+        fbEl.innerHTML = iconLabel('check', 'ควันธูปลอยนิ่งเป็นเส้นตรง อาคมมืดเริ่มเสื่อมสลาย!');
         fbEl.style.color = '#4ade80';
         finishSuccess(450);
         return;
@@ -709,7 +715,7 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
       fbEl.style.color = '#fde047';
     } else {
       sound.playDoorCreak();
-      fbEl.textContent = '💨 ลมพัดเปลวเทียนวูบ! กดให้ตรงจุดทอง';
+      fbEl.innerHTML = iconLabel('wind', 'ลมพัดเปลวเทียนวูบ! กดให้ตรงจุดทอง');
       fbEl.style.color = '#f87171';
     }
   };
@@ -731,7 +737,7 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     const gust = Math.sin(now * 0.004) > 0.55;
-    windEl.textContent = gust ? 'แรงลม: 💨 กระโชกแรง' : 'แรงลม: สงบ';
+    windEl.innerHTML = gust ? iconLabel('wind', 'แรงลม: กระโชกแรง', 13) : 'แรงลม: สงบ';
     pos += dir * (74 + lit * 22 + (gust ? 36 : 0)) * dt;
     if (pos >= 96) { pos = 96; dir = -1; }
     else if (pos <= 4) { pos = 4; dir = 1; }

@@ -124,7 +124,7 @@ export const CH2_ITEMS: Record<string, ItemDef> = {
     id: 'camera',
     name: 'กล้องมือถือเก็บหลักฐาน',
     icon: '',
-    description: 'กดใช้งานหรือปุ่ม [C] / 📷 เพื่อถ่ายรูปสิ่งลี้ลับและหลักฐานยืนยันให้ชาวบ้านเชื่อ!',
+    description: 'กดใช้งานหรือปุ่ม [C] ถ่ายรูปเพื่อบันทึกสิ่งลี้ลับและหลักฐานยืนยันให้ชาวบ้านเชื่อ!',
     usable: true,
     consumable: false,
   },

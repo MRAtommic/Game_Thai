@@ -346,7 +346,7 @@ body,
 /* Toast */
 #toast-container {
   position: fixed;
-  top: 86px;
+  top: 158px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 35;
@@ -442,7 +442,7 @@ body,
 
 #chase-banner {
   position: fixed;
-  top: 76px;
+  top: 150px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 38;
@@ -1369,7 +1369,7 @@ body,
   #chase-banner,
   #drunk-banner,
   #toast-container {
-    top: 58px;
+    top: 78px;
     font-size: 0.78rem;
   }
   #chase-banner,
@@ -2338,9 +2338,40 @@ body.sub-large .choice-btn { font-size: 1.04rem; padding: 10px 14px; }
 
 .hud-extra {
   display: inline-flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  white-space: nowrap;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
+}
+
+.ui-icon-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.inv-slot-row,
+.secondary-btn,
+.primary-btn,
+.choice-btn,
+.hmg-pin {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.inv-slot-row {
+  padding: 6px 11px;
+  height: 44px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.choice-btn {
+  justify-content: flex-start;
+  text-align: left;
 }
 
 .touch-btn {
