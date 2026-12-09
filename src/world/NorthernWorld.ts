@@ -196,6 +196,8 @@ export class NorthernWorld {
     this.extCuller.captureStaticContainer(
       this.outdoorGroup,
       new Set<THREE.Object3D>([
+        this.playerMesh,
+        this.ridingBikeGroup,
         this.skyBackdrop,
         this.sunMesh,
         this.moonMesh,

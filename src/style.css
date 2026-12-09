@@ -1994,8 +1994,8 @@ body.ui-transparent .touch-btn:active {
   position: absolute;
   top: 0;
   bottom: 0;
-  background: linear-gradient(180deg, #facc15, #ea580c);
-  opacity: 0.85;
+  background: linear-gradient(180deg, #d0a65e, #8a5a1e);
+  opacity: 0.88;
 }
 
 .mg-bar-cursor {
@@ -2042,19 +2042,19 @@ body.ui-transparent .touch-btn:active {
 }
 
 .mg-slot.is-enemy {
-  background: rgba(153, 27, 27, 0.85);
-  border-color: #f87171;
+  background: rgba(88, 18, 22, 0.88);
+  border-color: rgba(184, 59, 59, 0.78);
 }
 
 .mg-slot.is-civ {
-  background: rgba(21, 128, 61, 0.72);
-  border-color: #4ade80;
+  background: rgba(22, 48, 34, 0.78);
+  border-color: rgba(103, 156, 119, 0.65);
 }
 
 .mg-key.lit {
-  background: linear-gradient(180deg, #eab308, #b45309);
+  background: linear-gradient(180deg, #d0a65e, #8a5a1e);
   color: #1c100a;
-  transform: scale(1.06);
+  transform: scale(1.04);
 }
 
 .mg-hub-grid {
@@ -2076,15 +2076,15 @@ body.ui-transparent .touch-btn:active {
   border-radius: 4px;
   font-weight: 700;
   font-size: 0.88rem;
-  background: rgba(15, 23, 42, 0.85);
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  color: #cbd5e1;
+  background: rgba(11, 14, 24, 0.88);
+  border: 1px solid rgba(208, 166, 94, 0.28);
+  color: #d6cbb5;
 }
 
 .hmg-pin.unlocked {
-  background: rgba(21, 128, 61, 0.45);
-  border-color: #4ade80;
-  color: #bbf7d0;
+  background: rgba(22, 48, 34, 0.68);
+  border-color: rgba(103, 156, 119, 0.65);
+  color: #cce3d3;
 }
 
 .hmg-danger-banner {
@@ -2097,36 +2097,36 @@ body.ui-transparent .touch-btn:active {
 }
 
 .hmg-danger-banner.safe {
-  background: rgba(20, 83, 45, 0.45);
-  border: 1px solid #4ade80;
-  color: #bbf7d0;
+  background: rgba(22, 48, 34, 0.72);
+  border: 1px solid rgba(103, 156, 119, 0.55);
+  color: #cce3d3;
 }
 
 .hmg-danger-banner.warn {
-  background: rgba(133, 77, 14, 0.55);
-  border: 1px solid #facc15;
-  color: #fef08a;
+  background: rgba(68, 46, 18, 0.75);
+  border: 1px solid rgba(208, 166, 94, 0.6);
+  color: #f3dfb8;
 }
 
 .hmg-danger-banner.danger {
-  background: rgba(153, 27, 27, 0.72);
-  border: 1px solid #f87171;
-  color: #fee2e2;
+  background: rgba(74, 14, 18, 0.85);
+  border: 1px solid rgba(184, 59, 59, 0.75);
+  color: #f5c2c2;
   animation: pulseHorror 0.55s infinite ease-in-out;
 }
 
 .hmg-oxy-track {
-  height: 16px;
-  background: #0f172a;
-  border-radius: 99px;
+  height: 14px;
+  background: #0b0e18;
+  border-radius: 4px;
   overflow: hidden;
-  border: 1px solid rgba(148, 163, 184, 0.35);
+  border: 1px solid rgba(208, 166, 94, 0.35);
 }
 
 .hmg-oxy-fill {
   height: 100%;
   width: 100%;
-  background: #38bdf8;
+  background: #679c77;
   transition: width 0.06s linear;
 }
 
