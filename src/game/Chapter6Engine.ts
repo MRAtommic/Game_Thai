@@ -1265,7 +1265,7 @@ export class Chapter6Engine extends BaseChapterEngine {
                   : 'ผีปอบถูกสะกดลงหม้อดินเรียบร้อย แต่การสืบสวนหรือชี้ตัวยังมีจุดตกหล่น (ลองตรวจเรือนหมอธรรม เก็บหลักฐานอย่างน้อย 3/4 จุด และชี้ตัวให้ถูกเพื่อปลดล็อก True Ending)'
               }</p>
               ${rank.summaryHtml}
-              <div class="modal-actions" style="justify-content:center">
+              <div class="modal-actions modal-actions-center">
                 <button type="button" id="ch6-replay" class="menu-start-btn">เล่นใหม่ (สุ่มคนร้ายใหม่)</button>
                 <button type="button" id="ch6-exit" class="menu-link-btn">กลับหน้าหลัก</button>
               </div>

@@ -144,7 +144,7 @@ export function launchKeypadModal(
   host.openModal(
     title,
     `
-    <p class="modal-muted modal-lead" style="text-align:center">${subtitle}</p>
+    <p class="modal-muted modal-lead modal-center-lead">${subtitle}</p>
     <div class="keypad-display" id="kp-disp">---</div>
     <div class="keypad-grid">
       ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 'C', 0, 'ตกลง']

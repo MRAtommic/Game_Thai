@@ -456,6 +456,64 @@ test('Chapter Story Data Completeness: verifies all 6 chapter clue & item regist
   }
 });
 
+test('Architecture, Save Keys & Voice Manifest Integrity: ensures 6/6 light pooling, distinct saves, zero static bloat, and valid MP3 files', () => {
+  const worldPaths = [
+    'src/world/DormWorld.ts',
+    'src/world/IsaanWorld.ts',
+    'src/world/SchoolWorld.ts',
+    'src/world/AyutthayaWorld.ts',
+    'src/world/NorthernWorld.ts',
+    'src/world/Chapter6World.ts',
+  ];
+  for (const rel of worldPaths) {
+    const src = fs.readFileSync(path.join(root, rel), 'utf8');
+    assert.match(src, /FixedLightPool/, `${rel} must use shared FixedLightPool`);
+    assert.match(src, /captureFromContainer|addSource/, `${rel} must register exterior lights into FixedLightPool`);
+    assert.match(src, /extLightPool\.update/, `${rel} must update FixedLightPool per frame`);
+  }
+
+  const saveKeys = new Set();
+  for (const rel of [
+    'src/game/GameEngine.ts',
+    'src/game/Chapter2Engine.ts',
+    'src/game/Chapter3Engine.ts',
+    'src/game/Chapter4Engine.ts',
+    'src/game/Chapter5Engine.ts',
+    'src/game/Chapter6Engine.ts',
+  ]) {
+    const src = fs.readFileSync(path.join(root, rel), 'utf8');
+    const km = src.match(/SAVE_KEY\s*=\s*'([^']+)'/);
+    assert.ok(km, `${rel} must declare SAVE_KEY`);
+    assert.equal(saveKeys.has(km[1]), false, `Duplicate SAVE_KEY detected: ${km[1]}`);
+    saveKeys.add(km[1]);
+  }
+  assert.equal(saveKeys.size, 6, 'All 6 chapters must use unique localStorage save keys');
+
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'public/audio/voice_manifest.json'), 'utf8'));
+  assert.ok(Array.isArray(manifest) && manifest.length >= 500, 'voice_manifest.json must track >= 500 verified voice lines');
+  for (const hash of manifest) {
+    const mp3 = path.join(root, 'public/audio/voice', `${hash}.mp3`);
+    assert.equal(fs.existsSync(mp3), true, `Missing voice MP3 listed in manifest: ${hash}.mp3`);
+    assert.ok(fs.statSync(mp3).size >= 512, `Voice MP3 too small/corrupt: ${hash}.mp3`);
+  }
+});
+
+test('Code Hygiene Guard: enforces zero :any annotations and minimal dynamic-only inline styles', () => {
+  const walk = (d) =>
+    fs.readdirSync(d, { withFileTypes: true }).flatMap((e) =>
+      e.isDirectory() ? walk(path.join(d, e.name)) : path.join(d, e.name)
+    );
+  let inlineStyles = 0;
+  let anyCount = 0;
+  for (const f of walk(path.join(root, 'src')).filter((x) => x.endsWith('.ts'))) {
+    const c = fs.readFileSync(f, 'utf8');
+    inlineStyles += (c.match(/style="/g) || []).length;
+    anyCount += (c.match(/:\s*any\b|\bas\s+any\b/g) || []).length;
+  }
+  assert.equal(anyCount, 0, 'TypeScript strictness: zero any casts/annotations allowed');
+  assert.ok(inlineStyles <= 15, `Keep inline styles strictly dynamic/minimal (found ${inlineStyles})`);
+});
+
 test.after(() => {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });

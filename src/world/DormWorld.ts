@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { PostBloomRenderer } from './PostBloom';
-import { HorizontalBandCuller } from './FixedLightPool';
+import { FixedLightPool, HorizontalBandCuller } from './FixedLightPool';
 import { apply2DBillboardMotion, attachWebGLContextGuards, disposeObject3DTree, setBillboardFacingUV } from './WorldPolish';
 import { FloorIndex, RoomId, TimePeriod, WeatherType } from '../types';
 import { getQualityPreset } from '../ui/SettingsMenu';
@@ -89,8 +89,7 @@ export class DormWorld {
 
   private exteriorGroup: THREE.Group;
   private extCuller!: HorizontalBandCuller;
-  private virtualExtLights: { src: THREE.PointLight; wx: number; wy: number; wz: number }[] = [];
-  private extPoolLights: THREE.PointLight[] = [];
+  private extLightPool!: FixedLightPool;
   private roomPoolLights: THREE.PointLight[] = [];
   private boxMatCache = new Map<string, THREE.MeshStandardMaterial>();
   private skyColorScratch = new THREE.Color('#070b16');
@@ -364,27 +363,16 @@ export class DormWorld {
       this.addBox.bind(this)
     );
 
-    // Detach static exterior/room PointLights into virtual descriptors and drive fixed GPU light pools
-    // so Three.js WebGL shaders keep a constant small NUM_POINT_LIGHTS without mid-game recompile stalls!
-    this.exteriorGroup.updateMatrixWorld(true);
-    const wp = new THREE.Vector3();
-    const toDetach: THREE.PointLight[] = [];
-    this.exteriorGroup.traverse((obj) => {
-      if (obj instanceof THREE.PointLight) toDetach.push(obj);
-    });
-    for (const pl of toDetach) {
-      pl.getWorldPosition(wp);
-      this.virtualExtLights.push({ src: pl, wx: wp.x, wy: wp.y, wz: wp.z });
-      pl.parent?.remove(pl);
-    }
+    // Capture static exterior PointLights into shared FixedLightPool (8 hardware lights)
+    // and keep roomPoolLights fixed at 2 so Three.js WebGL shaders never recompile mid-game.
+    this.extLightPool = new FixedLightPool(this.scene, 8);
+    this.extLightPool.captureFromContainer(
+      this.exteriorGroup,
+      new Set([this.spiritCandleLight, this.noodleLight, this.isaanLight])
+    );
     this.roomLights.forEach((rl) => {
       rl.light.parent?.remove(rl.light);
     });
-    for (let i = 0; i < 8; i++) {
-      const p = new THREE.PointLight('#ffffff', 0, 14, 1.1);
-      this.scene.add(p);
-      this.extPoolLights.push(p);
-    }
     for (let i = 0; i < 2; i++) {
       const rp = new THREE.PointLight('#ffffff', 0, 14, 1.1);
       this.scene.add(rp);
@@ -2897,36 +2885,8 @@ export class DormWorld {
     }
 
     // Update fixed 8-light exterior pool with nearest active street/shop lights around playerX
-    // and fade outer edge softly (18m..24m) so walking never pops lights on or off abruptly.
     this.spiritCandleLight.intensity = 1.35 + Math.sin(this.animClock * 2.8) * 0.1;
-    let extSlot = 0;
-    if (currentRoom === 'outside') {
-      const maxRange = 24;
-      const picked: { dist: number; item: DormWorld['virtualExtLights'][number] }[] = [];
-      for (let i = 0; i < this.virtualExtLights.length; i++) {
-        const item = this.virtualExtLights[i];
-        if (item.src.intensity <= 0.01) continue;
-        const d = Math.abs(item.wx - playerX);
-        if (d > maxRange) continue;
-        picked.push({ dist: d, item });
-      }
-      picked.sort((a, b) => a.dist - b.dist);
-      const count = Math.min(picked.length, this.extPoolLights.length);
-      for (let i = 0; i < count; i++) {
-        const { dist, item } = picked[i];
-        const { src, wx, wy, wz } = item;
-        const edgeFade = THREE.MathUtils.clamp((maxRange - dist) / 6.0, 0, 1);
-        const dst = this.extPoolLights[extSlot++];
-        dst.color.copy(src.color);
-        dst.position.set(wx, wy, wz);
-        dst.intensity = src.intensity * edgeFade;
-        dst.distance = src.distance;
-        dst.decay = src.decay;
-      }
-    }
-    while (extSlot < this.extPoolLights.length) {
-      this.extPoolLights[extSlot++].intensity = 0;
-    }
+    this.extLightPool.update(playerX, currentRoom === 'outside' ? 1 : 0, this.animClock, 24);
     this.updateWeatherFX(dt, weather);
 
     // Render Player 3D Pistol, Zombies & Gunshot FX in Drunk Hallucination Mode

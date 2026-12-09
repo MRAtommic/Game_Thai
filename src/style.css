@@ -2652,3 +2652,13 @@ body.sub-large .choice-btn { font-size: 1.04rem; padding: 10px 14px; }
 .modal-gold-txt {
   color: #d0a65e;
 }
+
+.modal-actions-center {
+  justify-content: center;
+}
+
+.hmg-hold-btn {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}

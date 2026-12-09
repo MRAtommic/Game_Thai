@@ -319,7 +319,7 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
         </div>
         <div id="hmg-bh-state" class="hmg-danger-banner safe">${iconLabel('wind', 'ยังไม่ได้ยินเสียงใกล้ตัว... หายใจได้')}</div>
         <div class="hmg-oxy-track"><div id="hmg-bh-oxy-fill" class="hmg-oxy-fill"></div></div>
-        <button id="hmg-bh-hold" type="button" class="primary-btn mg-action-btn" style="touch-action:none;user-select:none;-webkit-user-select:none">${iconLabel('shield', 'กดค้างเพื่อกลั้นหายใจ [Space]')}</button>
+        <button id="hmg-bh-hold" type="button" class="primary-btn mg-action-btn hmg-hold-btn">${iconLabel('shield', 'กดค้างเพื่อกลั้นหายใจ [Space]')}</button>
       </div>
     `;
 

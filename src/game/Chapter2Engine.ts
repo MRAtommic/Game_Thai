@@ -12,6 +12,7 @@ import { renderSharedInventoryBar } from '../ui/InventoryBar';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
 import { buildPhotoAlbumHtml, hydratePhotoAlbumCanvases } from '../ui/PhotoEvidenceModal';
 import { BaseChapterEngine } from './BaseChapterEngine';
+import { launchIsaanFishingMiniGame, openCh2HuntVictoryModal, openJeTanStoreModal } from './Chapter2MiniGames';
 import {
   buildEndingModalHtml,
   buildMapModalHtml,
@@ -2560,87 +2561,35 @@ export class Chapter2Engine extends BaseChapterEngine {
       });
       return;
     }
-    this.sound.playUIClick();
-    this.openModal(
-      'ท่าน้ำหนองน้ำบ้านทุ่ง — ตกปลาช่อนไปฝากแม่คำ',
-      `
-      <p class="modal-lead">ลุงชาวบ้านบนท่าน้ำชวนหนุ่มลองเหวี่ยงเบ็ดตกปลาช่อนตัวโตกลับไปให้แม่ทำต้มยำมื้อเย็น กดวัดเบ็ดตอนทุ่นเลื่อนตรงเงาปลา:</p>
-      <div class="hmg-canvas-frame modal-canvas-gap">
-        <canvas id="fish-canvas" class="hmg-canvas" width="380" height="128"></canvas>
-      </div>
-      <button id="btn-pull-fish" class="primary-btn modal-btn-full">${iconLabel('hook', 'วัดเบ็ด / ดึงแหจับปลา!')}</button>
-      `
-    );
-    const canvas = document.getElementById('fish-canvas') as HTMLCanvasElement;
-    const ctx = canvas.getContext('2d')!;
-    let pos = 12;
-    let dir = 1;
-    let lastT = performance.now();
-    let rafFish = 0;
-    const stepFish = (now: number) => {
-      if (!this.modalOpen) return;
-      const dt = Math.min(0.05, (now - lastT) / 1000);
-      lastT = now;
-      pos += dir * 130 * dt;
-      if (pos >= 92) {
-        pos = 92;
-        dir = -1;
-      } else if (pos <= 8) {
-        pos = 8;
-        dir = 1;
+    launchIsaanFishingMiniGame(
+      {
+        sound: this.sound,
+        modalBody: this.modalBody,
+        isModalOpen: () => this.modalOpen,
+        openModal: (t, h) => this.openModal(t, h),
+        closeModal: () => this.closeModal(),
+        setCleanup: (fn) => {
+          this.miniGameCleanup = fn;
+        },
+      },
+      (perfect) => {
+        this.state.flags.caughtPondFishDay1 = true;
+        this.addItem('fresh_fish');
+        this.playCutscene('cast_net_fishing', () => {
+          this.startDialogue([
+            {
+              speaker: 'หนุ่ม',
+              role: 'บนท่าน้ำไม้หนองน้ำบ้านทุ่ง',
+              portrait: 'player',
+              text: perfect
+                ? 'เย้!! วัดเบ็ดจังหวะเป๊ะ ได้ "ปลาช่อนนา" ตัวเบ้อเริ่มเลย! เอาไปฝากแม่คำเฮ็ดต้มยำปลาแซ่บๆ มื้อแลงนี้แน่นอน!'
+                : 'ฮึบ! เกือบหลุดมือแต่ลุงชาวบ้านช่วยหว่านแหช้อนขึ้นมาได้ทัน! ได้ "ปลาช่อนสดหนองน้ำ" ตัวโตฝากแม่คำแล้ว!',
+            },
+          ]);
+        });
+        this.saveGame();
       }
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      const pg = ctx.createLinearGradient(0, 0, 0, canvas.height);
-      pg.addColorStop(0, '#101815');
-      pg.addColorStop(1, '#080c0b');
-      ctx.fillStyle = pg;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = 'rgba(141, 168, 137, 0.16)';
-      ctx.fillRect(142, 18, 96, 92);
-      // Snakehead fish shadow
-      ctx.fillStyle = '#2f4538';
-      ctx.beginPath();
-      ctx.ellipse(190, 84, 34, 12, 0, 0, Math.PI * 2);
-      ctx.fill();
-      // Moving bobber
-      const bx = (pos / 100) * canvas.width;
-      ctx.strokeStyle = '#9e8f77';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.moveTo(bx, 0);
-      ctx.lineTo(bx, 54);
-      ctx.stroke();
-      ctx.fillStyle = '#b84a4a';
-      ctx.beginPath();
-      ctx.arc(bx, 56, 8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#dcd2be';
-      ctx.beginPath();
-      ctx.arc(bx, 52, 4, 0, Math.PI * 2);
-      ctx.fill();
-      rafFish = requestAnimationFrame(stepFish);
-    };
-    rafFish = requestAnimationFrame(stepFish);
-    document.getElementById('btn-pull-fish')?.addEventListener('click', () => {
-      cancelAnimationFrame(rafFish);
-      this.sound.playPickup();
-      this.state.flags.caughtPondFishDay1 = true;
-      this.addItem('fresh_fish');
-      this.closeModal();
-      this.playCutscene('cast_net_fishing', () => {
-        this.startDialogue([
-          {
-            speaker: 'หนุ่ม',
-            role: 'บนท่าน้ำไม้หนองน้ำบ้านทุ่ง',
-            portrait: 'player',
-            text: pos >= 34 && pos <= 64
-              ? 'เย้!! วัดเบ็ดจังหวะเป๊ะ ได้ "ปลาช่อนนา" ตัวเบ้อเริ่มเลย! เอาไปฝากแม่คำเฮ็ดต้มยำปลาแซ่บๆ มื้อแลงนี้แน่นอน!'
-              : 'ฮึบ! เกือบหลุดมือแต่ลุงชาวบ้านช่วยหว่านแหช้อนขึ้นมาได้ทัน! ได้ "ปลาช่อนสดหนองน้ำ" ตัวโตฝากแม่คำแล้ว!',
-          },
-        ]);
-      });
-      this.saveGame();
-    });
+    );
   }
 
   private interactTempleFair(): void {
@@ -2852,24 +2801,19 @@ export class Chapter2Engine extends BaseChapterEngine {
       this.showToast('ร้านชำเจ๊แตนปิดประตูล็อกแม่กุญแจแน่นหนาหลังสองทุ่ม! รีบหาจุดปลอดภัยหรือรอเช้า', true);
       return;
     }
-    const baht = this.state.baht ?? 120;
-    this.sound.playUIClick();
-    this.openModal(
-      `ร้านชำเจ๊แตน & ตู้บุญเติม (เงินติดตัว: ${baht} ฿)`,
-      `
-      <p class="modal-lead">เจ๊แตนยิ้มต้อนรับหน้าร้าน: "เอาหยังล่ะหนุ่ม? มีทั้งถ่านไฟฉายตรากบ ยาดม และน้ำแดงเย็นๆ!"</p>
-      <div class="modal-stack">
-        <button class="primary-btn" data-buy="battery_cell" data-price="30">${iconLabel('battery', 'ถ่านไฟฉายตรากบ (30 ฿) — ฟื้นแบตไฟฉาย +85%')}</button>
-        <button class="secondary-btn" data-buy="inhaler" data-price="25">${iconLabel('wind', 'ยาดมสมุนไพร (25 ฿) — เรียกสติ +35%')}</button>
-        <button class="secondary-btn" data-buy="red_soda" data-price="20">${iconLabel('water', 'น้ำแดงเย็น (20 ฿) — ฟื้นสติ +30% &amp; กำลังวิ่งเต็ม 100%')}</button>
-      </div>
-      <p class="modal-muted">ทิป: จับปลาช่อนหนองน้ำมาขายป้าบัวที่ตลาดได้ตัวละ +60 ฿ หรือชาร์จแบตไฟฉายฟรีตอนนอนบนเรือน</p>
-      `
-    );
-    this.modalBody.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const itemId = btn.dataset.buy!;
-        const price = Number(btn.dataset.price);
+    openJeTanStoreModal(
+      {
+        sound: this.sound,
+        modalBody: this.modalBody,
+        isModalOpen: () => this.modalOpen,
+        openModal: (t, h) => this.openModal(t, h),
+        closeModal: () => this.closeModal(),
+        setCleanup: (fn) => {
+          this.miniGameCleanup = fn;
+        },
+      },
+      this.state.baht ?? 120,
+      (itemId, price) => {
         const cur = this.state.baht ?? 120;
         if (cur < price) {
           this.showToast(`เงินไม่พอ (ต้องใช้ ${price} ฿ — ตกปลาหนองน้ำขายป้าบัวได้ +60 ฿)`, true);
@@ -2890,8 +2834,8 @@ export class Chapter2Engine extends BaseChapterEngine {
         this.closeModal();
         this.updateHUD();
         this.saveGame();
-      });
-    });
+      }
+    );
   }
 
   private interactMorningMonk(): void {
@@ -3255,27 +3199,22 @@ export class Chapter2Engine extends BaseChapterEngine {
   }
 
   private showHuntVictoryModal(): void {
-    this.openModal(
-      'ล่ากระสือสำเร็จครบ 5 ระลอก',
-      `
-      <div class="rules-list modal-center-lead">
-        <p class="modal-ending-sub">คุณใช้ปืนลูกซองปราบฝูงผีกระสือกลางทุ่งอีสานจนสิ้นซาก!</p>
-        <p>สติคงเหลือ: <strong>${Math.round(this.state.sanity)}%</strong> • กระสุนคงเหลือ: <strong>${this.shotgunMag + this.shotgunReserve} นัด</strong></p>
-        <div class="modal-actions" style="justify-content:center">
-          <button type="button" id="hunt-replay-btn" class="menu-start-btn">ล่าอีกรอบ</button>
-          <button type="button" id="hunt-exit-btn" class="menu-link-btn">กลับหน้าหลัก</button>
-        </div>
-      </div>
-    `
+    openCh2HuntVictoryModal(
+      {
+        sound: this.sound,
+        modalBody: this.modalBody,
+        isModalOpen: () => this.modalOpen,
+        openModal: (t, h) => this.openModal(t, h),
+        closeModal: () => this.closeModal(),
+        setCleanup: (fn) => {
+          this.miniGameCleanup = fn;
+        },
+      },
+      this.state.sanity,
+      this.shotgunMag + this.shotgunReserve,
+      () => this.startKrasueHuntMode(),
+      () => this.onExitToMenu()
     );
-    document.getElementById('hunt-replay-btn')?.addEventListener('click', () => {
-      this.closeModal();
-      this.startKrasueHuntMode();
-    });
-    document.getElementById('hunt-exit-btn')?.addEventListener('click', () => {
-      this.closeModal();
-      this.onExitToMenu();
-    });
   }
 
   protected override showToast(msg: string, horror = false): void {

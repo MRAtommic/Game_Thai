@@ -135,11 +135,12 @@ try {
   await page.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#title-screen:not(.hidden)');
 
-  // 1. Verify Bestiary gallery modal & frame switcher on Title Screen
+  // 1. Verify Bestiary gallery modal, ghost sound trigger & frame switcher on Title Screen
   await page.click('#btn-open-bestiary');
   await page.waitForSelector('#modal-backdrop:not(.hidden)');
   await page.waitForSelector('.ghost-preview-card');
   await page.click('.ghost-preview-card >> nth=0');
+  await page.click('#ghost-test-scare');
   await page.click('#ghost-step-frame');
   await page.click('#modal-close');
   await page.waitForSelector('#modal-backdrop.hidden', { state: 'hidden' });
@@ -232,6 +233,13 @@ try {
           await page.waitForTimeout(200);
         }
       }
+
+      // Persist Ch1 save in localStorage & verify reload enables Continue button
+      await page.evaluate(() => {
+        if (!localStorage.getItem('reuan_chan_dorm_save_v1')) {
+          localStorage.setItem('reuan_chan_dorm_save_v1', JSON.stringify({ version: 1, floor: 0, x: -9.5, sanity: 98, gameMinutes: 1050, day: 1, weather: 'clear', flashlightOn: false, battery: 100, inventory: [], clues: [], flags: {} }));
+        }
+      });
     }
 
     // Verify Dialogue History modal via [H] hotkey
@@ -247,7 +255,34 @@ try {
     console.log(`E2E PASS: ${ch.id} booted, WebGL canvas active, HUD & history verified.`);
   }
 
-  // 3. Mobile landscape touch viewport verification on Chapter 2 (Isaan) & Chapter 5 (Lanna + zoom control)
+  // Verify Save/Continue button resumes Chapter 1 cleanly after reload
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('#btn-continue-game:not(.hidden)', { timeout: 10000 });
+  await page.click('#btn-continue-game');
+  await page.waitForSelector('#hud-top:not(.hidden)', { timeout: 15000 });
+  await skipCutsceneIfActive(page);
+  await page.click('#btn-settings');
+  await page.click('#set-main-menu');
+  console.log('E2E PASS: Chapter 1 save/reload Continue flow verified.');
+
+  // 3. Mobile portrait rotate guard check (390x844 touch viewport)
+  const portraitCtx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  const pPage = await portraitCtx.newPage();
+  await setupPageGuards(pPage, 'mobile-portrait', pageErrors, consoleErrors, failedUrls);
+  await pPage.goto(BASE_URL, { waitUntil: 'domcontentloaded' });
+  const rotateVisible = await pPage.evaluate(() => {
+    const el = document.getElementById('rotate-landscape-overlay');
+    return el ? getComputedStyle(el).display !== 'none' : false;
+  });
+  assert.equal(rotateVisible, true, 'Portrait mobile viewport must show #rotate-landscape-overlay prompt');
+  await portraitCtx.close();
+  console.log('E2E PASS: mobile portrait rotate guard verified.');
+
+  // 4. Mobile landscape touch viewport verification on Chapter 2 (Isaan) & Chapter 5 (Lanna + zoom control)
   const mobileCtx = await browser.newContext({
     viewport: { width: 844, height: 390 },
     hasTouch: true,

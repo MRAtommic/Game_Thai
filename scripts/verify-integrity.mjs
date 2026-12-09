@@ -10,6 +10,7 @@ const filesToCheck = [
   'src/main.ts',
   'src/game/BaseChapterEngine.ts',
   'src/game/Chapter1MiniGames.ts',
+  'src/game/Chapter2MiniGames.ts',
   'src/game/SharedModalBuilders.ts',
   'src/game/GameEngine.ts',
   'src/game/Chapter2Engine.ts',
@@ -80,8 +81,8 @@ for (const rel of worldFiles) {
   if (!src.includes('disposeObject3DTree')) {
     errors.push(`[WEBGL] ${rel} must call disposeObject3DTree on cleanup`);
   }
-  if (!src.includes('FixedLightPool') && !src.includes('extPoolLights')) {
-    errors.push(`[WEBGL] ${rel} must pool PointLights for mobile GPU compatibility`);
+  if (!src.includes('FixedLightPool')) {
+    errors.push(`[WEBGL] ${rel} must use shared FixedLightPool for mobile GPU compatibility`);
   }
   if (/playerMesh\.scale\.x\s*=\s*-?facing|playerMesh\.scale\.x\s*=.*-1/.test(src)) {
     errors.push(`[WEBGL] ${rel} must flip playerMesh via UV instead of negative scale.x`);
