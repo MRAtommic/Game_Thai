@@ -1032,7 +1032,7 @@ export function createGeneratorSignTexture(): THREE.CanvasTexture {
   ctx.font = 'bold 20px "IBM Plex Sans Thai", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('⚡ ห้องเครื่องปั่นไฟหอพัก', 145, 30, 260);
+  ctx.fillText('ห้องเครื่องปั่นไฟหอพัก', 145, 30, 260);
   ctx.font = 'bold 13px "IBM Plex Sans Thai", sans-serif';
   ctx.fillText('ช่างตง ประจำซอย 9 • อันตรายไฟแรงสูง', 145, 55, 260);
   return toTex(c);

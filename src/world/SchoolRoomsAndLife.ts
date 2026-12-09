@@ -663,7 +663,7 @@ export function buildCampusGroundProps(
   addBox(exteriorGroup, 10.2, 0.9, 2.82, '#0284c7', 67, 0.45, -1.64, 0.5); // blue tile wainscot
   const restSign = new THREE.Mesh(
     new THREE.PlaneGeometry(4.8, 1.0),
-    new THREE.MeshBasicMaterial({ map: createSchoolSignTexture('ห้องน้ำนักเรียน (นอกอาคาร)', 'ชาย ♂  |  หญิง ♀  (เข้าหลบภัยได้)', '#0369a1', '#0c4a6e', '#bae6fd') })
+    new THREE.MeshBasicMaterial({ map: createSchoolSignTexture('ห้องน้ำนักเรียน (นอกอาคาร)', 'ชาย  |  หญิง  (เข้าหลบภัยได้)', '#1c2430', '#0c1018', '#dcd2be') })
   );
   restSign.position.set(67, 2.85, -0.2);
   exteriorGroup.add(restSign);

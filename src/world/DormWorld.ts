@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PostBloomRenderer } from './PostBloom';
 import { HorizontalBandCuller } from './FixedLightPool';
-import { apply2DBillboardMotion } from './WorldPolish';
+import { apply2DBillboardMotion, attachWebGLContextGuards, disposeObject3DTree } from './WorldPolish';
 import { FloorIndex, RoomId, TimePeriod, WeatherType } from '../types';
 import { getQualityPreset } from '../ui/SettingsMenu';
 import { buildRealisticCar, buildRealisticMotorcycle } from './VehicleModels';
@@ -219,6 +219,10 @@ export class DormWorld {
     this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.16, 0.3, 0.96, 'ch1');
     this.resize();
     window.addEventListener('reuan-quality-changed', this.applyGraphicsQuality);
+    this.cleanupContextGuards = attachWebGLContextGuards(canvas, () => {
+      this.applyGraphicsQuality();
+      this.renderer.compile(this.scene, this.camera);
+    });
 
     this.hemiLight = new THREE.HemisphereLight('#5c729c', '#181414', 0.55);
     this.scene.add(this.hemiLight);
@@ -388,6 +392,8 @@ export class DormWorld {
     }
 
     this.playerMesh = this.makeLitCharacter(this.charFrames.player[0], 1.5, 2.25);
+    this.playerMesh.receiveShadow = false;
+    this.playerMesh.frustumCulled = false;
     this.playerMesh.position.set(-11.2, 0.94, 0.45);
     this.playerShadow = this.makeFloorShadow(shadowTex, 0.56);
     this.playerShadow.position.set(-11.2, 0.018, 0.45);
@@ -3215,6 +3221,7 @@ export class DormWorld {
   };
 
   private postBloom?: PostBloomRenderer;
+  private cleanupContextGuards?: () => void;
 
   public resize(): void {
     this.updateCameraFraming(true);
@@ -3225,7 +3232,9 @@ export class DormWorld {
   }
 
   public dispose(): void {
+    this.cleanupContextGuards?.();
     window.removeEventListener('reuan-quality-changed', this.applyGraphicsQuality);
+    disposeObject3DTree(this.scene);
     this.postBloom?.dispose();
     this.renderer.dispose();
   }

@@ -153,10 +153,10 @@ export function evaluateChapterRank(input: {
     C: 'ระดับ C — พ่ายแพ้ต่ออาถรรพ์หรือหลักฐานยังไม่ครบ',
   };
   const colorMap: Record<'S' | 'A' | 'B' | 'C', string> = {
-    S: '#facc15',
-    A: '#4ade80',
-    B: '#38bdf8',
-    C: '#f87171',
+    S: '#e0a94c',
+    A: '#7a9e7e',
+    B: '#9fb4c7',
+    C: '#c25252',
   };
   const summaryHtml = `<div style="margin-top:10px;padding:10px 12px;border:1px solid ${colorMap[grade]}55;background:rgba(255,255,255,0.04);border-radius:6px;text-align:left;font-size:0.86rem;">
     <div style="color:${colorMap[grade]};font-weight:700;font-size:0.98rem;">ผลการประเมิน: ${labelMap[grade]} (${score}/100)</div>

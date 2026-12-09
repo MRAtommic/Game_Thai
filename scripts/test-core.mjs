@@ -140,6 +140,7 @@ test('Chapter Engines Contract: all 6 chapters wire interactive choices, audio c
   ];
   for (const rel of engines) {
     const src = fs.readFileSync(path.join(root, rel), 'utf8');
+    assert.match(src, /extends BaseChapterEngine/, `${rel} must extend BaseChapterEngine`);
     assert.match(src, /choices:/, `${rel} must contain interactive choices`);
     assert.match(src, /resetChapterRelations\(/, `${rel} must reset chapter NPC trust relations on new game`);
     assert.match(src, /clearDialogueHistory\(/, `${rel} must clear dialogue history on new game`);
@@ -237,6 +238,13 @@ test('Ending Rank & WorldPolish Presets: computes S/A/B/C ranks and unique chapt
   const hMaleBus = voiceMod.resolveVoiceHashAndSpec('ต้น (เพิ่งสร่างเมา)', 'ม้านั่งป้ายรถเมล์ ซอย 9', 'ทดสอบ', 'player');
   const hFemaleGirl = voiceMod.resolveVoiceHashAndSpec('อีคำ (สาวโรงสี)', 'ชาวบ้านบ้านดง', 'ทดสอบ', 'narrator');
   const hMaleElder = voiceMod.resolveVoiceHashAndSpec('เสียงปู่หนาน (เสียงกระซิบแหบพร่า)', 'บันทึกปี 2528', 'ทดสอบ', 'uncle');
+  const hPloy = voiceMod.resolveVoiceHashAndSpec('พี่พลอย (รุ่นพี่ชมรม)', 'ชั้น 2 ห้องมืด', 'ฮึ... ใครน่ะ ก๊องแก๊งอยู่หน้าห้อง', 'prim');
+  const hProtagCam = voiceMod.resolveVoiceHashAndSpec('กล้อง (นักศึกษาปี 2)', 'ค่ายอาสาล้านนา', 'สวัสดีครับพี่พลอย', 'player');
+  assert.ok(hPloy && hPloy.spec.kind === 'girl' && hPloy.spec.preferFemale === true, 'P Ploy must strictly resolve to living female girl voice');
+  assert.ok(hProtagCam && hProtagCam.spec.kind === 'protagonist' && hProtagCam.spec.preferFemale === false, 'Ch5 protagonist กล้อง must resolve to male protagonist voice');
+
+  const voiceSrc = fs.readFileSync(path.join(root, 'src/audio/VoiceActor.ts'), 'utf8');
+  assert.doesNotMatch(voiceSrc, /spec\.kind === 'girl' \? \['girl', 'narrator', 'ghost'\]/, 'Living girl voice must not fall back to ghost MP3');
   assert.ok(h1 && h1.hash.length === 8);
   assert.equal(h1.spec.kind, 'monk');
   assert.match(h1.spoken, /บาท/);
@@ -271,6 +279,14 @@ test('Story Logic & Detective Mode: verifies Ch4/Ch5/Ch6 lore consistency, multi
   const ch5 = fs.readFileSync(path.join(root, 'src/game/Chapter5Engine.ts'), 'utf8');
   assert.doesNotMatch(ch5, /เจ้านางคำหยาด/, 'Ch5 must consistently name Jao Nang Bua Kham');
   assert.match(ch5, /else if \(!f\.developedDarkroomFilm\)/, 'Ch5 main quest must include darkroom film developing');
+  assert.match(ch5, /'darkroom_develop'/, 'Ch5 must launch dedicated darkroom_develop minigame');
+
+  const northWorld = fs.readFileSync(path.join(root, 'src/world/NorthernWorld.ts'), 'utf8');
+  assert.match(northWorld, /extLightPool\.captureFromContainer\(/, 'NorthernWorld must pool outdoor PointLights for mobile GPUs');
+  assert.match(northWorld, /this\.scene\.add\(this\.playerMesh/, 'NorthernWorld must keep playerMesh attached directly to scene');
+  assert.match(northWorld, /webglcontextlost/, 'NorthernWorld must handle WebGL context loss gracefully');
+
+  assert.equal(utils.stripAllUiEmoji('📷 แชะ! เก็บภาพ 🛕'), 'แชะ! เก็บภาพ');
 
   const ch4 = fs.readFileSync(path.join(root, 'src/game/Chapter4Engine.ts'), 'utf8');
   assert.match(ch4, /กด \[F\] ฟันดาบเหล็กน้ำพี้/, 'Ch4 Smith tutorial must state accurate [F] sword keybind');

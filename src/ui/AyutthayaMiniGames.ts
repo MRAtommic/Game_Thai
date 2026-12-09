@@ -271,7 +271,7 @@ export function launchAyutthayaMiniGame(
     roundEl.textContent = `บทที่: ${round} / 3`;
     stateEl.textContent = 'กำลังบรรเลงตัวอย่าง...';
     fbEl.textContent = 'ฟังและดูแป้นที่สว่าง';
-    fbEl.style.color = '#fef08a';
+    fbEl.style.color = '#e0b86e';
 
     seq.forEach((note, i) => {
       setTimeout(() => {
@@ -313,7 +313,7 @@ export function launchAyutthayaMiniGame(
       lockingInput = true;
       sound.playRanatNote(k, true);
       fbEl.innerHTML = iconLabel('alert', 'ตีผิดจังหวะ ลองฟังใหม่อีกรอบ!');
-      fbEl.style.color = '#f87171';
+      fbEl.style.color = '#b85050';
       setTimeout(startRound, 800);
     }
   };

@@ -83,13 +83,13 @@ export function createNorthernPalanquinAssembly(): PalanquinAssembly {
     transparent: true,
     alphaTest: 0.08,
     roughness: 0.75,
+    emissive: '#3b0712',
+    emissiveIntensity: 0.48,
     side: THREE.DoubleSide,
   });
   const jaoMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 1.06), jaoMat);
   jaoMesh.position.set(0, 2.24, -0.05);
-  const cabinInnerLight = new THREE.PointLight('#fca5a5', 1.45, 3.2);
-  cabinInnerLight.position.set(0, 2.45, 0.45);
-  cabin.add(jaoMesh, cabinInnerLight);
+  cabin.add(jaoMesh);
 
   // 2-tier Lanna castle roof + tarnished gold Chofa finial
   const roof1 = new THREE.Mesh(new THREE.ConeGeometry(1.45, 0.72, 4), lacquerMat);

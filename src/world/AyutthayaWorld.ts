@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PostBloomRenderer } from './PostBloom';
 import { FixedLightPool, HorizontalBandCuller, createRadialGlowTexture } from './FixedLightPool';
-import { apply2DBillboardMotion } from './WorldPolish';
+import { apply2DBillboardMotion, attachWebGLContextGuards, disposeObject3DTree, setBillboardFacingUV } from './WorldPolish';
 import { Ch4CharacterKind, drawCh4CharacterCanvas } from '../art/Chapter4Sprites';
 import { WeatherType } from '../types';
 import { getQualityPreset } from '../ui/SettingsMenu';
@@ -163,6 +163,10 @@ export class AyutthayaWorld {
     this.renderer.toneMappingExposure = 1.0;
     this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.3, 0.4, 0.95, 'ch4');
     window.addEventListener('reuan-quality-changed', this.applyGraphicsQuality);
+    this.cleanupContextGuards = attachWebGLContextGuards(canvas, () => {
+      this.applyGraphicsQuality();
+      this.renderer.compile(this.scene, this.camera);
+    });
 
     this.hemiLight = new THREE.HemisphereLight('#bae6fd', '#443222', 0.68);
     this.sunLight = new THREE.DirectionalLight('#fff1d6', 2.05);
@@ -331,6 +335,8 @@ export class AyutthayaWorld {
 
     const shadowTex = this.createShadowTex();
     this.playerMesh = this.makeSpriteMesh(this.charFrames.man[0], 1.5, 2.2);
+    this.playerMesh.receiveShadow = false;
+    this.playerMesh.frustumCulled = false;
     this.playerMesh.position.set(-84, 0.95, 0.85);
     this.playerShadow = this.makeShadow(shadowTex);
     this.playerShadow.position.set(-84, 0.02, 0.85);
@@ -921,7 +927,7 @@ export class AyutthayaWorld {
     const frame = isMoving && !isRidingHorse ? Math.floor(this.animClock * (isRowing ? 6 : 9)) % 4 : 0;
     const pMat = this.playerMesh.material as THREE.MeshStandardMaterial;
     pMat.map = this.charFrames.man[frame];
-    this.playerMesh.scale.x = playerFacing;
+    setBillboardFacingUV(this.playerMesh, playerFacing);
 
     // Player's controllable wooden rowing boat with sweeping oars & chestnut horse
     this.playerBoat.group.visible = isRowing;
@@ -1245,6 +1251,7 @@ export class AyutthayaWorld {
   };
 
   private postBloom?: PostBloomRenderer;
+  private cleanupContextGuards?: () => void;
 
   public resize(): void {
     this.updateCameraFraming(true);
@@ -1255,7 +1262,9 @@ export class AyutthayaWorld {
   }
 
   public dispose(): void {
+    this.cleanupContextGuards?.();
     window.removeEventListener('reuan-quality-changed', this.applyGraphicsQuality);
+    disposeObject3DTree(this.scene);
     this.postBloom?.dispose();
     this.renderer.dispose();
   }

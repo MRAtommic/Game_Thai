@@ -33,7 +33,7 @@ function addLine(speaker, role, text, portrait = 'narrator') {
   const resolved = voiceActor.resolveVoiceHashAndSpec(speaker, role, text, portrait);
   if (!resolved) return;
   const outMp3 = path.join(voiceDir, `${resolved.hash}.mp3`);
-  if (existingSet.has(resolved.hash) && fs.existsSync(outMp3)) return;
+  if (fs.existsSync(outMp3) && fs.statSync(outMp3).size >= 512) return;
   if (!tasks.has(resolved.hash)) {
     tasks.set(resolved.hash, {
       hash: resolved.hash,
@@ -59,13 +59,30 @@ const engineFiles = [
   'src/data/chapter5Data.ts',
 ];
 
-const objRe = /\{[^{}]{0,420}?speaker:\s*'([^']*)'[^{}]{0,220}?role:\s*'([^']*)'[^{}]{0,320}?text:\s*'([^']+)'[^{}]{0,240}?\}/g;
+const spRe = /speaker:\s*'([^']*)'/g;
+const roleRe = /role:\s*'([^']*)'/;
 const portraitRe = /portrait:\s*'([^']*)'/;
+const textLiteralRe = /text:\s*'((?:\\'|[^'])+)'/;
+const textTernaryRe = /text:[\s\S]{0,180}?\?\s*'((?:\\'|[^'])+)'\s*:\s*'((?:\\'|[^'])+)'/;
 for (const rel of engineFiles) {
   const src = fs.readFileSync(path.join(root, rel), 'utf8');
-  for (const m of src.matchAll(objRe)) {
-    const pm = m[0].match(portraitRe);
-    addLine(m[1], m[2], m[3], pm ? pm[1] : 'narrator');
+  for (const m of src.matchAll(spRe)) {
+    const after = src.slice(m.index + m[0].length, m.index + 1200);
+    const sub = m[0] + after.split(/\bspeaker:\s*'|\bchoices:\s*\[/)[0];
+    const rm = sub.match(roleRe);
+    if (!rm) continue;
+    const pm = sub.match(portraitRe);
+    const portrait = pm ? pm[1] : 'narrator';
+    const tm = sub.match(textLiteralRe);
+    if (tm) {
+      addLine(m[1], rm[1], tm[1], portrait);
+    } else {
+      const tt = sub.match(textTernaryRe);
+      if (tt) {
+        addLine(m[1], rm[1], tt[1], portrait);
+        addLine(m[1], rm[1], tt[2], portrait);
+      }
+    }
   }
 }
 
@@ -102,7 +119,8 @@ with open(${JSON.stringify(jobsFile)}, 'r', encoding='utf-8') as f:
     jobs = json.load(f)
 
 voice_dir = ${JSON.stringify(voiceDir)}
-sem = asyncio.Semaphore(2)
+sem = asyncio.Semaphore(1)
+done_count = 0
 
 def pick_params(job):
     female = job['preferFemale']
@@ -113,23 +131,27 @@ def pick_params(job):
     return voice, rate, pitch
 
 async def synth_one(job):
+    global done_count
     out_path = os.path.join(voice_dir, job['hash'] + '.mp3')
     voice, rate, pitch = pick_params(job)
     async with sem:
-        for attempt in range(4):
+        for attempt in range(2):
             try:
-                await asyncio.sleep(0.35)
+                await asyncio.sleep(1.3)
                 comm = edge_tts.Communicate(job['spoken'], voice, rate=rate, pitch=pitch)
-                await comm.save(out_path)
-                if os.path.getsize(out_path) >= 512:
+                await asyncio.wait_for(comm.save(out_path), timeout=15.0)
+                if os.path.exists(out_path) and os.path.getsize(out_path) >= 512:
+                    done_count += 1
+                    if done_count % 5 == 0 or done_count == len(jobs):
+                        print(f'PROGRESS {done_count}/{len(jobs)}', flush=True)
                     return job['hash']
             except Exception as e:
                 if os.path.exists(out_path) and os.path.getsize(out_path) < 512:
                     os.remove(out_path)
-                if attempt == 2:
-                    print('FAIL', job['hash'], e)
+                if attempt == 1:
+                    print('FAIL', job['hash'], e, flush=True)
                     return None
-                await asyncio.sleep(1.0)
+                await asyncio.sleep(4.0)
         if os.path.exists(out_path) and os.path.getsize(out_path) < 512:
             os.remove(out_path)
         return None
@@ -146,10 +168,10 @@ asyncio.run(main())
   execFileSync('python', [pyPath], { stdio: 'inherit' });
 }
 
-// Refresh voice_manifest.json from actual files in public/audio/voice/
+// Refresh voice_manifest.json from actual non-empty files in public/audio/voice/
 const finalHashes = fs
   .readdirSync(voiceDir)
-  .filter((f) => f.endsWith('.mp3'))
+  .filter((f) => f.endsWith('.mp3') && fs.statSync(path.join(voiceDir, f)).size >= 512)
   .map((f) => f.slice(0, -4))
   .sort();
 fs.writeFileSync(manifestPath, JSON.stringify(finalHashes, null, 2) + '\n', 'utf8');

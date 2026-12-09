@@ -1,16 +1,16 @@
 import { drawCharacterCanvas, CharacterKind } from '../art/SpriteFactory';
 import { drawItemIconDataUrl } from '../art/TextureFactory';
 import { SoundEngine } from '../audio/SoundEngine';
-import { speakDialogueLine, stopVoiceActing } from '../audio/VoiceActor';
 import { CLUES, DORM_RULES, FLOOR_NAMES, ITEMS } from '../data/storyData';
 import { clearDialogueHistory } from '../ui/DialogueEnhancer';
 import { iconLabel, setTouchButtonIcon } from '../ui/HudIcons';
 import { renderSharedInventoryBar } from '../ui/InventoryBar';
 import { adjustNpcRelation, evaluateChapterRank, resetChapterRelations } from './NpcTrustSystem';
-import { CutscenePlayer, IsaanCutsceneId } from '../ui/CutscenePlayer';
-import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
+import { IsaanCutsceneId } from '../ui/CutscenePlayer';
+import { HorrorMiniGameKind } from '../ui/HorrorMiniGames';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
-import { isDetectiveModeEnabled, showSharedToast } from './SharedGameUtils';
+import { BaseChapterEngine } from './BaseChapterEngine';
+import { isDetectiveModeEnabled } from './SharedGameUtils';
 import {
   DialogueLine,
   EndingType,
@@ -72,29 +72,18 @@ const DEFAULT_FLAGS = (): GameFlags => ({
   endingReached: null,
 });
 
-export class GameEngine {
+export class GameEngine extends BaseChapterEngine {
   private world: DormWorld;
-  private sound: SoundEngine;
   private state: SaveState;
 
-  private running = false;
   private rafStarted = false;
-  private rafId = 0;
-  private ac = new AbortController();
   private onStartChapter2?: () => void;
-  private onExitToMenu?: () => void;
-  private paused = false;
-  private endingModalActive = false;
-  private lastTime = 0;
 
   private playerZ = 0.45;
   private currentRoom: RoomId = 'outside';
   private outsideReturnX = -11.2;
   private facing: 1 | -1 = 1;
-  private codes = new Set<string>();
-  private touchMoveDir: -1 | 0 | 1 = 0;
   private touchMoveZ: -1 | 0 | 1 = 0;
-  private isSprintingTouch = false;
   private stepTimer = 0;
   private weatherTimer = 55;
   private stairCooldown = 0;
@@ -105,7 +94,6 @@ export class GameEngine {
   private isHidden = false;
   private mansionSuspicion = 0;
   private mansionVaultUnlocked = false;
-  private miniGameCleanup: (() => void) | null = null;
 
   // Rules & Ghost Chase state
   private primShowTimer = 0;
@@ -134,53 +122,12 @@ export class GameEngine {
   }[] = [];
 
   // Dialogue & Modal state
-  private cutscene = new CutscenePlayer();
-  private activeDialogue: DialogueLine[] = [];
-  private dialogueIndex = 0;
-  private modalOpen = false;
   private iconUrlCache = new Map<string, string>();
   private interactables: InteractableDef[] = [];
 
-  // DOM references
-  private hudTop = document.getElementById('hud-top')!;
-  private invBar = document.getElementById('inventory-bar')!;
-  private mobileControls = document.getElementById('mobile-controls')!;
-  private interactPrompt = document.getElementById('interact-prompt')!;
-  private interactLabel = document.getElementById('interact-label')!;
-  private chaseBanner = document.getElementById('chase-banner')!;
   private drunkBanner = document.getElementById('drunk-banner')!;
   private drunkStatusText = document.getElementById('drunk-status-text')!;
-  private hudClock = document.getElementById('hud-clock')!;
-  private hudPeriod = document.getElementById('hud-period')!;
-  private hudWeather = document.getElementById('hud-weather')!;
-  private hudLocation = document.getElementById('hud-location')!;
-  private hudSanityVal = document.getElementById('hud-sanity-val')!;
-  private hudSanityFill = document.getElementById('hud-sanity-fill')!;
-  private hudQuest = document.getElementById('hud-quest')!;
-  private hudNav = document.getElementById('hud-nav')!;
-  private sanityOverlay = document.getElementById('sanity-overlay')!;
   private scareFlash = document.getElementById('scare-flash')!;
-  private toastContainer = document.getElementById('toast-container')!;
-
-  private dialogueBox = document.getElementById('dialogue-box')!;
-  private dialoguePortrait = document.getElementById('dialogue-portrait') as HTMLCanvasElement;
-  private dialogueSpeaker = document.getElementById('dialogue-speaker')!;
-  private dialogueRole = document.getElementById('dialogue-role')!;
-  private dialogueText = document.getElementById('dialogue-text')!;
-  private dialogueChoices = document.getElementById('dialogue-choices')!;
-  private dialogueContinue = document.getElementById('dialogue-continue')!;
-
-  private modalBackdrop = document.getElementById('modal-backdrop')!;
-  private modalTitle = document.getElementById('modal-title')!;
-  private modalBody = document.getElementById('modal-body')!;
-
-  private btnFlashlight = document.getElementById('btn-flashlight')!;
-  private btnSound = document.getElementById('btn-sound')!;
-  private touchUp = document.getElementById('touch-up')!;
-  private touchDown = document.getElementById('touch-down')!;
-  private touchShoot = document.getElementById('touch-shoot')!;
-  private touchFlashlight = document.getElementById('touch-flashlight')!;
-  private touchBike = document.getElementById('touch-bike')!;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -188,10 +135,9 @@ export class GameEngine {
     onStartChapter2?: () => void,
     onExitToMenu?: () => void
   ) {
+    super(sharedSound ?? new SoundEngine(), onExitToMenu);
     this.world = new DormWorld(canvas);
-    this.sound = sharedSound ?? new SoundEngine();
     this.onStartChapter2 = onStartChapter2;
-    this.onExitToMenu = onExitToMenu;
     this.state = this.createNewState();
 
     this.world.onThunder(() => {
@@ -333,25 +279,10 @@ export class GameEngine {
   }
 
   public destroy(): void {
-    this.cutscene.stop();
-    stopVoiceActing();
     this.sound.stopChapterAudio();
-    this.running = false;
-    cancelAnimationFrame(this.rafId);
-    this.ac.abort();
-    this.chaseBanner.classList.add('hidden');
+    this.cleanupEngineBase();
+    this.resetTouchControlsVisibility();
     this.drunkBanner.classList.add('hidden');
-    this.touchShoot.classList.add('hidden');
-    this.touchUp.classList.add('hidden');
-    this.touchDown.classList.add('hidden');
-    this.touchFlashlight.classList.add('hidden');
-    this.touchBike.classList.add('hidden');
-    document.getElementById('hud-extra')?.classList.add('hidden');
-    document.getElementById('touch-sprint')?.classList.add('hidden');
-    document.getElementById('touch-photo')?.classList.add('hidden');
-    this.interactPrompt.classList.add('hidden');
-    this.dialogueBox.classList.add('hidden');
-    this.modalBackdrop.classList.add('hidden');
     this.mobileControls.classList.remove('overlay-paused');
     this.interactPrompt.classList.remove('overlay-paused');
     this.invBar.classList.remove('overlay-paused');
@@ -1530,7 +1461,7 @@ export class GameEngine {
           if (!this.mansionVaultUnlocked) {
             this.runHorrorMiniGame(
               'lockpick',
-              '🔓 สะเดาะกลอนห้องนิรภัยชั้น 2 คฤหาสน์เสี่ย',
+              'สะเดาะกลอนห้องนิรภัยชั้น 2 คฤหาสน์เสี่ย',
               'ประตูห้องเก็บเอกสารลับล็อกกลอน 3 ชั้น กดสลักให้ตรงจุดเพื่อเข้าไปข้างในอย่างเงียบๆ!',
               () => {
                 this.mansionVaultUnlocked = true;
@@ -1615,7 +1546,7 @@ export class GameEngine {
         onInteract: () => {
           this.runHorrorMiniGame(
             'stealth_search',
-            '🔎 ลักลอบค้นลิ้นชักรับรองชั้น 1',
+            'ลักลอบค้นลิ้นชักรับรองชั้น 1',
             'กดค้างเพื่อค้นหาซองเงินสินบนใต้แฟ้ม — หยุดมือทันทีเมื่อคนเฝ้าบ้านเดินผ่านประตู!',
             () => {
               this.state.flags.gotMansionEv1 = true;
@@ -1658,7 +1589,7 @@ export class GameEngine {
         onInteract: () => {
           this.runHorrorMiniGame(
             'stealth_search',
-            '🔎 ลักลอบค้นโต๊ะทำงานลับเสี่ยวิรัช (ชั้น 3)',
+            'ลักลอบค้นโต๊ะทำงานลับเสี่ยวิรัช (ชั้น 3)',
             'เสี่ยอาจเดินขึ้นมาตรวจห้องทุกเมื่อ! กดค้นเฉพาะตอนปลอดภัยเพื่อฉกบันทึกคำสั่งปิดปากพริม',
             () => {
               this.state.flags.gotMansionEv3 = true;
@@ -1893,7 +1824,7 @@ export class GameEngine {
               action: () => {
                 const rel = adjustNpcRelation('ch1', 'uncle_chai', { trustDelta: 2, note: 'อาสาซื้อกาแฟฝากลุงยาม' });
                 this.adjustSanity(4);
-                this.showToast(`🤝 ความไว้ใจลุงชัยเพิ่มเป็น +${rel.trust} (+4 สติ)`);
+                this.showToast(`ความไว้ใจลุงชัยเพิ่มเป็น +${rel.trust} (+4 สติ)`);
                 this.startDialogue([
                   {
                     speaker: 'ลุงชัย',
@@ -2051,7 +1982,7 @@ export class GameEngine {
       }
       this.runHorrorMiniGame(
         'lockpick',
-        '🔓 ไขแม่กุญแจห้องเก็บของขึ้นสนิม',
+        'ไขแม่กุญแจห้องเก็บของขึ้นสนิม',
         'แม่กุญแจเก่าขึ้นสนิมจนเขี้ยวติดขัด กดตรงแถบสีทองทั้ง 3 สลักเพื่อเปิดประตู!',
         () => {
           f.storageUnlocked = true;
@@ -2093,7 +2024,7 @@ export class GameEngine {
     if (this.chaseActive) {
       this.runHorrorMiniGame(
         'breath_hide',
-        '🤐 กลั้นหายใจหลบหลังบานประตูห้อง 202!',
+        'กลั้นหายใจหลบหลังบานประตูห้อง 202!',
         'มีเงาเย็นเยียบลอยมาหยุดอยู่หน้าประตู! กดค้างเพื่อกลั้นหายใจจนกว่าเสียงเดินจะห่างออกไป',
         () => {
           this.chaseActive = false;
@@ -2256,7 +2187,7 @@ export class GameEngine {
       () => {
         this.runHorrorMiniGame(
           'tape_tune',
-          '🎙️ กู้ไฟล์เสียงจากเครื่องอัดหน้าจอแตก',
+          'กู้ไฟล์เสียงจากเครื่องอัดหน้าจอแตก',
           'เทปโดนความชื้นจนมีเสียงฝนซ่าแทรก! ขยับแถบความเร็วให้ตรงจุดสีทองเพื่อฟังคำพูดคืนเกิดเหตุ',
           () => {
             f.room204BoxUnlocked = true;
@@ -2338,7 +2269,7 @@ export class GameEngine {
 
       this.runHorrorMiniGame(
         'lockpick',
-        '🔓 ปลดกลอนประตูปิดตายห้อง 304',
+        'ปลดกลอนประตูปิดตายห้อง 304',
         'ลมเย็นยะเยือกลอดใต้ช่องประตูจนมือสั่น... ไขสลักกลอนทั้ง 3 ชั้นเพื่อก้าวเข้าสู่ห้องเกิดเหตุ',
         () => {
           f.unlockedRoom304 = true;
@@ -2702,41 +2633,75 @@ export class GameEngine {
     }
     this.sound.playUIClick();
     this.openModal(
-      'สะพานข้ามคลองซอย 9 — มินิเกมงมกล่องหลักฐานใต้น้ำ',
+      'สะพานข้ามคลองซอย 9 — งมกล่องหลักฐานใต้น้ำ',
       `
-      <p style="margin-top:0">ไฟฉายส่องเห็นแสงสะท้อนโลหะใต้กอบัวริมคลอง! กดจับจังหวะตอนตะขอเลื่อนผ่านโซนสีเขียวเพื่อเกี่ยวมันขึ้นมา:</p>
-      <div style="height:26px;background:#0f172a;border:1px solid #38bdf8;border-radius:8px;position:relative;overflow:hidden;margin:14px 0">
-        <div style="position:absolute;left:40%;width:20%;top:0;bottom:0;background:rgba(34,197,94,0.38);border-left:2px solid #4ade80;border-right:2px solid #4ade80"></div>
-        <div id="canal-cursor" style="position:absolute;top:2px;bottom:2px;width:10px;background:#facc15;border-radius:4px;left:0%"></div>
+      <p style="margin-top:0">ไฟฉายส่องเห็นแสงสะท้อนโลหะใต้กอบัวริมคลอง กดจับจังหวะตอนตะขอเลื่อนตรงแนวกล่องเหล็กใต้น้ำ:</p>
+      <div class="hmg-canvas-frame" style="margin:12px 0">
+        <canvas id="canal-canvas" class="hmg-canvas" width="380" height="132"></canvas>
       </div>
       <button id="btn-hook-canal" class="primary-btn" style="width:100%">${iconLabel('hook', 'ดึงเชือกเกี่ยวกล่องใต้น้ำ!')}</button>
       `
     );
-    const cur = document.getElementById('canal-cursor')!;
-    let pos = 0;
+    const canvas = document.getElementById('canal-canvas') as HTMLCanvasElement;
+    const ctx = canvas.getContext('2d')!;
+    let pos = 12;
     let dir = 1;
-    const timer = window.setInterval(() => {
-      if (!this.modalOpen) {
-        clearInterval(timer);
-        return;
-      }
-      pos += dir * 3.9;
-      if (pos >= 94) {
-        pos = 94;
+    let lastT = performance.now();
+    let rafCanal = 0;
+    const stepCanal = (now: number) => {
+      if (!this.modalOpen) return;
+      const dt = Math.min(0.05, (now - lastT) / 1000);
+      lastT = now;
+      pos += dir * 135 * dt;
+      if (pos >= 92) {
+        pos = 92;
         dir = -1;
-      } else if (pos <= 0) {
-        pos = 0;
+      } else if (pos <= 8) {
+        pos = 8;
         dir = 1;
       }
-      cur.style.left = `${pos}%`;
-    }, 28);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const wg = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      wg.addColorStop(0, '#0c1318');
+      wg.addColorStop(1, '#05080a');
+      ctx.fillStyle = wg;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = 'rgba(159, 180, 199, 0.2)';
+      ctx.lineWidth = 1.4;
+      for (let r = 0; r < 3; r++) {
+        ctx.beginPath();
+        ctx.moveTo(0, 26 + r * 28);
+        ctx.quadraticCurveTo(190, 20 + r * 28 + Math.sin(now * 0.004 + r) * 5, 380, 26 + r * 28);
+        ctx.stroke();
+      }
+      // Submerged lockbox in center zone (40%..60%)
+      ctx.fillStyle = '#3b352c';
+      ctx.strokeStyle = '#d0a65e';
+      ctx.lineWidth = 2;
+      ctx.fillRect(156, 86, 68, 30);
+      ctx.strokeRect(156, 86, 68, 30);
+      // Rope & iron grappling hook
+      const hx = (pos / 100) * canvas.width;
+      ctx.strokeStyle = '#9e8f77';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(hx, 0);
+      ctx.lineTo(hx, 74);
+      ctx.stroke();
+      ctx.strokeStyle = '#dcd2be';
+      ctx.beginPath();
+      ctx.arc(hx, 82, 9, 0, Math.PI * 1.15);
+      ctx.stroke();
+      rafCanal = requestAnimationFrame(stepCanal);
+    };
+    rafCanal = requestAnimationFrame(stepCanal);
     document.getElementById('btn-hook-canal')?.addEventListener('click', () => {
-      if (pos < 36 || pos > 64) {
+      if (pos < 38 || pos > 62) {
         this.sound.playSwitchClick();
-        this.showToast('เกี่ยวพลาด! โดนแต่กอผักตบชวา ลองกดให้ตรงโซนสีเขียวอีกที', true);
+        this.showToast('เกี่ยวพลาด! โดนแต่กอผักตบชวา ลองกดให้ตรงแนวกล่องเหล็กอีกที', true);
         return;
       }
-      clearInterval(timer);
+      cancelAnimationFrame(rafCanal);
       f.checkedCanalBridge = true;
       this.addItem('canal_lockbox');
       this.addClue('canal_evidence');
@@ -2758,10 +2723,10 @@ export class GameEngine {
     this.openModal(
       'สนามสตรีทบาสหลังหอ — มินิเกมชู้ตบาสคลายเครียด',
       `
-      <p style="margin-top:0">รุ่นพี่และพนักงานที่สนามชวนชู้ตบาสคลายความหลอน! กดชู้ตให้ตรงจุดสีส้มกลางห่วง:</p>
-      <div style="height:26px;background:#0f172a;border:1px solid #f97316;border-radius:8px;position:relative;overflow:hidden;margin:14px 0">
-        <div style="position:absolute;left:37%;width:26%;top:0;bottom:0;background:rgba(249,115,22,0.38);border-left:2px solid #fb923c;border-right:2px solid #fb923c"></div>
-        <div id="bball-cursor" style="position:absolute;top:2px;bottom:2px;width:12px;background:#fde047;border-radius:4px;left:0%"></div>
+      <p style="margin-top:0">รุ่นพี่และพนักงานที่สนามชวนชู้ตบาสคลายความหลอน! กดชู้ตให้ตรงจุดสีทองกลางห่วง:</p>
+      <div class="mg-bar-track" style="margin:14px 0">
+        <div class="mg-bar-zone" style="left:37%;width:26%"></div>
+        <div id="bball-cursor" class="mg-bar-cursor" style="left:0%"></div>
       </div>
       <button id="btn-shoot-ball" class="primary-btn" style="width:100%">${iconLabel('shotgun', 'ปล่อยบอลชู้ตลงห่วง!')}</button>
       `
@@ -2769,23 +2734,26 @@ export class GameEngine {
     const cur = document.getElementById('bball-cursor')!;
     let pos = 0;
     let dir = 1;
-    const timer = window.setInterval(() => {
-      if (!this.modalOpen) {
-        clearInterval(timer);
-        return;
-      }
-      pos += dir * 3.5;
-      if (pos >= 92) {
-        pos = 92;
+    let lastT = performance.now();
+    let rafBball = 0;
+    const stepBall = (now: number) => {
+      if (!this.modalOpen) return;
+      const dt = Math.min(0.05, (now - lastT) / 1000);
+      lastT = now;
+      pos += dir * 125 * dt;
+      if (pos >= 94) {
+        pos = 94;
         dir = -1;
-      } else if (pos <= 0) {
-        pos = 0;
+      } else if (pos <= 4) {
+        pos = 4;
         dir = 1;
       }
       cur.style.left = `${pos}%`;
-    }, 28);
+      rafBball = requestAnimationFrame(stepBall);
+    };
+    rafBball = requestAnimationFrame(stepBall);
     document.getElementById('btn-shoot-ball')?.addEventListener('click', () => {
-      clearInterval(timer);
+      cancelAnimationFrame(rafBball);
       this.closeModal();
       const score = pos >= 34 && pos <= 65;
       if (score) {
@@ -2896,7 +2864,7 @@ export class GameEngine {
 
     this.runHorrorMiniGame(
       'fuse_repair',
-      '⚡ ต่อวงจรเครื่องปั่นไฟสำรองหอพัก',
+      'ต่อวงจรเครื่องปั่นไฟสำรองหอพัก',
       'สายไฟด้านในช็อตละลายจากพายุ! จับคู่ต่อสายไฟ 4 สีให้ตรงขั้วเพื่อคืนระบบไฟและรับคีย์การ์ดดาดฟ้า',
       () => {
         f.fixedGeneratorMiniGame = true;
@@ -3439,7 +3407,7 @@ export class GameEngine {
         if (!this.isHidden && this.mansionSuspicion > 20) {
           this.runHorrorMiniGame(
             'breath_hide',
-            `🤐 กลั้นหายใจซ่อนหลัง${spot.label}`,
+            `กลั้นหายใจซ่อนหลัง${spot.label}`,
             'การ์ดคฤหาสน์กำลังเดินส่องไฟตรวจตรา! กลั้นหายใจไว้จนกว่าไฟฉายจะพ้นมุมห้อง',
             () => {
               this.mansionSuspicion = 0;
@@ -3478,117 +3446,49 @@ export class GameEngine {
   }
 
   private startDialogue(lines: DialogueLine[]): void {
-    this.activeDialogue = lines;
-    this.dialogueIndex = 0;
-    this.dialogueBox.classList.remove('hidden');
-    this.renderDialogueLine();
-  }
-
-  private renderDialogueLine(): void {
-    const line = this.activeDialogue[this.dialogueIndex];
-    if (!line) return;
-
-    this.dialogueSpeaker.textContent = line.speaker;
-    this.dialogueRole.textContent = line.role;
-    this.dialogueText.textContent = line.text;
-    speakDialogueLine(line.speaker, line.role, line.text, line.portrait, this.sound.isMuted());
-
-    const ctx = this.dialoguePortrait.getContext('2d')!;
-    ctx.clearRect(0, 0, 96, 96);
-    if (line.portrait !== 'narrator') {
-      const spriteCanvas = drawCharacterCanvas(line.portrait as CharacterKind, 0);
-      ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(spriteCanvas, 16, 4, 64, 88);
-    } else {
-      ctx.fillStyle = '#182032';
-      ctx.fillRect(0, 0, 96, 96);
-      ctx.strokeStyle = '#c89e4c';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(20, 18, 56, 60);
-      ctx.fillStyle = '#e0a94c';
-      ctx.fillRect(28, 30, 40, 4);
-      ctx.fillRect(28, 42, 32, 3);
-      ctx.fillRect(28, 52, 36, 3);
-    }
-
-    this.dialogueChoices.innerHTML = '';
-    if (line.choices && line.choices.length > 0) {
-      this.dialogueContinue.classList.add('hidden');
-      line.choices.forEach((ch) => {
-        if (ch.condition && !ch.condition()) return;
-        const btn = document.createElement('button');
-        btn.className = 'choice-btn';
-        btn.textContent = `> ${ch.label}`;
-        btn.addEventListener('click', () => {
-          this.sound.playUIClick();
-          this.closeDialogue();
-          ch.action?.();
-        });
-        this.dialogueChoices.appendChild(btn);
-      });
-    } else {
-      this.dialogueContinue.classList.remove('hidden');
-    }
+    this.startDialogueWithHooks(lines, {
+      choicePrefix: '> ',
+      drawPortrait: (ctx, line) => {
+        if (line.portrait !== 'narrator') {
+          const spriteCanvas = drawCharacterCanvas(line.portrait as CharacterKind, 0);
+          ctx.imageSmoothingEnabled = true;
+          ctx.drawImage(spriteCanvas, 16, 4, 64, 88);
+        } else {
+          ctx.fillStyle = '#182032';
+          ctx.fillRect(0, 0, 96, 96);
+          ctx.strokeStyle = '#c89e4c';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(20, 18, 56, 60);
+          ctx.fillStyle = '#e0a94c';
+          ctx.fillRect(28, 30, 40, 4);
+          ctx.fillRect(28, 42, 32, 3);
+          ctx.fillRect(28, 52, 36, 3);
+        }
+      },
+    });
   }
 
   private advanceDialogue(): void {
-    const current = this.activeDialogue[this.dialogueIndex];
-    if (current?.choices && current.choices.length > 0) return;
-    this.sound.playUIClick();
-
-    const finishCb = current?.onFinish;
-    if (this.dialogueIndex + 1 < this.activeDialogue.length) {
-      this.dialogueIndex++;
-      this.renderDialogueLine();
-      finishCb?.();
-    } else {
-      this.closeDialogue();
-      finishCb?.();
-    }
-  }
-
-  private closeDialogue(): void {
-    stopVoiceActing();
-    this.activeDialogue = [];
-    this.dialogueIndex = 0;
-    this.dialogueBox.classList.add('hidden');
-  }
-
-  private openModal(title: string, html: string): void {
-    this.modalTitle.textContent = title;
-    this.modalBody.innerHTML = html;
-    this.modalBackdrop.classList.remove('hidden');
-    this.modalOpen = true;
+    this.advanceDialogueBase(true);
   }
 
   private closeModal(): void {
-    this.miniGameCleanup?.();
-    this.miniGameCleanup = null;
-    this.modalBackdrop.classList.add('hidden');
-    this.modalOpen = false;
-    if (this.endingModalActive) {
-      this.endingModalActive = false;
-      this.paused = false;
+    this.closeBaseModal(() => {
       this.state.flags.endingReached = null;
       if (this.state.sanity <= 0) this.state.sanity = 60;
       this.updateHUD();
       this.showToast('กลับสู่การสำรวจต่อ (เปิด ตั้งค่า เพื่อกลับหน้าหลักได้ตลอด)');
-    }
+    });
   }
 
-  private runHorrorMiniGame(kind: HorrorMiniGameKind, title: string, subtitle: string, onSuccess: () => void, onFail?: () => void): void {
-    runHorrorMiniGameSession(
-      {
-        sound: this.sound,
-        modalBackdrop: this.modalBackdrop,
-        modalTitle: this.modalTitle,
-        modalBody: this.modalBody,
-        prepareOpen: () => { this.miniGameCleanup?.(); this.modalOpen = true; this.codes.clear(); this.touchMoveDir = 0; },
-        closeModal: () => this.closeModal(),
-        setCleanup: (fn) => { this.miniGameCleanup = fn; },
-      },
-      kind, title, subtitle, onSuccess, onFail
-    );
+  protected override runHorrorMiniGame(
+    kind: HorrorMiniGameKind,
+    title: string,
+    subtitle: string,
+    onSuccess: () => void,
+    onFail?: () => void
+  ): void {
+    super.runHorrorMiniGame(kind, title, subtitle, onSuccess, onFail, () => this.closeModal());
   }
 
   private openRulesModal(): void {
@@ -3772,8 +3672,8 @@ export class GameEngine {
     return 'ตรวจดูหลักฐานทั้งหมดในห้อง 304 เพื่อสรุปความจริง';
   }
 
-  private showToast(msg: string, horror = false): void {
-    showSharedToast(this.toastContainer, msg, horror, 4200);
+  protected override showToast(msg: string, horror = false): void {
+    super.showToast(msg, horror, 4200);
   }
 
   private rollWeather(): void {

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PostBloomRenderer } from './PostBloom';
-import { FixedLightPool, HorizontalBandCuller } from './FixedLightPool';
-import { apply2DBillboardMotion } from './WorldPolish';
+import { FixedLightPool, HorizontalBandCuller, PooledLightSource } from './FixedLightPool';
+import { apply2DBillboardMotion, disposeObject3DTree } from './WorldPolish';
 import { Ch5CharacterKind, createCh5BikeRiderTexture, createCh5CharacterTexture } from '../art/Chapter5Sprites';
 import { Ch5RoomId } from '../data/chapter5Data';
 import { TimePeriod, WeatherType } from '../types';
@@ -131,6 +131,9 @@ export class NorthernWorld {
   private hemiLight!: THREE.HemisphereLight;
   private horrorBanners: THREE.Mesh[] = [];
   private shrineLightPool!: FixedLightPool;
+  private extLightPool!: FixedLightPool;
+  private roomLightPool!: FixedLightPool;
+  private roomLightSources = new Map<Exclude<Ch5RoomId, 'outside'>, PooledLightSource[]>();
   private extCuller = new HorizontalBandCuller();
   private spiritWisps: Array<{ sprite: THREE.Sprite; baseX: number; baseY: number; phase: number }> = [];
   private sunLight!: THREE.DirectionalLight;
@@ -156,7 +159,7 @@ export class NorthernWorld {
   private rothDaengDir = 1;
 
   private zoomMode: 'ใกล้' | 'พอดี' | 'กว้าง' =
-    (localStorage.getItem('reuan_chan_camera_zoom') as 'ใกล้' | 'พอดี' | 'กว้าง') || 'พอดี';
+    (localStorage.getItem('reuan_chan_cam_zoom') as 'ใกล้' | 'พอดี' | 'กว้าง') || 'พอดี';
   private zoomFactor = 1.0;
   private isTouch = window.matchMedia?.('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
   private smoothCamX = -104;
@@ -167,10 +170,22 @@ export class NorthernWorld {
     if (z === 'ใกล้' || z === 'พอดี' || z === 'กว้าง') this.zoomMode = z;
   };
   private onQualityHandler = () => this.applyQuality();
+  private onContextLostHandler = (e: Event) => {
+    e.preventDefault();
+  };
+  private onContextRestoredHandler = () => {
+    this.applyQuality();
+    try {
+      this.renderer.compile(this.scene, this.camera);
+    } catch {}
+  };
   private onResizeHandler = () => {
-    this.camera.aspect = window.innerWidth / window.innerHeight;
+    const w = Math.max(1, window.innerWidth);
+    const h = Math.max(1, window.innerHeight);
+    this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.setSize(w, h);
+    this.postBloom?.resize(w, h);
     this.applyQuality();
   };
 
@@ -182,6 +197,8 @@ export class NorthernWorld {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.34, 0.42, 0.95, 'ch5');
     this.shrineLightPool = new FixedLightPool(this.scene, 3);
+    this.extLightPool = new FixedLightPool(this.scene, this.isTouch ? 5 : 7);
+    this.roomLightPool = new FixedLightPool(this.scene, 3);
 
     this.scene.background = new THREE.Color(0x090f1e);
     this.scene.fog = new THREE.FogExp2(0x0d1528, 0.011);
@@ -193,12 +210,35 @@ export class NorthernWorld {
     this.enableShadowsGlobally();
 
     this.scene.add(this.outdoorGroup);
+    // Pool all static outdoor & room PointLights so mobile GPUs never exceed uniform limits or recompile shaders mid-game
+    this.extLightPool.captureFromContainer(this.outdoorGroup, new Set([this.palanquinGlow]));
+    this.roomGroups.forEach((grp, roomId) => {
+      const harvested: PooledLightSource[] = [];
+      const toRemove: THREE.PointLight[] = [];
+      grp.updateMatrixWorld(true);
+      grp.traverse((obj) => {
+        if ((obj as THREE.PointLight).isPointLight) {
+          const pl = obj as THREE.PointLight;
+          const pos = new THREE.Vector3();
+          pl.getWorldPosition(pos);
+          harvested.push({
+            x: pos.x,
+            y: pos.y,
+            z: pos.z,
+            color: pl.color.clone(),
+            intensity: pl.intensity,
+            distance: pl.distance || 14,
+            decay: pl.decay || 1.2,
+          });
+          toRemove.push(pl);
+        }
+      });
+      for (const pl of toRemove) pl.removeFromParent();
+      this.roomLightSources.set(roomId, harvested);
+    });
     this.extCuller.captureStaticContainer(
       this.outdoorGroup,
       new Set<THREE.Object3D>([
-        this.playerMesh,
-        this.playerShadow,
-        this.ridingBikeGroup,
         this.skyBackdrop,
         this.sunMesh,
         this.moonMesh,
@@ -213,12 +253,14 @@ export class NorthernWorld {
       ]),
       32
     );
-    this.extCuller.update(this.camera.position.x, 42, true);
+    this.extCuller.update(-104, 42, true);
     this.applyQuality();
     try {
       this.renderer.compile(this.scene, this.camera);
     } catch {}
 
+    this.canvas.addEventListener('webglcontextlost', this.onContextLostHandler);
+    this.canvas.addEventListener('webglcontextrestored', this.onContextRestoredHandler);
     window.addEventListener('resize', this.onResizeHandler);
     window.addEventListener('reuan-zoom-changed', this.onZoomHandler);
     window.addEventListener('reuan-quality-changed', this.onQualityHandler);
@@ -402,6 +444,8 @@ export class NorthernWorld {
     const pBuild = this.createLitCharMesh('nuea', 1.48, 2.52);
     this.playerMesh = pBuild.mesh;
     this.playerDepthMat = pBuild.depthMat;
+    this.playerMesh.receiveShadow = false;
+    this.playerMesh.frustumCulled = false;
     this.playerMesh.position.set(-104, 1.24, 0.45);
 
     this.playerShadow = new THREE.Mesh(
@@ -436,8 +480,7 @@ export class NorthernWorld {
     this.flashlightLensGlow.scale.set(0.65, 0.65, 1);
     this.flashlightLensGlow.visible = false;
 
-    this.scene.add(this.flashlightBeam, this.flashlightLensGlow, this.playerShadow);
-    this.outdoorGroup.add(this.playerMesh);
+    this.scene.add(this.playerMesh, this.flashlightBeam, this.flashlightLensGlow, this.playerShadow);
 
     const riderBike = buildNorthernBikeMesh();
     this.ridingBikeGroup = riderBike.group;
@@ -512,6 +555,9 @@ export class NorthernWorld {
     this.palanquinBearers = built.bearers;
     this.palanquinLanterns = built.lanterns;
     this.palanquinGlow = built.glow;
+    // Keep palanquinGlow directly on scene so toggling palanquin visibility never forces shader recompilation
+    this.palanquinGlow.removeFromParent();
+    this.scene.add(this.palanquinGlow);
     this.palanquinGroup.position.set(6, 0, -0.55);
     this.palanquinGroup.visible = false;
     this.outdoorGroup.add(this.palanquinGroup);
@@ -736,17 +782,31 @@ export class NorthernWorld {
   ): void {
     this.animClock += dt;
 
-    // Room visibility & player mesh parenting
+    // Room visibility (playerMesh remains permanently attached to scene)
     const isOut = currentRoom === 'outside';
     this.outdoorGroup.visible = isOut;
     this.roomGroups.forEach((g, id) => {
       g.visible = id === currentRoom;
-      if (g.visible && !g.children.includes(this.playerMesh)) {
-        g.add(this.playerMesh);
-      }
     });
-    if (isOut && !this.outdoorGroup.children.includes(this.playerMesh)) {
-      this.outdoorGroup.add(this.playerMesh);
+    if (isOut) {
+      for (const l of this.roomLightPool.lights) l.intensity = 0;
+      this.extLightPool.update(playerX, 1, this.animClock, 42, 0.08);
+    } else {
+      this.extLightPool.update(playerX, 0, this.animClock, 42, 0);
+      const rLights = this.roomLightSources.get(currentRoom as Exclude<Ch5RoomId, 'outside'>) ?? [];
+      for (let i = 0; i < this.roomLightPool.lights.length; i++) {
+        const slot = this.roomLightPool.lights[i];
+        const src = rLights[i];
+        if (!src) {
+          slot.intensity = 0;
+          continue;
+        }
+        slot.position.set(src.x, src.y, src.z);
+        slot.color.copy(src.color as THREE.Color);
+        slot.distance = src.distance;
+        slot.decay = src.decay;
+        slot.intensity = src.intensity;
+      }
     }
 
     // Surface elevation so player & bicycle walk/ride seamlessly onto Ang Kaew pier & arched Red Bridge
@@ -764,19 +824,33 @@ export class NorthernWorld {
     }
 
     // Lit player character animation (standing walk, raised flashlight pose OR seated pedaling pose!)
-    const frame = moving ? Math.floor(this.animClock * (riding ? 10 : 7.5)) % 4 : 0;
+    const frame = moving ? Math.abs(Math.floor(this.animClock * (riding ? 10 : 7.5))) % 4 : 0;
     const tex = riding
       ? this.bikeRiderFrames[frame]
       : flashlightOn
         ? this.nueaFlashFrames[frame]
         : this.charFrames.get('nuea')![frame];
     const pMat = this.playerMesh.material as THREE.MeshStandardMaterial;
-    if (pMat.map !== tex) {
+    if (tex && pMat.map !== tex) {
       pMat.map = tex;
       this.playerDepthMat.map = tex;
     }
     this.playerMesh.visible = true;
-    this.playerMesh.scale.x = facing > 0 ? 1 : -1;
+    this.playerMesh.scale.x = 1;
+    // Flip UV horizontally instead of negative scale.x so front normal always faces +Z toward lights
+    const uv = this.playerMesh.geometry.attributes.uv as THREE.BufferAttribute;
+    if (facing > 0) {
+      uv.setXY(0, 0, 1);
+      uv.setXY(1, 1, 1);
+      uv.setXY(2, 0, 0);
+      uv.setXY(3, 1, 0);
+    } else {
+      uv.setXY(0, 1, 1);
+      uv.setXY(1, 0, 1);
+      uv.setXY(2, 1, 0);
+      uv.setXY(3, 0, 0);
+    }
+    uv.needsUpdate = true;
     this.playerMesh.position.set(playerX, (riding ? 1.32 : 1.24) + surfaceY, 0.45);
     apply2DBillboardMotion(this.playerMesh, dt, this.animClock, moving, facing, 1.0, riding);
     this.playerShadow.visible = true;
@@ -851,6 +925,7 @@ export class NorthernWorld {
       this.palanquinLanterns.forEach((l, idx) => {
         l.rotation.z = Math.sin(this.animClock * 5.2 + idx) * 0.18;
       });
+      this.palanquinGlow.position.set(palanquinX, surfY + 2.2, 0.85);
       this.palanquinGlow.intensity = 4.2 + Math.sin(this.animClock * 9.5) * 1.4;
     } else {
       this.palanquinGlow.intensity = 0;
@@ -1086,6 +1161,8 @@ export class NorthernWorld {
   private postBloom?: PostBloomRenderer;
 
   public destroy(): void {
+    this.canvas.removeEventListener('webglcontextlost', this.onContextLostHandler);
+    this.canvas.removeEventListener('webglcontextrestored', this.onContextRestoredHandler);
     window.removeEventListener('resize', this.onResizeHandler);
     window.removeEventListener('reuan-zoom-changed', this.onZoomHandler);
     window.removeEventListener('reuan-quality-changed', this.onQualityHandler);
@@ -1093,6 +1170,7 @@ export class NorthernWorld {
     this.nueaFlashFrames.forEach((t) => t.dispose());
     this.bikeRiderFrames.forEach((t) => t.dispose());
     this.skyTex.dispose();
+    disposeObject3DTree(this.scene);
     this.postBloom?.dispose();
     this.renderer.dispose();
   }

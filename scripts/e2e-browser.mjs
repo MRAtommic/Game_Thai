@@ -225,8 +225,25 @@ try {
   await skipCutsceneIfActive(mPage);
   const mobileSvgCount = await mPage.locator('#mobile-controls .hud-svg').count();
   assert.ok(mobileSvgCount >= 2, 'Mobile touch buttons must render crisp SVG icons');
-  await mobileCtx.close();
   console.log(`E2E PASS: mobile landscape Chapter 2 verified (SVG icons: ${mobileSvgCount}).`);
+
+  // Also verify Chapter 5 (Lanna / Northern map) on mobile landscape viewport
+  await mPage.click('#btn-settings');
+  await mPage.waitForSelector('#set-main-menu-row:not(.hidden)');
+  await mPage.click('#set-main-menu');
+  await mPage.waitForSelector('#title-screen:not(.hidden)');
+  await mPage.click('#btn-start-ch5');
+  await mPage.waitForSelector('#mobile-controls:not(.hidden)', { timeout: 15000 });
+  await mPage.waitForTimeout(800);
+  await skipCutsceneIfActive(mPage);
+  const ch5MobileCanvasOk = await mPage.evaluate(() => {
+    const c = document.getElementById('game-canvas');
+    const r = c ? c.getBoundingClientRect() : null;
+    return Boolean(r && r.width > 100 && r.height > 100);
+  });
+  assert.equal(ch5MobileCanvasOk, true, 'Mobile landscape Chapter 5 canvas must be active and rendered');
+  await mobileCtx.close();
+  console.log('E2E PASS: mobile landscape Chapter 5 verified.');
 
   assert.equal(pageErrors.length, 0, `Uncaught page errors:\n${pageErrors.join('\n')}`);
   assert.equal(failedUrls.length, 0, `HTTP asset errors:\n${failedUrls.join('\n')}`);

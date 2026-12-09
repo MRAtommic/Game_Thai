@@ -518,9 +518,9 @@ body,
   height: 62px;
   padding: 0 14px;
   font-size: 0.95rem;
-  background: rgba(185, 28, 28, 0.82);
-  border-color: #f87171;
-  color: #fff;
+  background: rgba(140, 26, 26, 0.86);
+  border-color: #b84a4a;
+  color: #f6e7d8;
 }
 
 @keyframes pulseChase {
@@ -624,10 +624,10 @@ body,
   transition: transform 0.08s, background 0.08s;
 }
 .touch-btn.active {
-  border-color: #fde047;
-  background: rgba(217, 119, 6, 0.38);
-  color: #fef08a;
-  box-shadow: 0 0 14px rgba(250, 204, 21, 0.38);
+  border-color: #d0a65e;
+  background: rgba(180, 128, 52, 0.34);
+  color: #f3dfb8;
+  box-shadow: 0 0 12px rgba(208, 166, 94, 0.3);
 }
 
 .touch-btn:active,
@@ -1619,11 +1619,11 @@ body,
   justify-content: center;
   padding: 5px 0;
   font-size: 0.72rem;
-  color: #eab308;
-  border-top: 1px dashed rgba(234, 179, 8, 0.45);
-  border-bottom: 1px dashed rgba(234, 179, 8, 0.45);
+  color: #d0a65e;
+  border-top: 1px dashed rgba(208, 166, 94, 0.45);
+  border-bottom: 1px dashed rgba(208, 166, 94, 0.45);
   margin: 4px 0;
-  background: rgba(234, 179, 8, 0.06);
+  background: rgba(208, 166, 94, 0.06);
 }
 
 /* Cinema Cutscene Overlay */
@@ -1973,9 +1973,9 @@ body.ui-transparent .touch-btn:active {
   display: flex;
   justify-content: space-between;
   font-weight: 700;
-  font-size: 0.9rem;
-  color: #fde047;
-  background: rgba(0, 0, 0, 0.35);
+  font-size: 0.88rem;
+  color: #e0b86e;
+  background: rgba(12, 10, 8, 0.72);
   padding: 8px 12px;
   border-radius: 3px;
   border: 1px solid rgba(208, 166, 94, 0.25);
@@ -2131,14 +2131,14 @@ body.ui-transparent .touch-btn:active {
 }
 
 .mg-action-btn.holding {
-  background: #991b1b;
-  border-color: #f87171;
-  color: #fff;
+  background: #6b1414;
+  border-color: #b84a4a;
+  color: #f6e7d8;
 }
 
 .hmg-slider {
   width: 100%;
-  accent-color: #eab308;
+  accent-color: #c99746;
   cursor: pointer;
 }
 
@@ -2155,15 +2155,15 @@ body.ui-transparent .touch-btn:active {
 }
 
 .hmg-wire-l.selected {
-  outline: 2px solid #facc15;
-  background: rgba(234, 179, 8, 0.22);
+  outline: 2px solid #d0a65e;
+  background: rgba(208, 166, 94, 0.2);
 }
 
 .hmg-wire-l.connected,
 .hmg-wire-r.connected {
-  opacity: 0.52;
+  opacity: 0.56;
   pointer-events: none;
-  border-color: #4ade80 !important;
+  border-color: #679c77 !important;
 }
 
 /* Ghost Bestiary / Live Preview Gallery on Chapter Select */
@@ -2220,7 +2220,7 @@ body.ui-transparent .touch-btn:active {
 
 .ghost-card-chap {
   font-size: 0.7rem;
-  color: #facc15;
+  color: #d6a95c;
   font-weight: 600;
 }
 
@@ -2239,9 +2239,9 @@ body.ui-transparent .touch-btn:active {
 /* World-Class UX Enhancements: Keyboard-selected choice, History Transcript, Sliders, Subtitle Sizes */
 .choice-btn.is-key-selected,
 .choice-btn:focus-visible {
-  background: rgba(224, 169, 76, 0.28);
-  border-color: #facc15;
-  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.25);
+  background: rgba(208, 166, 94, 0.24);
+  border-color: #d0a65e;
+  box-shadow: 0 0 0 2px rgba(208, 166, 94, 0.22);
   outline: none;
 }
 
@@ -2278,8 +2278,8 @@ body.ui-transparent .touch-btn:active {
   border-radius: 6px;
 }
 .history-entry.is-choice {
-  border-left-color: #38bdf8;
-  background: rgba(56, 189, 248, 0.08);
+  border-left-color: #9fb4c7;
+  background: rgba(159, 180, 199, 0.08);
 }
 .history-meta {
   display: flex;
@@ -2382,14 +2382,96 @@ body.sub-large .choice-btn { font-size: 1.04rem; padding: 10px 14px; }
 }
 
 .touch-btn.active {
-  background: rgba(208, 166, 94, 0.28);
-  border-color: #facc15;
-  color: #fef08a;
-  box-shadow: 0 0 12px rgba(250, 204, 21, 0.25);
+  background: rgba(208, 166, 94, 0.26);
+  border-color: #d0a65e;
+  color: #f3dfb8;
+  box-shadow: 0 0 10px rgba(208, 166, 94, 0.22);
 }
 
 .touch-btn.active .hud-svg {
-  color: #fde047;
+  color: #e6c37a;
+}
+
+/* Diegetic Canvas & SVG Mini-Game Containers */
+.hmg-canvas-frame {
+  position: relative;
+  width: 100%;
+  background: radial-gradient(circle at 50% 40%, #1a1512, #090807);
+  border: 1px solid rgba(208, 166, 94, 0.38);
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.85);
+}
+
+.hmg-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.hmg-darkroom-frame {
+  background: radial-gradient(circle at 50% 35%, #2a0a0d, #090304);
+  border-color: rgba(184, 59, 59, 0.48);
+}
+
+.hmg-wire-board {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 56px;
+  padding: 10px 8px;
+  background: linear-gradient(180deg, #12100e, #0a0908);
+  border: 1px solid rgba(208, 166, 94, 0.3);
+  border-radius: 4px;
+  touch-action: none;
+}
+
+.hmg-wire-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.hmg-wire-col {
+  position: relative;
+  z-index: 2;
+}
+
+.photo-album-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.photo-card {
+  background: #141210;
+  border: 1px solid rgba(208, 166, 94, 0.3);
+  border-radius: 4px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  text-align: left;
+  color: #dcd2be;
+}
+
+.photo-card:hover {
+  border-color: #d0a65e;
+}
+
+.photo-card canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .dialogue-history-btn {

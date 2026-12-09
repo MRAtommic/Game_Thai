@@ -1,6 +1,5 @@
 import { drawCh3CharacterCanvas, drawCh3ItemIconDataUrl } from '../art/Chapter3Sprites';
 import { SoundEngine } from '../audio/SoundEngine';
-import { speakDialogueLine, stopVoiceActing } from '../audio/VoiceActor';
 import {
   CH3_CLUES,
   CH3_ITEMS,
@@ -9,14 +8,16 @@ import {
   Ch3RoomId,
 } from '../data/chapter3Data';
 import { DialogueLine, EndingType, FloorIndex, TimePeriod, WeatherType } from '../types';
-import { CutscenePlayer, IsaanCutsceneId } from '../ui/CutscenePlayer';
+import { IsaanCutsceneId } from '../ui/CutscenePlayer';
 import { clearDialogueHistory } from '../ui/DialogueEnhancer';
 import { hudStat, iconLabel, setTouchButtonIcon } from '../ui/HudIcons';
 import { adjustNpcRelation, evaluateChapterRank, resetChapterRelations } from './NpcTrustSystem';
-import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
+import { HorrorMiniGameKind } from '../ui/HorrorMiniGames';
 import { renderSharedInventoryBar } from '../ui/InventoryBar';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
-import { isDetectiveModeEnabled, showSharedToast } from './SharedGameUtils';
+import { buildPhotoAlbumHtml, hydratePhotoAlbumCanvases } from '../ui/PhotoEvidenceModal';
+import { BaseChapterEngine } from './BaseChapterEngine';
+import { isDetectiveModeEnabled } from './SharedGameUtils';
 import {
   CH3_BLDG_MAX_X,
   CH3_BLDG_MIN_X,
@@ -109,17 +110,9 @@ const DEFAULT_CH3_FLAGS = (): Ch3Flags => ({
   checkedRestroom: false,
 });
 
-export class Chapter3Engine {
+export class Chapter3Engine extends BaseChapterEngine {
   private world: SchoolWorld;
-  private sound: SoundEngine;
-  private onExitToMenu: () => void;
   private state: Ch3SaveState;
-
-  private ac = new AbortController();
-  private running = false;
-  private rafId = 0;
-  private paused = false;
-  private lastTime = 0;
 
   private currentRoom: Ch3RoomId = 'protagonist_house';
   private outsideReturnX = -110.0;
@@ -129,9 +122,6 @@ export class Chapter3Engine {
   private isHiding = false;
   private hideSpotLabel = '';
   private stamina = 100;
-  private isSprintingTouch = false;
-  private codes = new Set<string>();
-  private touchMoveDir: -1 | 0 | 1 = 0;
   private stepTimer = 0;
   private autoSaveTimer = 5;
   private hudExtraTimer = 0;
@@ -145,61 +135,14 @@ export class Chapter3Engine {
   private ghostChaseTimer = 0;
   private ghostCooldown = 0;
 
-  private activeDialogue: DialogueLine[] = [];
-  private dialogueIndex = 0;
-  private modalOpen = false;
-  private endingModalActive = false;
-  private miniGameCleanup: (() => void) | null = null;
   private musicDoorUnlocked = false;
-  private cutscene = new CutscenePlayer();
-  private iconCache = new Map<string, string>();
   private interactables: Ch3Interactable[] = [];
 
-  // Shared HUD DOM references
-  private hudTop = document.getElementById('hud-top')!;
-  private hudExtra = document.getElementById('hud-extra');
-  private invBar = document.getElementById('inventory-bar')!;
-  private mobileControls = document.getElementById('mobile-controls')!;
-  private interactPrompt = document.getElementById('interact-prompt')!;
-  private interactLabel = document.getElementById('interact-label')!;
-  private chaseBanner = document.getElementById('chase-banner')!;
-  private hudClock = document.getElementById('hud-clock')!;
-  private hudPeriod = document.getElementById('hud-period')!;
-  private hudWeather = document.getElementById('hud-weather')!;
-  private hudLocation = document.getElementById('hud-location')!;
-  private hudSanityVal = document.getElementById('hud-sanity-val')!;
-  private hudSanityFill = document.getElementById('hud-sanity-fill')!;
-  private hudQuest = document.getElementById('hud-quest')!;
-  private hudNav = document.getElementById('hud-nav')!;
-  private sanityOverlay = document.getElementById('sanity-overlay')!;
   private scareFlash = document.getElementById('scare-flash')!;
-  private toastContainer = document.getElementById('toast-container')!;
-
-  private dialogueBox = document.getElementById('dialogue-box')!;
-  private dialoguePortrait = document.getElementById('dialogue-portrait') as HTMLCanvasElement;
-  private dialogueSpeaker = document.getElementById('dialogue-speaker')!;
-  private dialogueRole = document.getElementById('dialogue-role')!;
-  private dialogueText = document.getElementById('dialogue-text')!;
-  private dialogueChoices = document.getElementById('dialogue-choices')!;
-  private dialogueContinue = document.getElementById('dialogue-continue')!;
-
-  private modalBackdrop = document.getElementById('modal-backdrop')!;
-  private modalTitle = document.getElementById('modal-title')!;
-  private modalBody = document.getElementById('modal-body')!;
-
-  private btnFlashlight = document.getElementById('btn-flashlight')!;
-  private btnSound = document.getElementById('btn-sound')!;
-  private touchUp = document.getElementById('touch-up')!;
-  private touchDown = document.getElementById('touch-down')!;
-  private touchFlashlight = document.getElementById('touch-flashlight')!;
-  private touchBike = document.getElementById('touch-bike')!;
-  private touchSprint = document.getElementById('touch-sprint');
-  private touchPhoto = document.getElementById('touch-photo');
 
   constructor(canvas: HTMLCanvasElement, sound: SoundEngine, onExitToMenu: () => void) {
+    super(sound, onExitToMenu);
     this.world = new SchoolWorld(canvas);
-    this.sound = sound;
-    this.onExitToMenu = onExitToMenu;
     this.state = this.createNewState();
     this.setupInteractables();
     this.bindInputs();
@@ -321,26 +264,9 @@ export class Chapter3Engine {
   }
 
   public destroy(): void {
-    this.cutscene.stop();
-    stopVoiceActing();
     this.sound.stopChapterAudio();
-    this.running = false;
-    cancelAnimationFrame(this.rafId);
-    this.ac.abort();
-    this.chaseBanner.classList.add('hidden');
-    this.touchUp.classList.add('hidden');
-    this.touchDown.classList.add('hidden');
-    this.touchFlashlight.classList.add('hidden');
-    this.touchBike.classList.add('hidden');
-    if (this.touchSprint) {
-      this.touchSprint.classList.add('hidden');
-      setTouchButtonIcon(this.touchSprint, 'sprint', 'วิ่ง', false);
-    }
-    this.touchPhoto?.classList.add('hidden');
-    this.hudExtra?.classList.add('hidden');
-    this.interactPrompt.classList.add('hidden');
-    this.dialogueBox.classList.add('hidden');
-    this.modalBackdrop.classList.add('hidden');
+    this.cleanupEngineBase();
+    this.resetTouchControlsVisibility();
     this.mobileControls.classList.remove('overlay-paused');
     this.interactPrompt.classList.remove('overlay-paused');
     this.invBar.classList.remove('overlay-paused');
@@ -539,7 +465,7 @@ export class Chapter3Engine {
         onInteract: () => {
           this.addItem('bicycle');
           this.sound.playBicycleBell();
-          this.showToast('เก็บจักรยานเสือหมอบแล้ว! กด [B] หรือปุ่ม 🚲 เพื่อปั่นได้เลย');
+          this.showToast('เก็บจักรยานเสือหมอบแล้ว! กด [B] หรือปุ่มจักรยานเพื่อปั่นได้เลย');
         },
       },
       {
@@ -968,7 +894,7 @@ export class Chapter3Engine {
     if (this.ghostChase) {
       this.runHorrorMiniGame(
         'breath_hide',
-        `🤐 กลั้นหายใจซ่อนใน${label}!`,
+        `กลั้นหายใจซ่อนใน${label}!`,
         'เสียงก้าวเท้าและเสียงระนาดแว่วเข้ามาใกล้หน้าจุดซ่อน! กดค้างกลั้นหายใจไว้ตอนเธอยืนหยุดฟัง!',
         () => {
           this.isHiding = true;
@@ -1096,7 +1022,7 @@ export class Chapter3Engine {
                 label: 'ทำไมต้องเจาะจงห้องดนตรีไทยชั้น 3 ด้วยล่ะพี่? เคยมีคนขึ้นไปแล้วไม่ลงมาเหรอ?',
                 action: () => {
                   const rel = adjustNpcRelation('ch3', 'kong_bully', { suspicionDelta: 2, note: 'สังเกตพิรุธไอ้ก้องเรื่องห้องดนตรีชั้น 3' });
-                  this.showToast(`🔍 จับพิรุธไอ้ก้องได้ (ความสงสัย ${rel.suspicion})`);
+                  this.showToast(`จับพิรุธไอ้ก้องได้ (ความสงสัย ${rel.suspicion})`);
                   this.startDialogue([
                     {
                       speaker: 'ไอ้ก้อง (ชะงักไปเสี้ยววิ ก่อนทำกลบเกลื่อน)',
@@ -1263,7 +1189,7 @@ export class Chapter3Engine {
     this.sound.playSwitchClick();
     this.runHorrorMiniGame(
       'tape_tune',
-      '📼 กรอปรับความเร็ว "เทปโหมโรง 2554"',
+      'กรอปรับความเร็ว "เทปโหมโรง 2554"',
       'ช่วงท้ายม้วนถูกอัดทับจนเสียงซ่าแทรก! ปรับหัวอ่านให้ตรงแถบสีทองเพื่อกู้เสียงทะเลาะวิวาทเมื่อ 15 ปีก่อน',
       () => {
         this.sound.playRanatNote(3, true);
@@ -1465,7 +1391,7 @@ export class Chapter3Engine {
     this.openModal(
       'ตู้เซฟนิรภัยมุมโต๊ะครูวิไล',
       `
-      <p style="text-align:center;color:#9fa6b8;margin-top:0">กรอกรหัส 3 หลักจากการสืบสวน: [<strong style="color:#fde047">${d1}</strong>] - [<strong style="color:#fde047">${d2}</strong>] - [<strong style="color:#fde047">${d3}</strong>]</p>
+      <p style="text-align:center;color:#9fa6b8;margin-top:0">กรอกรหัส 3 หลักจากการสืบสวน: [<strong style="color:#d0a65e">${d1}</strong>] - [<strong style="color:#d0a65e">${d2}</strong>] - [<strong style="color:#d0a65e">${d3}</strong>]</p>
       <div style="font-size:0.78rem;text-align:center;color:#94a3b8;margin-bottom:8px">วันหลังศาลตายาย • เลขตู้ล็อกเกอร์ชมรม • วันที่ตรวจคลินิกหน้าปากซอย</div>
       <div class="keypad-display" id="safe-disp">---</div>
       <div class="keypad-grid">
@@ -1515,7 +1441,7 @@ export class Chapter3Engine {
     if (!this.musicDoorUnlocked) {
       this.runHorrorMiniGame(
         'lockpick',
-        '🔓 ไขแม่กุญแจโซ่ตรวนห้องดนตรีไทยชั้น 3',
+        'ไขแม่กุญแจโซ่ตรวนห้องดนตรีไทยชั้น 3',
         'แม่กุญแจคล้องโซ่ขึ้นสนิมแน่น และมีเสียงระนาดก้องแผ่วๆ ลอดมาจากด้านใน... ไขสลักทั้ง 3 ชั้นให้เปิดออก!',
         () => {
           this.musicDoorUnlocked = true;
@@ -1544,21 +1470,28 @@ export class Chapter3Engine {
     let seqIdx = 0;
     const targetSeq = [0, 1, 2, 3, 2, 0];
     this.openModal(
-      'มินิเกมบรรเลงระนาดเอก 6 จังหวะ (ทำตามคำท้ากลางดึก!)',
+      'บรรเลงระนาดเอก 6 จังหวะ (ทำตามคำท้ากลางดึก)',
       `
-      <p style="margin-top:0">กดตีลูกระนาดเรียงตามทำนองโบราณ <strong style="color:#fde047">โด → เร → มี → ซอล → มี → โด</strong>:</p>
-      <div id="ranat-prog" style="margin-bottom:10px;color:#38bdf8">ขั้นที่ 1/6: กดลูก "โด"</div>
-      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
-        <button class="secondary-btn" data-rn="2">มี</button>
-        <button class="secondary-btn" data-rn="0">โด</button>
-        <button class="secondary-btn" data-rn="3">ซอล</button>
-        <button class="secondary-btn" data-rn="1">เร</button>
+      <div class="mg-wrap">
+        <p class="mg-desc">กดตีลูกระนาดเรียงตามทำนองโบราณ <strong style="color:#d0a65e">โด → เร → มี → ซอล → มี → โด</strong></p>
+        <div class="mg-stats">
+          <span id="ranat-prog">ขั้นที่ 1/6: กดลูก "โด"</span>
+          <span>ห้องดนตรีไทย</span>
+        </div>
+        <div class="mg-ranat-row" style="grid-template-columns:repeat(4,1fr)">
+          <button type="button" class="mg-key" data-rn="2">มี</button>
+          <button type="button" class="mg-key" data-rn="0">โด</button>
+          <button type="button" class="mg-key" data-rn="3">ซอล</button>
+          <button type="button" class="mg-key" data-rn="1">เร</button>
+        </div>
       </div>
       `
     );
     const names = ['โด', 'เร', 'มี', 'ซอล', 'มี', 'โด'];
     this.modalBody.querySelectorAll<HTMLButtonElement>('[data-rn]').forEach((b) => {
       b.addEventListener('click', () => {
+        b.classList.add('lit');
+        setTimeout(() => b.classList.remove('lit'), 200);
         const n = Number(b.dataset.rn);
         this.sound.playRanatNote(n, true);
         if (n === targetSeq[seqIdx]) {
@@ -1821,12 +1754,12 @@ export class Chapter3Engine {
 
   private interactBasketballGame(): void {
     this.openModal(
-      'สนามบาสโรงเรียน — มินิเกมชู้ตบาส',
+      'สนามบาสโรงเรียน — ชู้ตบาสคลายเครียด',
       `
-      <p style="margin-top:0">กดปล่อยบอลเมื่อเคอร์เซอร์วิ่งเข้าโซนสีส้ม:</p>
-      <div style="height:24px;background:#0f172a;border:1px solid #f97316;border-radius:8px;position:relative;overflow:hidden;margin:14px 0">
-        <div style="position:absolute;left:38%;width:24%;top:0;bottom:0;background:rgba(249,115,22,0.4)"></div>
-        <div id="ch3-bb" style="position:absolute;top:2px;bottom:2px;width:10px;background:#fde047;left:0%"></div>
+      <p style="margin-top:0">กดปล่อยบอลเมื่อเคอร์เซอร์วิ่งเข้าโซนสีทอง:</p>
+      <div class="mg-bar-track" style="margin:14px 0">
+        <div class="mg-bar-zone" style="left:38%;width:24%"></div>
+        <div id="ch3-bb" class="mg-bar-cursor" style="left:0%"></div>
       </div>
       <button id="ch3-bb-go" class="primary-btn" style="width:100%">${iconLabel('shotgun', 'ชู้ตบาส!')}</button>
       `
@@ -1834,15 +1767,21 @@ export class Chapter3Engine {
     const cur = document.getElementById('ch3-bb')!;
     let pos = 0;
     let dir = 1;
-    const tm = window.setInterval(() => {
-      if (!this.modalOpen) return clearInterval(tm);
-      pos += dir * 3.8;
-      if (pos >= 92) { pos = 92; dir = -1; }
-      else if (pos <= 0) { pos = 0; dir = 1; }
+    let lastT = performance.now();
+    let rafBb = 0;
+    const stepBb = (now: number) => {
+      if (!this.modalOpen) return;
+      const dt = Math.min(0.05, (now - lastT) / 1000);
+      lastT = now;
+      pos += dir * 130 * dt;
+      if (pos >= 94) { pos = 94; dir = -1; }
+      else if (pos <= 4) { pos = 4; dir = 1; }
       cur.style.left = `${pos}%`;
-    }, 28);
+      rafBb = requestAnimationFrame(stepBb);
+    };
+    rafBb = requestAnimationFrame(stepBb);
     document.getElementById('ch3-bb-go')?.addEventListener('click', () => {
-      clearInterval(tm);
+      cancelAnimationFrame(rafBb);
       this.closeModal();
       const hit = pos >= 35 && pos <= 65;
       this.adjustSanity(hit ? 25 : 10);
@@ -1874,7 +1813,7 @@ export class Chapter3Engine {
     }
     this.runHorrorMiniGame(
       'stealth_search',
-      '🪞 เช็ดคราบฝ้าบนกระจกห้องน้ำที่แตกร้าว',
+      'เช็ดคราบฝ้าบนกระจกห้องน้ำที่แตกร้าว',
       'น้ำจากก๊อกไหลออกมาเองเบาๆ! กดค้างเพื่อเช็ดกระจก — หยุดมือทันทีเมื่อเงาสะท้อนด้านหลังขยับ!',
       () => {
         f.checkedRestroom = true;
@@ -1939,16 +1878,16 @@ export class Chapter3Engine {
         this.adjustSanity(15);
         this.saveGame();
       }
-      this.showToast('📷 แชะ! ถ่ายภาพรอยลิปสติกบนกระจกห้องน้ำติดเงาชฎาลางๆ! (+15 สติ)');
+      this.showToast('แชะ! ถ่ายภาพรอยลิปสติกบนกระจกห้องน้ำติดเงาชฎาลางๆ! (+15 สติ)');
     } else if (this.ghostChase || this.ghostShowTimer > 0) {
       if (!this.state.photos.includes('ภาพถ่ายผีนางรำกลางทางเดิน')) {
         this.state.photos.push('ภาพถ่ายผีนางรำกลางทางเดิน');
         this.adjustSanity(15);
         this.saveGame();
       }
-      this.showToast('📷 แชะ! เก็บภาพผีนางรำได้กลางทางเดิน (+15 สติ)');
+      this.showToast('แชะ! เก็บภาพผีนางรำได้กลางทางเดิน (+15 สติ)');
     } else {
-      this.showToast('📷 แชะ! บันทึกภาพบรรยากาศโรงเรียน (จุดสำคัญ: หน้ากระจกห้องดนตรีไทยตอนกลางคืน)');
+      this.showToast('แชะ! บันทึกภาพบรรยากาศโรงเรียน (จุดสำคัญ: หน้ากระจกห้องดนตรีไทยตอนกลางคืน)');
     }
   }
 
@@ -2059,7 +1998,7 @@ export class Chapter3Engine {
     }
     this.runHorrorMiniGame(
       'stealth_search',
-      '🔎 เขี่ยคุ้ยกองเถ้าหลังศาลตายายอย่างระมัดระวัง',
+      'เขี่ยคุ้ยกองเถ้าหลังศาลตายายอย่างระมัดระวัง',
       'เศษกระดาษเปราะมากและอาจมีคนเดินผ่านแถวหลังโรงเรียน! กดค้างเพื่อเขี่ยเถ้าอย่างเบามือ และหยุดมือเมื่อได้ยินเสียงคนเดิน',
       () => {
         f.checkedShrineAshes = true;
@@ -2301,104 +2240,45 @@ export class Chapter3Engine {
   }
 
   private startDialogue(lines: DialogueLine[]): void {
-    this.activeDialogue = lines;
-    this.dialogueIndex = 0;
-    this.dialogueBox.classList.remove('hidden');
-    this.renderDialogueLine();
-  }
-
-  private renderDialogueLine(): void {
-    const line = this.activeDialogue[this.dialogueIndex];
-    if (!line) return;
-    this.dialogueSpeaker.textContent = line.speaker;
-    this.dialogueRole.textContent = line.role;
-    this.dialogueText.textContent = line.text;
-    speakDialogueLine(line.speaker, line.role, line.text, line.portrait, this.sound.isMuted());
-    const ctx = this.dialoguePortrait.getContext('2d')!;
-    ctx.clearRect(0, 0, 96, 96);
-    const kindMap = {
-      player: 'peem',
-      vendor: 'mom_ch3',
-      uncle: 'janitor_man',
-      tom: 'kong_bully',
-      prim: 'dancer_ghost',
-      worker: 'teacher_somchai',
-      narrator: 'teacher_wilai',
-    } as const;
-    const sp = drawCh3CharacterCanvas(kindMap[line.portrait], 0);
-    ctx.drawImage(sp, 16, 4, 96, 120, 0, 0, 96, 96);
-
-    this.dialogueChoices.innerHTML = '';
-    if (line.choices?.length) {
-      this.dialogueContinue.classList.add('hidden');
-      line.choices.forEach((ch) => {
-        const b = document.createElement('button');
-        b.className = 'choice-btn';
-        b.textContent = ch.label;
-        b.addEventListener('click', () => {
-          this.sound.playUIClick();
-          stopVoiceActing();
-          this.dialogueBox.classList.add('hidden');
-          this.activeDialogue = [];
-          ch.action?.();
-        });
-        this.dialogueChoices.appendChild(b);
-      });
-    } else {
-      this.dialogueContinue.classList.remove('hidden');
-    }
+    this.startDialogueWithHooks(lines, {
+      choicePrefix: '',
+      drawPortrait: (ctx, line) => {
+        const kindMap = {
+          player: 'peem',
+          vendor: 'mom_ch3',
+          uncle: 'janitor_man',
+          tom: 'kong_bully',
+          prim: 'dancer_ghost',
+          worker: 'teacher_somchai',
+          narrator: 'teacher_wilai',
+        } as const;
+        const sp = drawCh3CharacterCanvas(kindMap[line.portrait], 0);
+        ctx.drawImage(sp, 16, 4, 96, 120, 0, 0, 96, 96);
+      },
+    });
   }
 
   private advanceDialogue(): void {
-    const cur = this.activeDialogue[this.dialogueIndex];
-    if (cur?.choices?.length) return;
-    this.sound.playUIClick();
-    this.dialogueIndex++;
-    if (this.dialogueIndex >= this.activeDialogue.length) {
-      stopVoiceActing();
-      this.dialogueBox.classList.add('hidden');
-      this.activeDialogue = [];
-      cur?.onFinish?.();
-    } else {
-      this.renderDialogueLine();
-    }
-  }
-
-  private openModal(t: string, html: string): void {
-    this.modalTitle.textContent = t;
-    this.modalBody.innerHTML = html;
-    this.modalBackdrop.classList.remove('hidden');
-    this.modalOpen = true;
+    this.advanceDialogueBase();
   }
 
   private closeModal(): void {
-    this.miniGameCleanup?.();
-    this.miniGameCleanup = null;
-    this.modalBackdrop.classList.add('hidden');
-    this.modalOpen = false;
-    if (this.endingModalActive) {
-      this.endingModalActive = false;
-      this.paused = false;
+    this.closeBaseModal(() => {
       this.state.flags.endingReached = null;
       if (this.state.sanity <= 0) this.state.sanity = 60;
       this.updateHUD();
       this.showToast('กลับสู่การสำรวจต่อ (เปิด ตั้งค่า เพื่อกลับหน้าหลักได้ตลอด)');
-    }
+    });
   }
 
-  private runHorrorMiniGame(kind: HorrorMiniGameKind, title: string, subtitle: string, onSuccess: () => void, onFail?: () => void): void {
-    runHorrorMiniGameSession(
-      {
-        sound: this.sound,
-        modalBackdrop: this.modalBackdrop,
-        modalTitle: this.modalTitle,
-        modalBody: this.modalBody,
-        prepareOpen: () => { this.miniGameCleanup?.(); this.modalOpen = true; this.codes.clear(); this.touchMoveDir = 0; },
-        closeModal: () => this.closeModal(),
-        setCleanup: (fn) => { this.miniGameCleanup = fn; },
-      },
-      kind, title, subtitle, onSuccess, onFail
-    );
+  protected override runHorrorMiniGame(
+    kind: HorrorMiniGameKind,
+    title: string,
+    subtitle: string,
+    onSuccess: () => void,
+    onFail?: () => void
+  ): void {
+    super.runHorrorMiniGame(kind, title, subtitle, onSuccess, onFail, () => this.closeModal());
   }
 
   private openRulesModal(): void {
@@ -2415,7 +2295,13 @@ export class Chapter3Engine {
       this.state.clues.length === 0
         ? '<p style="color:#9fa6b8">ยังไม่มีเบาะแส</p>'
         : this.state.clues.map((id) => `<div class="clue-item"><div class="clue-title">${CH3_CLUES[id].title}</div><div>${CH3_CLUES[id].detail}</div></div>`).join('');
-    this.openModal(`สมุดสืบปมโรงเรียน (${this.state.clues.length}/${Object.keys(CH3_CLUES).length})`, list);
+    const photos = this.state.photos ?? [];
+    const album = buildPhotoAlbumHtml(photos);
+    this.openModal(
+      `สมุดสืบปมโรงเรียน (${this.state.clues.length}/${Object.keys(CH3_CLUES).length})`,
+      `${list}<h4 style="color:#d0a65e;margin:14px 0 6px">อัลบั้มภาพถ่ายหลักฐาน (${photos.length})</h4>${album}`
+    );
+    hydratePhotoAlbumCanvases(this.modalBody);
   }
 
   private openMapModal(): void {
@@ -2599,8 +2485,8 @@ export class Chapter3Engine {
     }
   }
 
-  private showToast(msg: string, horror = false): void {
-    showSharedToast(this.toastContainer, msg, horror, 4200);
+  protected override showToast(msg: string, horror = false): void {
+    super.showToast(msg, horror, 4200);
   }
 
   private loop(now: number): void {

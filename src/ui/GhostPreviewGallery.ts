@@ -52,6 +52,9 @@ function get3DPalanquinFrames(): HTMLCanvasElement[] {
       snap.getContext('2d')!.drawImage(renderer.domElement, 0, 0);
       frames.push(snap);
     }
+    try {
+      renderer.getContext()?.getExtension('WEBGL_lose_context')?.loseContext();
+    } catch {}
     renderer.dispose();
     cached3DPalanquinFrames = frames;
     return frames;

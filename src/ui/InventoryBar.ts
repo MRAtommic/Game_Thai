@@ -104,7 +104,7 @@ export function openInventoryOrganizerModal(opts: InventoryBarOptions): void {
               <div class="inv-org-desc">${meta.description}</div>
             </div>
             <div class="inv-org-actions">
-              ${!inHotbar ? `<button type="button" class="secondary-btn inv-org-action inv-pin-btn" data-pin="${idx}" title="นำขึ้นไปโชว์บนแถบหลัก">⬆ โชว์</button>` : ''}
+              ${!inHotbar ? `<button type="button" class="secondary-btn inv-org-action inv-pin-btn" data-pin="${idx}" title="นำขึ้นไปโชว์บนแถบหลัก">ปักหมุด</button>` : ''}
               <button type="button" class="primary-btn inv-org-action inv-use-btn" data-use="${id}">ใช้</button>
             </div>
           </div>`;

@@ -1,17 +1,18 @@
 import { Ch5CharacterKind, drawCh5CharacterCanvas, drawCh5ItemIconDataUrl } from '../art/Chapter5Sprites';
 import { SoundEngine } from '../audio/SoundEngine';
-import { speakDialogueLine, stopVoiceActing } from '../audio/VoiceActor';
 import { CH5_CLUES, CH5_ITEMS, CH5_RULES, CH5_ZONE_NAMES, Ch5RoomId } from '../data/chapter5Data';
 import { formatDialectText } from '../data/dialectTranslator';
 import { DialogueLine, EndingType, TimePeriod, WeatherType } from '../types';
-import { CutscenePlayer } from '../ui/CutscenePlayer';
+import type { CutscenePlayer } from '../ui/CutscenePlayer';
 import { clearDialogueHistory } from '../ui/DialogueEnhancer';
 import { hudStat, iconLabel, setTouchButtonIcon } from '../ui/HudIcons';
 import { adjustNpcRelation, evaluateChapterRank, resetChapterRelations } from './NpcTrustSystem';
-import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
+import { HorrorMiniGameKind } from '../ui/HorrorMiniGames';
 import { renderSharedInventoryBar } from '../ui/InventoryBar';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
-import { isDetectiveModeEnabled, isTouchControlViewport, showSharedToast } from './SharedGameUtils';
+import { buildPhotoAlbumHtml, hydratePhotoAlbumCanvases } from '../ui/PhotoEvidenceModal';
+import { BaseChapterEngine } from './BaseChapterEngine';
+import { isDetectiveModeEnabled, isTouchControlViewport } from './SharedGameUtils';
 import { CH5_MAX_X, CH5_MIN_X, NorthernWorld } from '../world/NorthernWorld';
 
 const CH5_SAVE_KEY = 'reuan_chan_ch5_save_v1';
@@ -104,27 +105,16 @@ const INITIAL_CH5_STATE = (): Ch5SaveState => ({
   flags: DEFAULT_CH5_FLAGS(),
 });
 
-export class Chapter5Engine {
+export class Chapter5Engine extends BaseChapterEngine {
   private world: NorthernWorld;
   private canvasEl: HTMLCanvasElement;
-  private sound: SoundEngine;
-  private onExitToMenu: () => void;
   private state: Ch5SaveState;
-
-  private ac = new AbortController();
-  private running = false;
-  private rafId = 0;
-  private paused = false;
-  private lastTime = 0;
 
   private currentRoom: Ch5RoomId = 'outside';
   private outsideReturnX = -104;
   private facing: 1 | -1 = 1;
   private ridingBike = false;
   private stamina = 100;
-  private isSprintingTouch = false;
-  private codes = new Set<string>();
-  private touchMoveDir: -1 | 0 | 1 = 0;
   private stepTimer = 0;
   private autoSaveTimer = 5;
   private hudExtraTimer = 0;
@@ -136,66 +126,11 @@ export class Chapter5Engine {
   private palanquinCooldown = 0;
   private drumTimer = 3.5;
 
-  private activeDialogue: DialogueLine[] = [];
-  private dialogueIndex = 0;
-  private modalOpen = false;
-  private endingModalActive = false;
-  private miniGameCleanup: (() => void) | null = null;
-  private cutscene = new CutscenePlayer();
-  private iconCache = new Map<string, string>();
   private interactables: Ch5Interactable[] = [];
 
-  // Shared DOM HUD references
-  private hudTop = document.getElementById('hud-top')!;
-  private hudExtra = document.getElementById('hud-extra');
-  private invBar = document.getElementById('inventory-bar')!;
-  private mobileControls = document.getElementById('mobile-controls')!;
-  private interactPrompt = document.getElementById('interact-prompt')!;
-  private interactLabel = document.getElementById('interact-label')!;
-  private chaseBanner = document.getElementById('chase-banner')!;
-  private hudClock = document.getElementById('hud-clock')!;
-  private hudPeriod = document.getElementById('hud-period')!;
-  private hudWeather = document.getElementById('hud-weather')!;
-  private hudLocation = document.getElementById('hud-location')!;
-  private hudSanityVal = document.getElementById('hud-sanity-val')!;
-  private hudSanityFill = document.getElementById('hud-sanity-fill')!;
-  private hudQuest = document.getElementById('hud-quest')!;
-  private hudNav = document.getElementById('hud-nav')!;
-  private sanityOverlay = document.getElementById('sanity-overlay')!;
-  private toastContainer = document.getElementById('toast-container')!;
-  private dialogueBox = document.getElementById('dialogue-box')!;
-  private dialoguePortrait = document.getElementById('dialogue-portrait') as HTMLCanvasElement;
-  private dialogueSpeaker = document.getElementById('dialogue-speaker')!;
-  private dialogueRole = document.getElementById('dialogue-role')!;
-  private dialogueText = document.getElementById('dialogue-text')!;
-  private dialogueChoices = document.getElementById('dialogue-choices')!;
-  private dialogueContinue = document.getElementById('dialogue-continue')!;
-  private modalBackdrop = document.getElementById('modal-backdrop')!;
-  private modalTitle = document.getElementById('modal-title')!;
-  private modalBody = document.getElementById('modal-body')!;
-  private modalClose = document.getElementById('modal-close')!;
-  private touchLeft = document.getElementById('touch-left')!;
-  private touchRight = document.getElementById('touch-right')!;
-  private touchInteract = document.getElementById('touch-interact')!;
-  private touchFlashlight = document.getElementById('touch-flashlight')!;
-  private touchBike = document.getElementById('touch-bike')!;
-  private touchPhoto = document.getElementById('touch-photo')!;
-  private touchSprint = document.getElementById('touch-sprint')!;
-  private touchUp = document.getElementById('touch-up')!;
-  private touchDown = document.getElementById('touch-down')!;
-  private touchBow = document.getElementById('touch-bow')!;
-  private touchShoot = document.getElementById('touch-shoot')!;
-  private btnFlashlight = document.getElementById('btn-flashlight')!;
-  private btnRules = document.getElementById('btn-rules')!;
-  private btnNotebook = document.getElementById('btn-notebook')!;
-  private btnMap = document.getElementById('btn-map')!;
-  private btnSound = document.getElementById('btn-sound')!;
-  private btnMusic = document.getElementById('btn-music')!;
-
   constructor(canvas: HTMLCanvasElement, sound: SoundEngine, onExitToMenu: () => void) {
+    super(sound, onExitToMenu);
     this.canvasEl = canvas;
-    this.sound = sound;
-    this.onExitToMenu = onExitToMenu;
     this.world = new NorthernWorld(canvas);
     this.state = INITIAL_CH5_STATE();
     this.buildInteractables();
@@ -491,9 +426,9 @@ export class Chapter5Engine {
       return;
     }
     this.runHorrorMiniGame(
-      'tape_tune',
-      'แกว่งถาดน้ำยา & จูนเวลาอัดภาพไฟแดง',
-      'ตั้งเวลาเปิดแสงเครื่องขยายภาพให้พอดีจุดทอง ก่อนจุ่มกระดาษอัดภาพลงถาดน้ำยาล้างฟิล์ม!',
+      'darkroom_develop',
+      'แกว่งถาดน้ำยา & อัดภาพไฟแดง',
+      'แกว่งถาดน้ำยา Developer เบาๆ ใต้ไฟแดงจนเงาที่ซ่อนอยู่ในฟิล์มค่อยๆ ปรากฏขึ้น!',
       () => {
         f.developedDarkroomFilm = true;
         this.addClue('darkroom_film');
@@ -644,6 +579,8 @@ export class Chapter5Engine {
         const dest = Number(b.dataset.rt);
         this.closeModal();
         this.ridingBike = false;
+        setTouchButtonIcon(this.touchBike, 'bike', undefined, false);
+        this.renderInventory();
         this.playCutscene('songthaew_ride', () => {
           this.state.x = dest;
           this.updateHUD();
@@ -793,7 +730,7 @@ export class Chapter5Engine {
     }
     this.runHorrorMiniGame(
       'breath_hide',
-      `🤐 กลั้นหายใจหลบหลัง${spotName}!`,
+      `กลั้นหายใจหลบหลัง${spotName}!`,
       'เสียงกลองและเสียงครืดของคานเสลี่ยงกำลังลากผ่านข้างหลัง! กดค้างกลั้นหายใจให้นิ่งที่สุดจนกว่าไอเย็นจะถอยห่าง!',
       () => {
         this.palanquinActive = false;
@@ -880,7 +817,7 @@ export class Chapter5Engine {
     if (f.tunedCaretakerTape && !f.foundSlaveRing) {
       this.runHorrorMiniGame(
         'stealth_search',
-        '🔎 งมโคลนใต้ตอม่อสะพานแดงท่ามกลางหมอกหนาว',
+        'งมโคลนใต้ตอม่อสะพานแดงท่ามกลางหมอกหนาว',
         'ปู่หนานในเทปบอกว่าของบ่าวตกตรงคูเมืองเดิม! กดค้างเพื่อแหวกโคลนเงียบๆ — หยุดมือทันทีเมื่อได้ยินเสียงน้ำกระเพื่อม!',
         () => {
           f.foundSlaveRing = true;
@@ -931,7 +868,7 @@ export class Chapter5Engine {
               label: 'ลุงพูดจามีพิรุธนะครับ ทำไมต้องห้ามคนเข้าคุ้มหลวงหลังสองทุ่มด้วย?',
               action: () => {
                 const rel = adjustNpcRelation('ch5', 'lung_nan', { suspicionDelta: 2, note: 'คาดคั้นลุงหนานเรื่องคุ้มหลวง' });
-                this.showToast(`🔍 จับพิรุธลุงหนาน (ความสงสัย ${rel.suspicion})`);
+                this.showToast(`จับพิรุธลุงหนาน (ความสงสัย ${rel.suspicion})`);
                 this.startDialogue([
                   {
                     speaker: 'ลุงหนาน (เสียงสั่นกลบเกลื่อน)',
@@ -996,7 +933,7 @@ export class Chapter5Engine {
     }
     this.runHorrorMiniGame(
       'lockpick',
-      '🔓 สะเดาะกุญแจตู้กระจกจดหมายเหตุคุ้มหลวง (พ.ศ. 2415)',
+      'สะเดาะกุญแจตู้กระจกจดหมายเหตุคุ้มหลวง (พ.ศ. 2415)',
       'กุญแจตู้ไม้สักฝืดสนิท สะเดาะสลัก 3 ชั้นให้ตรงจุดทองเพื่อเปิดอ่านบันทึกต้องห้ามและหยิบม้วนเทปเก่า',
       () => {
         f.unlockedMuseumCabinet = true;
@@ -1025,7 +962,7 @@ export class Chapter5Engine {
     const f = this.state.flags;
     this.runHorrorMiniGame(
       'tape_tune',
-      '📼 จูนคลื่นกู้เสียงเทปลับปู่หนาน (ปี 2528)',
+      'จูนคลื่นกู้เสียงเทปลับปู่หนาน (ปี 2528)',
       'แถบแม่เหล็กเสื่อมจนมีเสียงซ่าดังกลบ! หมุนหาจุดสีทองเพื่อฟังคำสารภาพบาปของปู่หนาน',
       () => {
         f.tunedCaretakerTape = true;
@@ -1058,7 +995,7 @@ export class Chapter5Engine {
     if (!f.unlockedKoomGate) {
       this.runHorrorMiniGame(
         'lockpick',
-        '🔓 ไขแม่กุญแจทองเหลืองคุ้มหลวงเจ้านาง',
+        'ไขแม่กุญแจทองเหลืองคุ้มหลวงเจ้านาง',
         'สัมผัสได้ถึงเสียงสะอื้นและกลิ่นดอกจำปีรุนแรงลอดผ่านรูกุญแจ... ไขสลักทั้ง 3 ชั้นให้เปิดออก',
         () => {
           f.unlockedKoomGate = true;
@@ -1087,7 +1024,7 @@ export class Chapter5Engine {
     }
     this.runHorrorMiniGame(
       'stealth_search',
-      '🔎 ค้นหีบผ้าซิ่นตีนจกต้องสาป',
+      'ค้นหีบผ้าซิ่นตีนจกต้องสาป',
       'เงาร่างสวมสไบแดงยืนจ้องอยู่หลังม่าน! กดค้างเพื่อแหวกผ้าซิ่นช้าๆ — หยุดมือทันทีเมื่อได้ยินเสียงสะล้อก้องเตือน!',
       () => {
         f.foundJadeHairpin = true;
@@ -1139,7 +1076,7 @@ export class Chapter5Engine {
     if (f.foundSlaveRing && f.foundJadeHairpin && !f.monkBlessedLanna) {
       this.runHorrorMiniGame(
         'incense_ritual',
-        '🕯️ จุดธูปเทียนสืบชะตารับขันดอกข้าวตอกขอสูมา',
+        'จุดธูปเทียนสืบชะตารับขันดอกข้าวตอกขอสูมา',
         'ตั้งจิตให้นิ่ง จุดธูปศักดิ์สิทธิ์ทั้ง 3 ดอกให้ติดมั่นคงเพื่อรับน้ำขมิ้นส้มปล่อยและขันดอกข้าวตอกล้านนา',
         () => {
           f.monkBlessedLanna = true;
@@ -1212,10 +1149,19 @@ export class Chapter5Engine {
     ]);
   }
 
+  private lastPavilionRestMin = -999;
+  private lastAltarPrayMin = -999;
+
   private interactWatAltar(): void {
-    this.adjustSanity(30);
+    const diff = (this.state.gameMinutes - this.lastAltarPrayMin + 1440) % 1440;
+    if (this.lastAltarPrayMin >= 0 && diff < 120) {
+      this.showToast('เพิ่งกราบพระทำพิธีสืบชะตาไปเมื่อครู่นี้ — ใจสงบดีอยู่แล้ว');
+      return;
+    }
+    this.lastAltarPrayMin = this.state.gameMinutes;
+    this.adjustSanity(25);
     this.sound.playTempleBell();
-    this.showToast('ก้มกราบพระสิงห์วัดเชิงดอย จิตใจ๋สงบเย็นขึ้นมาก (+30 สติ)');
+    this.showToast('ก้มกราบพระสิงห์วัดเชิงดอย จิตใจ๋สงบเย็นขึ้น (+25 สติ)');
   }
 
   private interactBodhiMound(): void {
@@ -1233,7 +1179,7 @@ export class Chapter5Engine {
 
     this.runHorrorMiniGame(
       'incense_ritual',
-      '💐 พิธีขอสูมาวางแหวนเงิน & ปิ่นหยกใต้ต้นโพธิ์',
+      'พิธีขอสูมาวางแหวนเงิน & ปิ่นหยกใต้ต้นโพธิ์',
       'สี่บ่าวแบกเสลี่ยงไร้หัวเดินมาคุกเข่าล้อมต้นโพธิ์ไว้หมดแล้ว! ประคองสติจุดธูปทั้ง 3 ดอกฝ่าลมหนาวเพื่อปลดปล่อยวิญญาณ!',
       () => {
         f.pacifiedPalanquin = true;
@@ -1295,16 +1241,23 @@ export class Chapter5Engine {
       this.state.photos.push('ภาพน้ำตกผาลาดกลางป่าดอยสุเทพ');
       this.saveGame();
     }
-    this.showToast('🌊 น้ำตกผาลาดไหลเย็นชุ่มฉ่ำ ล้างหน้าเรียกสติ (+20 สติ & เก็บภาพน้ำตกกลางป่าแล้ว)');
+    this.showToast('น้ำตกผาลาดไหลเย็นชุ่มฉ่ำ ล้างหน้าเรียกสติ (+20 สติ & เก็บภาพน้ำตกกลางป่าแล้ว)');
   }
 
   private interactMountainPavilion(): void {
-    this.adjustSanity(22);
-    this.state.battery = Math.min(100, this.state.battery + 35);
+    const diff = (this.state.gameMinutes - this.lastPavilionRestMin + 1440) % 1440;
+    if (this.lastPavilionRestMin >= 0 && diff < 180) {
+      this.stamina = 100;
+      this.showToast('นั่งพักเหนื่อยที่ศาลาป่าดอย (แผงโซลาร์ยังเก็บประจุอยู่ พักเติมกำลังวิ่ง 100%)');
+      return;
+    }
+    this.lastPavilionRestMin = this.state.gameMinutes;
+    this.adjustSanity(18);
+    this.state.battery = Math.min(100, this.state.battery + 30);
     this.stamina = 100;
     this.updateExtraHud();
     this.saveGame();
-    this.showToast('🛖 นั่งพักรับลมเย็นที่ศาลาป่าดอย (+22 สติ, กำลังวิ่ง 100%, ชาร์จแบตโซลาร์ +35%)');
+    this.showToast('นั่งพักรับลมเย็นที่ศาลาป่าดอย (+18 สติ, กำลังวิ่ง 100%, ชาร์จแบตโซลาร์ +30%)');
   }
 
   private interactDoiViewpoint(): void {
@@ -1367,7 +1320,7 @@ export class Chapter5Engine {
       this.state.photos.push('ภาพธาตุเจดีย์หินมอสส์ วัดป่าผาธรรม');
       this.saveGame();
     }
-    this.showToast('🛕 กราบพระธาตุเจดีย์หินกลางป่าและเดินจงกรมใต้ร่มไทร จิตใจสงบมั่นคง (+30 สติ)');
+    this.showToast('กราบพระธาตุเจดีย์หินกลางป่าและเดินจงกรมใต้ร่มไทร จิตใจสงบมั่นคง (+30 สติ)');
   }
 
   private triggerEnding(type: EndingType): void {
@@ -1511,7 +1464,7 @@ export class Chapter5Engine {
         }
         this.updateHUD();
         this.saveGame();
-        this.showToast('📷 แชะ!! ในรูปติดนิ้วชี้ของบ่าวไร้หัวตรงหน้าเลนส์ ("คนแบกคนที่ ๔ คือเจ้า!")', true);
+        this.showToast('แชะ!! ในรูปติดนิ้วชี้ของบ่าวไร้หัวตรงหน้าเลนส์ ("คนแบกคนที่ ๔ คือเจ้า!")', true);
         return;
       }
 
@@ -1542,7 +1495,7 @@ export class Chapter5Engine {
         }
         this.updateHUD();
         this.saveGame();
-        this.showToast('📷 แชะ!! แฟลชกล้องเผยยันต์อักษรชาดโบราณซ่อนใต้ตะไคร่ซุ้มประตูโขง — ปลดล็อกเบาะแสลับ!');
+        this.showToast('แชะ!! แฟลชกล้องเผยยันต์อักษรชาดโบราณซ่อนใต้ตะไคร่ซุ้มประตูโขง — ปลดล็อกเบาะแสลับ!');
         return;
       }
 
@@ -1567,7 +1520,7 @@ export class Chapter5Engine {
       }
     }
 
-    this.showToast('📷 แชะ! เก็บภาพบรรยากาศเชียงใหม่ (+จุดลี้ลับที่ถ่ายติดวิญญาณได้: ศาลาธรรม, สะพานแดง, ประตูโขง, คุ้มหลวง)');
+    this.showToast('แชะ! เก็บภาพบรรยากาศเชียงใหม่ (+จุดลี้ลับที่ถ่ายติดวิญญาณได้: ศาลาธรรม, สะพานแดง, ประตูโขง, คุ้มหลวง)');
   }
 
   private toggleBicycle(): void {
@@ -1812,109 +1765,47 @@ export class Chapter5Engine {
   }
 
   private startDialogue(lines: DialogueLine[]): void {
-    this.activeDialogue = lines;
-    this.dialogueIndex = 0;
-    this.dialogueBox.classList.remove('hidden');
-    this.renderDialogueLine();
-  }
-
-  private renderDialogueLine(): void {
-    const line = this.activeDialogue[this.dialogueIndex];
-    if (!line) return;
-    const speaker = formatDialectText(line.speaker, 'lanna');
-    const role = formatDialectText(line.role, 'lanna');
-    const text = formatDialectText(line.text, 'lanna');
-    this.dialogueSpeaker.textContent = speaker;
-    this.dialogueRole.textContent = role;
-    this.dialogueText.textContent = text;
-    speakDialogueLine(line.speaker, line.role, text, line.portrait, this.sound.isMuted(), line.text);
-
-    const ctx = this.dialoguePortrait.getContext('2d')!;
-    ctx.clearRect(0, 0, 96, 96);
-    const kindMap: Record<DialogueLine['portrait'], Ch5CharacterKind> = {
-      player: 'nuea',
-      vendor: 'mae_ka_kad',
-      uncle: line.speaker.includes('พระครูบา') ? 'monk_lanna' : 'nan_guard',
-      tom: 'nan_guard',
-      worker: 'nan_guard',
-      prim: line.speaker.includes('เจ้านาง') ? 'jao_nang' : 'senior_ploy',
-      narrator: 'palanquin_ghost',
-    };
-    const sp = drawCh5CharacterCanvas(kindMap[line.portrait], 0);
-    // Frame expressive upper-body bust inside 96x96 portrait without vertical squash
-    ctx.drawImage(sp, 0, 0, sp.width, Math.round(sp.width * 1.05), 0, 0, 96, 96);
-
-    this.dialogueChoices.innerHTML = '';
-    if (line.choices && line.choices.length > 0) {
-      this.dialogueContinue.classList.add('hidden');
-      line.choices.forEach((ch) => {
-        const btn = document.createElement('button');
-        btn.className = 'choice-btn';
-        btn.textContent = `> ${formatDialectText(ch.label, 'lanna')}`;
-        btn.addEventListener('click', () => {
-          this.sound.playUIClick();
-          this.activeDialogue = [];
-          this.dialogueBox.classList.add('hidden');
-          stopVoiceActing();
-          ch.action?.();
-        });
-        this.dialogueChoices.appendChild(btn);
-      });
-    } else {
-      this.dialogueContinue.classList.remove('hidden');
-    }
+    this.startDialogueWithHooks(lines, {
+      dialect: 'lanna',
+      choicePrefix: '> ',
+      drawPortrait: (ctx, line) => {
+        const kindMap: Record<DialogueLine['portrait'], Ch5CharacterKind> = {
+          player: 'nuea',
+          vendor: 'mae_ka_kad',
+          uncle: line.speaker.includes('พระครูบา') ? 'monk_lanna' : 'nan_guard',
+          tom: 'nan_guard',
+          worker: 'nan_guard',
+          prim: line.speaker.includes('เจ้านาง') ? 'jao_nang' : 'senior_ploy',
+          narrator: 'palanquin_ghost',
+        };
+        const sp = drawCh5CharacterCanvas(kindMap[line.portrait], 0);
+        // Frame expressive upper-body bust inside 96x96 portrait without vertical squash
+        ctx.drawImage(sp, 0, 0, sp.width, Math.round(sp.width * 1.05), 0, 0, 96, 96);
+      },
+    });
   }
 
   private advanceDialogue(): void {
-    const cur = this.activeDialogue[this.dialogueIndex];
-    if (cur?.choices?.length) return;
-    this.sound.playUIClick();
-    this.dialogueIndex++;
-    if (this.dialogueIndex >= this.activeDialogue.length) {
-      stopVoiceActing();
-      this.dialogueBox.classList.add('hidden');
-      this.activeDialogue = [];
-      cur?.onFinish?.();
-    } else {
-      this.renderDialogueLine();
-    }
-  }
-
-  private openModal(t: string, html: string): void {
-    this.modalTitle.textContent = t;
-    this.modalBody.innerHTML = html;
-    this.modalBackdrop.classList.remove('hidden');
-    this.modalOpen = true;
+    this.advanceDialogueBase();
   }
 
   private closeModal(): void {
-    this.miniGameCleanup?.();
-    this.miniGameCleanup = null;
-    this.modalBackdrop.classList.add('hidden');
-    this.modalOpen = false;
-    if (this.endingModalActive) {
-      this.endingModalActive = false;
-      this.paused = false;
+    this.closeBaseModal(() => {
       this.state.flags.endingReached = null;
       if (this.state.sanity <= 0) this.state.sanity = 60;
       this.updateHUD();
       this.showToast('กลับสู่การสำรวจต่อ (เปิด ตั้งค่า เพื่อกลับหน้าหลักได้ตลอด)');
-    }
+    });
   }
 
-  private runHorrorMiniGame(kind: HorrorMiniGameKind, title: string, subtitle: string, onSuccess: () => void, onFail?: () => void): void {
-    runHorrorMiniGameSession(
-      {
-        sound: this.sound,
-        modalBackdrop: this.modalBackdrop,
-        modalTitle: this.modalTitle,
-        modalBody: this.modalBody,
-        prepareOpen: () => { this.miniGameCleanup?.(); this.modalOpen = true; this.codes.clear(); this.touchMoveDir = 0; },
-        closeModal: () => this.closeModal(),
-        setCleanup: (fn) => { this.miniGameCleanup = fn; },
-      },
-      kind, title, subtitle, onSuccess, onFail
-    );
+  protected override runHorrorMiniGame(
+    kind: HorrorMiniGameKind,
+    title: string,
+    subtitle: string,
+    onSuccess: () => void,
+    onFail?: () => void
+  ): void {
+    super.runHorrorMiniGame(kind, title, subtitle, onSuccess, onFail, () => this.closeModal());
   }
 
   private openRulesModal(): void {
@@ -1939,7 +1830,12 @@ export class Chapter5Engine {
               `<div class="clue-item"><div class="clue-title">${formatDialectText(CH5_CLUES[id].title, 'lanna')}</div><div>${formatDialectText(CH5_CLUES[id].detail, 'lanna')}</div></div>`
           )
           .join('');
-    this.openModal(`สมุดสืบคืนเข้าพรรษา (${this.state.clues.length}/${Object.keys(CH5_CLUES).length})`, list);
+    const album = buildPhotoAlbumHtml(this.state.photos);
+    this.openModal(
+      `สมุดสืบคืนเข้าพรรษา (${this.state.clues.length}/${Object.keys(CH5_CLUES).length})`,
+      `${list}<h4 style="color:#d0a65e;margin:16px 0 6px">อัลบั้มภาพถ่ายหลักฐาน (${this.state.photos.length})</h4>${album}`
+    );
+    hydratePhotoAlbumCanvases(this.modalBody);
   }
 
   private openMapModal(): void {
@@ -1958,8 +1854,8 @@ export class Chapter5Engine {
     );
   }
 
-  private showToast(msg: string, horror = false): void {
-    showSharedToast(this.toastContainer, formatDialectText(msg, 'lanna'), horror, 4200);
+  protected override showToast(msg: string, horror = false): void {
+    super.showToast(formatDialectText(msg, 'lanna'), horror, 4200);
   }
 
   private setPalanquinChaseBanner(): void {
@@ -2124,13 +2020,9 @@ export class Chapter5Engine {
   }
 
   public destroy(): void {
-    this.running = false;
-    cancelAnimationFrame(this.rafId);
-    this.miniGameCleanup?.();
-    this.cutscene.stop();
-    stopVoiceActing();
     this.sound.stopChapterAudio();
-    this.ac.abort();
+    this.cleanupEngineBase();
+    this.resetTouchControlsVisibility();
     this.world.destroy();
   }
 }

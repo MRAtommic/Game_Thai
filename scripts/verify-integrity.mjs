@@ -5,17 +5,47 @@ const root = process.cwd();
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const errors = [];
 
-// 1. Verify all required non-optional DOM IDs in Chapter6Engine & main.ts exist in index.html
-const filesToCheck = ['src/main.ts', 'src/game/Chapter6Engine.ts'];
+// 1. Verify all required non-optional DOM IDs across main.ts & all 6 chapter engines exist in index.html
+const filesToCheck = [
+  'src/main.ts',
+  'src/game/BaseChapterEngine.ts',
+  'src/game/GameEngine.ts',
+  'src/game/Chapter2Engine.ts',
+  'src/game/Chapter3Engine.ts',
+  'src/game/Chapter4Engine.ts',
+  'src/game/Chapter5Engine.ts',
+  'src/game/Chapter6Engine.ts',
+];
 for (const rel of filesToCheck) {
   const src = fs.readFileSync(path.join(root, rel), 'utf8');
   const matches = src.matchAll(/getElementById\('([^']+)'\)!/g);
   for (const m of matches) {
     const id = m[1];
-    if (!html.includes(`id="${id}"`)) {
-      errors.push(`[DOM] ${rel} requires #${id} with '!' but it is missing in index.html`);
+    if (!html.includes(`id="${id}"`) && !src.includes(`id="${id}"`)) {
+      errors.push(`[DOM] ${rel} requires #${id} with '!' but it is missing in index.html and ${rel}`);
     }
   }
+}
+
+// 1b. Enforce zero raw Unicode emojis in src/ and index.html for cohesive horror UI
+const EMOJI_RE = /[\u{1F300}-\u{1FAFF}\u2600-\u2712\u2714\u2716-\u27BF]/u;
+function scanEmojiDir(dir) {
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) scanEmojiDir(full);
+    else if (/\.(ts|js|html|css)$/.test(ent.name)) {
+      const lines = fs.readFileSync(full, 'utf8').split(/\r?\n/);
+      lines.forEach((line, idx) => {
+        if (EMOJI_RE.test(line)) {
+          errors.push(`[UI-EMOJI] ${path.relative(root, full)}:${idx + 1} contains raw Unicode emoji`);
+        }
+      });
+    }
+  }
+}
+scanEmojiDir(path.join(root, 'src'));
+if (EMOJI_RE.test(html)) {
+  errors.push('[UI-EMOJI] index.html contains raw Unicode emoji');
 }
 
 // 2. Verify every audio asset listed in public/audio/manifest.json exists on disk
@@ -29,6 +59,43 @@ for (const group of ['sfx', 'ambience', 'bgm']) {
       errors.push(`[AUDIO] ${group}.${key} -> missing file ${full}`);
     }
   }
+}
+
+// 2b. Verify all 6 chapter WebGL worlds guard context loss & dispose scene resources
+const worldFiles = [
+  'src/world/DormWorld.ts',
+  'src/world/IsaanWorld.ts',
+  'src/world/SchoolWorld.ts',
+  'src/world/AyutthayaWorld.ts',
+  'src/world/NorthernWorld.ts',
+  'src/world/Chapter6World.ts',
+];
+for (const rel of worldFiles) {
+  const src = fs.readFileSync(path.join(root, rel), 'utf8');
+  if (!src.includes('attachWebGLContextGuards') && !src.includes('webglcontextlost')) {
+    errors.push(`[WEBGL] ${rel} must guard WebGL context loss/restore`);
+  }
+  if (!src.includes('disposeObject3DTree')) {
+    errors.push(`[WEBGL] ${rel} must call disposeObject3DTree on cleanup`);
+  }
+}
+
+// 2c. Enforce cohesive antique horror UI palette & zero interval-based minigames in chapter engines
+const NEON_UI_RE = /#(38bdf8|fde047|facc15|4ade80|f97316|f87171)\b/i;
+for (const ent of fs.readdirSync(path.join(root, 'src/game'))) {
+  if (!ent.endsWith('.ts')) continue;
+  const rel = path.join('src/game', ent);
+  const src = fs.readFileSync(path.join(root, rel), 'utf8');
+  if (NEON_UI_RE.test(src)) {
+    errors.push(`[UI-PALETTE] ${rel} contains disallowed neon Tailwind color`);
+  }
+  if (/\bsetInterval\s*\(/.test(src)) {
+    errors.push(`[PERF] ${rel} must use requestAnimationFrame/dt instead of setInterval`);
+  }
+}
+const styleCss = fs.readFileSync(path.join(root, 'src/style.css'), 'utf8');
+if (NEON_UI_RE.test(styleCss)) {
+  errors.push('[UI-PALETTE] src/style.css contains disallowed neon Tailwind color');
 }
 
 if (errors.length > 0) {

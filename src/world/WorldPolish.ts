@@ -239,7 +239,7 @@ export function polishWorldScene(
       for (const m of mats) {
         if (!(m instanceof THREE.MeshStandardMaterial)) continue;
         // Skip 2D billboard characters and alpha cutouts so sprite artwork stays crisp
-        if (m.transparent && !m.depthWrite) continue;
+        if (m.transparent || m.alphaTest > 0) continue;
 
         if (m.map) {
           if (m.map.anisotropy < maxAniso) {
@@ -365,4 +365,71 @@ export function apply2DBillboardMotion(
   if (isMoving && !riding) {
     mesh.position.y += Math.abs(Math.sin(animClock * 9)) * 0.032;
   }
+}
+
+/** Flips a 2D billboard PlaneGeometry horizontally via UV coordinates instead of negative scale.x. */
+export function setBillboardFacingUV(mesh: THREE.Mesh, facing: 1 | -1): void {
+  mesh.scale.x = 1;
+  const uv = mesh.geometry.attributes.uv as THREE.BufferAttribute | undefined;
+  if (!uv || uv.count < 4) return;
+  if (facing > 0) {
+    uv.setXY(0, 0, 1);
+    uv.setXY(1, 1, 1);
+    uv.setXY(2, 0, 0);
+    uv.setXY(3, 1, 0);
+  } else {
+    uv.setXY(0, 1, 1);
+    uv.setXY(1, 0, 1);
+    uv.setXY(2, 1, 0);
+    uv.setXY(3, 0, 0);
+  }
+  uv.needsUpdate = true;
+}
+
+/** Prevents silent WebGL blackouts on mobile GPU pressure and triggers recovery on restore. */
+export function attachWebGLContextGuards(
+  canvas: HTMLCanvasElement,
+  onRestore: () => void
+): () => void {
+  const onLost = (e: Event) => {
+    e.preventDefault();
+  };
+  const onRestored = () => {
+    try {
+      onRestore();
+    } catch {}
+  };
+  canvas.addEventListener('webglcontextlost', onLost);
+  canvas.addEventListener('webglcontextrestored', onRestored);
+  return () => {
+    canvas.removeEventListener('webglcontextlost', onLost);
+    canvas.removeEventListener('webglcontextrestored', onRestored);
+  };
+}
+
+/** Recursively disposes geometries, materials, and textures inside a Three.js subtree. */
+export function disposeObject3DTree(root: THREE.Object3D): void {
+  const disposedGeos = new Set<THREE.BufferGeometry>();
+  const disposedMats = new Set<THREE.Material>();
+  const disposedTexs = new Set<THREE.Texture>();
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (mesh.geometry && !disposedGeos.has(mesh.geometry)) {
+      disposedGeos.add(mesh.geometry);
+      mesh.geometry.dispose();
+    }
+    const rawMat = mesh.material;
+    const mats = Array.isArray(rawMat) ? rawMat : rawMat ? [rawMat] : [];
+    for (const m of mats) {
+      if (disposedMats.has(m)) continue;
+      disposedMats.add(m);
+      for (const val of Object.values(m as unknown as Record<string, unknown>)) {
+        if (val && typeof val === 'object' && (val as THREE.Texture).isTexture && !disposedTexs.has(val as THREE.Texture)) {
+          disposedTexs.add(val as THREE.Texture);
+          (val as THREE.Texture).dispose();
+        }
+      }
+      m.dispose();
+    }
+  });
 }

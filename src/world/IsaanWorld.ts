@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PostBloomRenderer } from './PostBloom';
 import { FixedLightPool, HorizontalBandCuller, createRadialGlowTexture } from './FixedLightPool';
-import { apply2DBillboardMotion } from './WorldPolish';
+import { apply2DBillboardMotion, attachWebGLContextGuards, disposeObject3DTree } from './WorldPolish';
 import { TimePeriod, WeatherType } from '../types';
 import { getQualityPreset } from '../ui/SettingsMenu';
 import { Ch2CharacterKind, createCh2BikeRiderTexture, createCh2CharacterTexture } from '../art/Chapter2Sprites';
@@ -528,6 +528,10 @@ export class IsaanWorld {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.02;
     this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.3, 0.4, 0.95, 'ch2');
+    this.cleanupContextGuards = attachWebGLContextGuards(canvas, () => {
+      this.applyGraphicsQuality();
+      this.renderer.compile(this.scene, this.camera);
+    });
     this.resize();
     window.addEventListener('reuan-quality-changed', this.applyGraphicsQuality);
 
@@ -719,6 +723,8 @@ export class IsaanWorld {
 
     const shadowTex = this.createContactShadowTexture();
     this.playerMesh = this.makeChar(this.charFrames.noom[0], 1.5, 2.25);
+    this.playerMesh.receiveShadow = false;
+    this.playerMesh.frustumCulled = false;
     this.playerMesh.position.set(0, 0.94, 0.85);
     this.playerShadow = this.makeShadow(shadowTex);
     this.playerShadow.position.set(0, 0.02, 0.85);
@@ -3097,6 +3103,7 @@ export class IsaanWorld {
   };
 
   private postBloom?: PostBloomRenderer;
+  private cleanupContextGuards?: () => void;
 
   public resize(): void {
     this.updateCameraFraming(true);
@@ -3107,7 +3114,9 @@ export class IsaanWorld {
   }
 
   public dispose(): void {
+    this.cleanupContextGuards?.();
     window.removeEventListener('reuan-quality-changed', this.applyGraphicsQuality);
+    disposeObject3DTree(this.scene);
     this.postBloom?.dispose();
     this.renderer.dispose();
   }

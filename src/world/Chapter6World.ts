@@ -5,6 +5,7 @@ import { mountOptionalGlbModel } from './ModelAssetLoader';
 import { build25DBananaClump, build25DStreetTree } from './NatureModels';
 import { FixedLightPool, HorizontalBandCuller, createRadialGlowTexture, createVerticalSkyTexture } from './FixedLightPool';
 import { PostBloomRenderer } from './PostBloom';
+import { attachWebGLContextGuards, disposeObject3DTree } from './WorldPolish';
 
 export const CH6_MIN_X = -120;
 export const CH6_MAX_X = 120;
@@ -149,6 +150,10 @@ export class Chapter6World {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.0;
     window.addEventListener('reuan-quality-changed', this.applyQuality);
+    this.cleanupContextGuards = attachWebGLContextGuards(canvas, () => {
+      this.applyQuality();
+      this.renderer.compile(this.scene, this.camera);
+    });
 
     this.scene.add(this.exteriorGroup, this.morThamRoomGroup);
     this.morThamRoomGroup.visible = false;
@@ -888,6 +893,8 @@ export class Chapter6World {
 
   private buildCharacters(): void {
     this.playerMesh = this.makeSpriteMesh(this.frames.get('hunter')![0], 1.45, 2.18);
+    this.playerMesh.receiveShadow = false;
+    this.playerMesh.frustumCulled = false;
     this.playerMesh.position.set(-6, 1.09, 0.65);
     this.playerShadow = this.makeContactShadow(0.62);
     this.scene.add(this.playerMesh, this.playerShadow);
@@ -1299,8 +1306,12 @@ export class Chapter6World {
     this.renderer.shadowMap.enabled = qp.shadows;
   };
 
+  private cleanupContextGuards?: () => void;
+
   public dispose(): void {
+    this.cleanupContextGuards?.();
     window.removeEventListener('reuan-quality-changed', this.applyQuality);
+    disposeObject3DTree(this.scene);
     this.postBloom.dispose();
     this.renderer.dispose();
   }

@@ -1,17 +1,17 @@
 import { Ch4CharacterKind, drawCh4CharacterCanvas, drawCh4ItemIconDataUrl } from '../art/Chapter4Sprites';
 import { SoundEngine } from '../audio/SoundEngine';
-import { speakDialogueLine, stopVoiceActing } from '../audio/VoiceActor';
 import { CH4_CLUES, CH4_ITEMS, CH4_RULES, CH4_ZONE_NAMES } from '../data/chapter4Data';
 import { DialogueLine, EndingType, FloorIndex, TimePeriod, WeatherType } from '../types';
-import { CutscenePlayer, IsaanCutsceneId } from '../ui/CutscenePlayer';
+import { IsaanCutsceneId } from '../ui/CutscenePlayer';
 import { clearDialogueHistory } from '../ui/DialogueEnhancer';
 import { hudStat, iconLabel, setTouchButtonIcon } from '../ui/HudIcons';
 import { adjustNpcRelation, evaluateChapterRank, resetChapterRelations } from './NpcTrustSystem';
 import { AyutthayaMiniGameKind, launchAyutthayaMiniGame } from '../ui/AyutthayaMiniGames';
-import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
+import { HorrorMiniGameKind } from '../ui/HorrorMiniGames';
 import { renderSharedInventoryBar } from '../ui/InventoryBar';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
-import { isDetectiveModeEnabled, showSharedToast } from './SharedGameUtils';
+import { BaseChapterEngine } from './BaseChapterEngine';
+import { isDetectiveModeEnabled } from './SharedGameUtils';
 import { CH4_ROOM_META, Ch4RoomId } from '../world/AyutthayaInteriorRooms';
 import { AyutthayaMood, AyutthayaWorld, CH4_MAX_X, CH4_MIN_X } from '../world/AyutthayaWorld';
 
@@ -71,21 +71,11 @@ const DEFAULT_CH4_FLAGS = (): Ch4Flags => ({
   inspectedInfirmaryManifest: false,
 });
 
-export class Chapter4Engine {
+export class Chapter4Engine extends BaseChapterEngine {
   private world: AyutthayaWorld;
-  private sound: SoundEngine;
-  private cutscene = new CutscenePlayer();
-  private onExitToMenu: () => void;
 
   private state: Ch4SaveState;
-  private ac = new AbortController();
-  private running = false;
-  private rafId = 0;
-  private lastTime = 0;
 
-  private codes = new Set<string>();
-  private touchMoveDir = 0;
-  private isSprintingTouch = false;
   private playerFacing: 1 | -1 = 1;
   private swordCd = 0;
   private bowCd = 0;
@@ -98,7 +88,6 @@ export class Chapter4Engine {
   private bladeBuffTimer = 0;
   private dmgVignetteTimer = 0;
   private dmgVignetteEl: HTMLElement | null = null;
-  private miniGameCleanup: (() => void) | null = null;
   private enemyAtkClock = 0;
   private arrowRegenTimer = 0;
   private pretaSoundTimer = 10;
@@ -106,52 +95,9 @@ export class Chapter4Engine {
   private outsideReturnX = -84;
   private roomBonusClaimed = new Set<string>();
 
-  private activeDialogue: DialogueLine[] = [];
-  private currentLineIdx = 0;
-  private modalOpen = false;
-
-  private hudTop = document.getElementById('hud-top')!;
-  private hudClock = document.getElementById('hud-clock')!;
-  private hudPeriod = document.getElementById('hud-period')!;
-  private hudWeather = document.getElementById('hud-weather')!;
-  private hudLocation = document.getElementById('hud-location')!;
-  private hudExtra = document.getElementById('hud-extra');
-  private hudSanityVal = document.getElementById('hud-sanity-val')!;
-  private hudSanityFill = document.getElementById('hud-sanity-fill')!;
-  private hudQuest = document.getElementById('hud-quest')!;
-  private hudNav = document.getElementById('hud-nav')!;
-  private invBar = document.getElementById('inventory-bar')!;
-  private chaseBanner = document.getElementById('chase-banner')!;
-  private mobileControls = document.getElementById('mobile-controls')!;
-  private interactPrompt = document.getElementById('interact-prompt')!;
-  private interactLabel = document.getElementById('interact-label')!;
-  private toastContainer = document.getElementById('toast-container')!;
-
-  private dialogueBox = document.getElementById('dialogue-box')!;
-  private dialoguePortrait = document.getElementById('dialogue-portrait') as HTMLCanvasElement;
-  private dialogueSpeaker = document.getElementById('dialogue-speaker')!;
-  private dialogueRole = document.getElementById('dialogue-role')!;
-  private dialogueText = document.getElementById('dialogue-text')!;
-  private dialogueChoices = document.getElementById('dialogue-choices')!;
-  private dialogueContinue = document.getElementById('dialogue-continue')!;
-
-  private modalBackdrop = document.getElementById('modal-backdrop')!;
-  private modalTitle = document.getElementById('modal-title')!;
-  private modalBody = document.getElementById('modal-body')!;
-
-  private btnFlashlight = document.getElementById('btn-flashlight')!;
-  private btnSound = document.getElementById('btn-sound')!;
-  private touchFlashlight = document.getElementById('touch-flashlight')!;
-  private touchBike = document.getElementById('touch-bike')!;
-  private touchSprint = document.getElementById('touch-sprint');
-  private touchShoot = document.getElementById('touch-shoot');
-  private touchBow = document.getElementById('touch-bow');
-  private touchPhoto = document.getElementById('touch-photo');
-
   constructor(canvas: HTMLCanvasElement, sound: SoundEngine, onExitToMenu: () => void) {
+    super(sound, onExitToMenu);
     this.world = new AyutthayaWorld(canvas);
-    this.sound = sound;
-    this.onExitToMenu = onExitToMenu;
     this.state = this.createNewState();
     this.bindInputs();
   }
@@ -303,35 +249,15 @@ export class Chapter4Engine {
   }
 
   public destroy(): void {
-    this.cutscene.stop();
-    stopVoiceActing();
     this.sound.stopChapterAudio();
-    this.running = false;
-    cancelAnimationFrame(this.rafId);
-    this.ac.abort();
-    this.chaseBanner.classList.add('hidden');
-    this.touchBike.classList.add('hidden');
-    this.touchFlashlight.classList.add('hidden');
-    this.touchSprint?.classList.add('hidden');
-    if (this.touchShoot) {
-      this.touchShoot.classList.add('hidden');
-      this.touchShoot.textContent = 'ยิงปืน!';
-    }
-    if (this.touchBow) this.touchBow.classList.add('hidden');
-    if (this.touchPhoto) {
-      this.touchPhoto.classList.add('hidden');
-      setTouchButtonIcon(this.touchPhoto, 'camera');
-    }
-    this.miniGameCleanup?.();
-    this.miniGameCleanup = null;
+    this.cleanupEngineBase();
+    this.resetTouchControlsVisibility();
+    if (this.touchShoot) this.touchShoot.textContent = 'ยิงปืน!';
+    if (this.touchPhoto) setTouchButtonIcon(this.touchPhoto, 'camera');
     this.dmgVignetteEl?.remove();
     this.dmgVignetteEl = null;
     const fSpan = this.btnFlashlight.querySelector('span');
     if (fSpan) fSpan.textContent = 'ไฟฉาย';
-    this.hudExtra?.classList.add('hidden');
-    this.interactPrompt.classList.add('hidden');
-    this.dialogueBox.classList.add('hidden');
-    this.modalBackdrop.classList.add('hidden');
     this.world.dispose();
   }
 
@@ -564,7 +490,7 @@ export class Chapter4Engine {
     if (parriedAny) {
       this.sound.playSwordHit();
       this.state.stamina = Math.min(100, this.state.stamina + 20);
-      this.showCombatFloat('ปัดดาบสำเร็จ! ศัตรูมึนงง!', '#38bdf8');
+      this.showCombatFloat('ปัดดาบสำเร็จ! ศัตรูมึนงง!', '#9fb4c7');
     }
   }
 
@@ -612,7 +538,7 @@ export class Chapter4Engine {
         this.world.triggerHitImpact(ev.x, this.playerFacing, crit, ev.hp <= 0);
         this.showCombatFloat(
           crit ? `-${finalDmg} คริ!` : `-${finalDmg}`,
-          crit ? '#facc15' : '#f87171'
+          crit ? '#e0b86e' : '#c25252'
         );
         if (ev.hp <= 0) {
           ev.alive = false;
@@ -973,7 +899,7 @@ export class Chapter4Engine {
           if (res.won) {
             this.state.arrows = Math.max(this.state.arrows, 14) + 4;
             this.bladeBuffTimer = 120;
-            this.showToast('🔥 ชุบเหล็กน้ำพี้สำเร็จ! +4/+14 ลูกดอก & บัฟคมดาบ +35% ดาเมจ 2 นาที!');
+            this.showToast('ชุบเหล็กน้ำพี้สำเร็จ! +4/+14 ลูกดอก & บัฟคมดาบ +35% ดาเมจ 2 นาที!');
           } else {
             this.state.arrows = Math.max(this.state.arrows, 10);
             this.showToast(`ตีดาบได้ ${res.score}/5 ครั้ง — เติมลูกดอกให้ครบ 10 ดอกแล้ว!`);
@@ -983,7 +909,7 @@ export class Chapter4Engine {
             this.addItem('herb_medicine');
             this.state.hp = Math.min(100, this.state.hp + 35);
             this.state.sanity = Math.min(100, this.state.sanity + 25);
-            this.showToast(`⚔️ ชนะประลองยุทธ์ (${res.score} คะแนน)! รับยาสมุนไพรหลวง & +35 เลือด!`);
+            this.showToast(`ชนะประลองยุทธ์ (${res.score} คะแนน)! รับยาสมุนไพรหลวง & +35 เลือด!`);
           } else {
             this.showToast(`ประลองได้ ${res.score} คะแนน — ลองใหม่เพื่อรับยาสมุนไพรหลวง!`);
           }
@@ -992,7 +918,7 @@ export class Chapter4Engine {
           this.state.sanity = 100;
           this.bleedingTimer = 0;
           this.addItem('holy_water');
-          this.showToast('🎶 ลั่นระนาดเอกครบ 3 บท! ฟื้นเลือดเต็ม 100% & ได้รับน้ำพระพุทธมนต์!');
+          this.showToast('ลั่นระนาดเอกครบ 3 บท! ฟื้นเลือดเต็ม 100% & ได้รับน้ำพระพุทธมนต์!');
         }
         this.saveGame();
         this.updateHUD();
@@ -1175,7 +1101,7 @@ export class Chapter4Engine {
               this.state.rescuedIds.length >= 2 && this.state.extinguishedFireIds.length >= 4 ? 'true' : 'normal';
             this.runHorrorMiniGame(
               'incense_ritual',
-              '🔥 ตั้งจิตจุดไต้ไฟและน้ำพระพุทธมนต์ชำระหลุมศพใหญ่',
+              'ตั้งจิตจุดไต้ไฟและน้ำพระพุทธมนต์ชำระหลุมศพใหญ่',
               'พายุฝนโหมซัดรอบปากหลุมป่าช้า! ประคองเปลวไฟจุดไต้ศักดิ์สิทธิ์ให้ติดครบ 3 ดวงเพื่อแผดเผาเชื้อห่าให้สิ้นซาก',
               () => this.finishChapter(endType)
             );
@@ -1397,7 +1323,7 @@ export class Chapter4Engine {
     }
     this.runHorrorMiniGame(
       'stealth_search',
-      '🔎 ลอบค้นระวางเรือสำเภาต่างถิ่น',
+      'ลอบค้นระวางเรือสำเภาต่างถิ่น',
       'ได้ยินเสียงไอแห้งๆ กับเสียงฝีเท้าอยู่ใต้ท้องเรือ! กดค้างเพื่อตรวจห่อผ้าและรอยลาก — หยุดมือทันทีเมื่อมีคนขยับตัว!',
       () => {
         f.inspectedSampan = true;
@@ -1447,7 +1373,7 @@ export class Chapter4Engine {
               label: 'เงาคนแปลกหน้าแถวกำแพงตะวันออกมันมุ่งหน้าไปทางไหนครับนายท่าน?',
               action: () => {
                 const rel = adjustNpcRelation('ch4', 'khun_ram', { trustDelta: 2, note: 'รายงานเหตุเรือสำเภาให้ขุนราม' });
-                this.showToast(`🤝 ความไว้ใจขุนราม +${rel.trust}`);
+                this.showToast(`ความไว้ใจขุนราม +${rel.trust}`);
                 this.startDialogue([
                   {
                     speaker: 'ขุนราม',
@@ -1749,7 +1675,7 @@ export class Chapter4Engine {
           ev.flashTimer = 0.24;
           ev.x += Math.sign(proj.vx) * 1.1;
           this.world.triggerHitImpact(ev.x, Math.sign(proj.vx), false, ev.hp <= 0);
-          this.showCombatFloat(`ธนู -${bDmg}`, '#fde047');
+          this.showCombatFloat(`ธนู -${bDmg}`, '#e0b86e');
           this.sound.playSwordHit();
           if (ev.hp <= 0) {
             ev.alive = false;
@@ -1805,7 +1731,7 @@ export class Chapter4Engine {
               if (targetSurv.hp <= 0) {
                 targetSurv.alive = false;
                 if (!this.state.deadIds.includes(targetSurv.id)) this.state.deadIds.push(targetSurv.id);
-                this.showToast(`⚠️ ${targetSurv.name} ถูกทำร้ายจนสิ้นใจแล้ว!`);
+                this.showToast(`${targetSurv.name} ถูกทำร้ายจนสิ้นใจแล้ว!`);
                 this.checkActProgression();
               }
             } else if (!this.state.isRowing && distPlayer < 1.9) {
@@ -1813,7 +1739,7 @@ export class Chapter4Engine {
                 ev.stunTimer = 2.0;
                 this.world.triggerParryGuard(this.state.x, ev.dir, true);
                 this.sound.playSwordHit();
-                this.showCombatFloat('ปัดดาบสำเร็จ!', '#38bdf8');
+                this.showCombatFloat('ปัดดาบสำเร็จ!', '#9fb4c7');
                 return;
               }
               const rawDmg = ev.kind === 'suea_kham' ? 16 : 11;
@@ -1971,64 +1897,17 @@ export class Chapter4Engine {
   }
 
   private startDialogue(lines: DialogueLine[]): void {
-    this.activeDialogue = lines;
-    this.currentLineIdx = 0;
-    this.codes.clear();
-    this.touchMoveDir = 0;
-    this.renderDialogueLine();
-  }
-
-  private renderDialogueLine(): void {
-    const line = this.activeDialogue[this.currentLineIdx];
-    if (!line) {
-      this.closeDialogue();
-      return;
-    }
-    this.dialogueBox.classList.remove('hidden');
-    this.dialogueSpeaker.textContent = line.speaker;
-    this.dialogueRole.textContent = line.role;
-    this.dialogueText.textContent = line.text;
-    const pKind: Ch4CharacterKind = line.portrait === 'player' ? 'man' : line.portrait === 'vendor' ? 'phudsorn' : line.portrait === 'uncle' ? 'smith' : 'narrator';
-    drawCh4CharacterCanvas(this.dialoguePortrait.getContext('2d')!, pKind, 0, 96, 96);
-    speakDialogueLine(line.speaker, line.role, line.text, line.portrait, this.sound.isMuted());
-
-    this.dialogueChoices.innerHTML = '';
-    if (line.choices && line.choices.length > 0) {
-      this.dialogueContinue.classList.add('hidden');
-      line.choices.forEach((ch) => {
-        const btn = document.createElement('button');
-        btn.className = 'choice-btn';
-        btn.textContent = `> ${ch.label}`;
-        btn.addEventListener('click', () => {
-          this.sound.playUIClick();
-          this.activeDialogue = [];
-          this.dialogueBox.classList.add('hidden');
-          stopVoiceActing();
-          ch.action?.();
-        });
-        this.dialogueChoices.appendChild(btn);
-      });
-    } else {
-      this.dialogueContinue.classList.remove('hidden');
-    }
+    this.startDialogueWithHooks(lines, {
+      choicePrefix: '> ',
+      drawPortrait: (ctx, line) => {
+        const pKind: Ch4CharacterKind = line.portrait === 'player' ? 'man' : line.portrait === 'vendor' ? 'phudsorn' : line.portrait === 'uncle' ? 'smith' : 'narrator';
+        drawCh4CharacterCanvas(ctx, pKind, 0, 96, 96);
+      },
+    });
   }
 
   private advanceDialogue(): void {
-    const cur = this.activeDialogue[this.currentLineIdx];
-    if (cur?.choices?.length) return;
-    cur?.onFinish?.();
-    this.currentLineIdx++;
-    if (this.currentLineIdx >= this.activeDialogue.length) {
-      this.closeDialogue();
-    } else {
-      this.renderDialogueLine();
-    }
-  }
-
-  private closeDialogue(): void {
-    this.activeDialogue = [];
-    this.dialogueBox.classList.add('hidden');
-    stopVoiceActing();
+    this.advanceDialogueBase(true);
   }
 
   private openRulesModal(): void {
@@ -2068,10 +1947,7 @@ export class Chapter4Engine {
 
   private closeModal(): void {
     const wasEnding = Boolean(this.state.flags.endingReached);
-    this.miniGameCleanup?.();
-    this.miniGameCleanup = null;
-    this.modalOpen = false;
-    this.modalBackdrop.classList.add('hidden');
+    this.closeBaseModal();
     if (wasEnding) {
       this.state.flags.endingReached = null;
       if (this.state.hp <= 0) {
@@ -2084,19 +1960,14 @@ export class Chapter4Engine {
     }
   }
 
-  private runHorrorMiniGame(kind: HorrorMiniGameKind, title: string, subtitle: string, onSuccess: () => void, onFail?: () => void): void {
-    runHorrorMiniGameSession(
-      {
-        sound: this.sound,
-        modalBackdrop: this.modalBackdrop,
-        modalTitle: this.modalTitle,
-        modalBody: this.modalBody,
-        prepareOpen: () => { this.miniGameCleanup?.(); this.modalOpen = true; this.codes.clear(); this.touchMoveDir = 0; },
-        closeModal: () => this.closeModal(),
-        setCleanup: (fn) => { this.miniGameCleanup = fn; },
-      },
-      kind, title, subtitle, onSuccess, onFail
-    );
+  protected override runHorrorMiniGame(
+    kind: HorrorMiniGameKind,
+    title: string,
+    subtitle: string,
+    onSuccess: () => void,
+    onFail?: () => void
+  ): void {
+    super.runHorrorMiniGame(kind, title, subtitle, onSuccess, onFail, () => this.closeModal());
   }
 
   private showCombatFloat(text: string, color: string): void {
@@ -2109,7 +1980,7 @@ export class Chapter4Engine {
     setTimeout(() => el.remove(), 750);
   }
 
-  private showToast(msg: string): void {
-    showSharedToast(this.toastContainer, msg, false, 3400);
+  protected override showToast(msg: string): void {
+    super.showToast(msg, false, 3400);
   }
 }

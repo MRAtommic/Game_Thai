@@ -1,8 +1,14 @@
 const LEADING_EMOJI_RE = /^(?:[\u{1F300}-\u{1FAFF}\u2600-\u27BF][\uFE0F\u200D]*\s*)+/u;
+const ANY_EMOJI_RE = /[\u{1F300}-\u{1FAFF}\u2600-\u27BF][\uFE0F\u200D]*/gu;
 
 /** Remove leading decorative pictographs so UI toasts stay crisp and consistent. */
 export function stripLeadingUiEmoji(text: string): string {
   return text.replace(LEADING_EMOJI_RE, '').trimStart();
+}
+
+/** Remove all OS pictograph emojis anywhere in UI text for consistent antique-horror styling. */
+export function stripAllUiEmoji(text: string): string {
+  return text.replace(ANY_EMOJI_RE, '').replace(/\s{2,}/g, ' ').trim();
 }
 
 /** Return true on touchscreens or narrow mobile viewports that need on-screen controls. */
@@ -11,7 +17,7 @@ export function isTouchControlViewport(): boolean {
 }
 
 export function showSharedToast(container: HTMLElement, msg: string, horror = false, durationMs = 4000): void {
-  const clean = stripLeadingUiEmoji(msg);
+  const clean = stripAllUiEmoji(msg);
   if (!clean) return;
   const existing = Array.from(container.children).find((c) => c.textContent === clean);
   if (existing) return;

@@ -1,12 +1,11 @@
 import { SoundEngine } from '../audio/SoundEngine';
 import { speakDialogueLine, stopVoiceActing } from '../audio/VoiceActor';
-import { CutscenePlayer } from '../ui/CutscenePlayer';
 import { clearDialogueHistory } from '../ui/DialogueEnhancer';
-import { runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
 import { hudStat, iconLabel, setTouchButtonIcon } from '../ui/HudIcons';
 import { CH6_MAX_X, CH6_MIN_X, Ch6VillagerRenderState, Chapter6World } from '../world/Chapter6World';
 import { adjustNpcRelation, evaluateChapterRank, formatRelationBadge, getNpcRelation, resetChapterRelations } from './NpcTrustSystem';
-import { formatClock24, isDetectiveModeEnabled, isTouchControlViewport, showSharedToast } from './SharedGameUtils';
+import { BaseChapterEngine } from './BaseChapterEngine';
+import { formatClock24, isDetectiveModeEnabled, isTouchControlViewport } from './SharedGameUtils';
 
 const CH6_SAVE_KEY = 'reuan_chan_ch6_save_v2';
 
@@ -247,22 +246,12 @@ interface Ch6SaveState {
   banishReady: boolean;
 }
 
-export class Chapter6Engine {
+export class Chapter6Engine extends BaseChapterEngine {
   private world: Chapter6World;
-  private sound: SoundEngine;
-  private cutscene = new CutscenePlayer();
-  private onExitToMenu: () => void;
-  private ac = new AbortController();
 
   private state: Ch6SaveState;
-  private running = false;
-  private rafId = 0;
-  private lastTime = 0;
   private facing: 1 | -1 = 1;
   private stamina = 100;
-  private codes = new Set<string>();
-  private modalOpen = false;
-  private miniGameCleanup: (() => void) | null = null;
 
   private pheePopX = 36;
   private pheePopStunTimer = 0;
@@ -281,35 +270,6 @@ export class Chapter6Engine {
   private dogHowlCd = 0;
   private eyesFlared = false;
 
-  // Shared HUD DOM
-  private hudLayer = document.getElementById('hud-top')!;
-  private hudLocation = document.getElementById('hud-location')!;
-  private hudClock = document.getElementById('hud-clock')!;
-  private hudPeriod = document.getElementById('hud-period')!;
-  private hudWeather = document.getElementById('hud-weather')!;
-  private hudSanityVal = document.getElementById('hud-sanity-val')!;
-  private hudSanityFill = document.getElementById('hud-sanity-fill')!;
-  private hudQuest = document.getElementById('hud-quest')!;
-  private hudNav = document.getElementById('hud-nav')!;
-  private hudExtra = document.getElementById('hud-extra');
-  private btnFlashlight = document.getElementById('btn-flashlight')!;
-  private btnNotebook = document.getElementById('btn-notebook');
-  private interactPrompt = document.getElementById('interact-prompt')!;
-  private interactLabel = document.getElementById('interact-label')!;
-  private chaseBanner = document.getElementById('chase-banner')!;
-  private toastContainer = document.getElementById('toast-container')!;
-  private modal = document.getElementById('modal-backdrop')!;
-  private modalTitle = document.getElementById('modal-title')!;
-  private modalBody = document.getElementById('modal-body')!;
-  private modalClose = document.getElementById('modal-close')!;
-  private invBar = document.getElementById('inventory-bar')!;
-  private dialogueOverlay = document.getElementById('dialogue-box')!;
-  private dSpeaker = document.getElementById('dialogue-speaker')!;
-  private dRole = document.getElementById('dialogue-role')!;
-  private dText = document.getElementById('dialogue-text')!;
-  private dChoices = document.getElementById('dialogue-choices')!;
-  private dNext = document.getElementById('dialogue-continue')!;
-  private touchMoveDir: -1 | 0 | 1 = 0;
   private dialogueActive = false;
   private dialogueHasChoices = false;
   private dialogueQueue: Ch6DialogueLine[] = [];
@@ -319,9 +279,8 @@ export class Chapter6Engine {
   private introSweepTimer = 0;
 
   constructor(canvas: HTMLCanvasElement, sound: SoundEngine, onExitToMenu: () => void) {
+    super(sound, onExitToMenu);
     this.world = new Chapter6World(canvas);
-    this.sound = sound;
-    this.onExitToMenu = onExitToMenu;
     this.state = this.createNewState();
     this.bindInputs();
   }
@@ -401,7 +360,7 @@ export class Chapter6Engine {
     this.sound.stopRegionalBgm();
     document.getElementById('title-screen')?.classList.add('hidden');
     document.getElementById('ending-screen')?.classList.add('hidden');
-    this.hudLayer.classList.remove('hidden');
+    this.hudTop.classList.remove('hidden');
     this.hudExtra?.classList.remove('hidden');
     this.invBar.classList.remove('hidden');
     this.renderActionBar();
@@ -425,55 +384,14 @@ export class Chapter6Engine {
   }
 
   public destroy(): void {
-    this.miniGameCleanup?.();
-    this.miniGameCleanup = null;
-    this.cutscene.stop();
-    stopVoiceActing();
     this.sound.stopChapterAudio();
-    this.running = false;
-    cancelAnimationFrame(this.rafId);
-    this.ac.abort();
-    document.getElementById('mobile-controls')?.classList.add('hidden');
-    this.hudLayer.classList.add('hidden');
-    this.hudExtra?.classList.add('hidden');
-    this.invBar.classList.add('hidden');
-    this.chaseBanner.classList.add('hidden');
-    this.interactPrompt.classList.add('hidden');
-    this.dialogueOverlay.classList.add('hidden');
-    this.modal.classList.add('hidden');
+    this.cleanupEngineBase();
+    this.resetTouchControlsVisibility();
     this.world.dispose();
   }
 
-  private runHorrorMiniGame(
-    kind: 'lockpick' | 'breath_hide' | 'tape_tune' | 'stealth_search' | 'fuse_repair' | 'incense_ritual',
-    title: string,
-    subtitle: string,
-    onSuccess: () => void,
-    onFail?: () => void
-  ): void {
-    runHorrorMiniGameSession(
-      {
-        sound: this.sound,
-        modalBackdrop: this.modal,
-        modalTitle: this.modalTitle,
-        modalBody: this.modalBody,
-        prepareOpen: () => {
-          this.miniGameCleanup?.();
-          this.modalOpen = true;
-          this.codes.clear();
-          this.touchMoveDir = 0;
-        },
-        closeModal: () => this.closeModal(),
-        setCleanup: (fn) => {
-          this.miniGameCleanup = fn;
-        },
-      },
-      kind,
-      title,
-      subtitle,
-      onSuccess,
-      onFail
-    );
+  private closeModal(): void {
+    this.closeBaseModal();
   }
 
   private bindInputs(): void {
@@ -555,7 +473,7 @@ export class Chapter6Engine {
     this.btnFlashlight.addEventListener('click', () => this.toggleFlashlight(), sig);
     this.btnNotebook?.addEventListener('click', () => this.openNotebookModal(), sig);
     this.modalClose.addEventListener('click', () => this.closeModal(), sig);
-    this.dNext.addEventListener('click', () => this.closeDialogue(), sig);
+    this.dialogueContinue.addEventListener('click', () => this.closeDialogue(), sig);
     document.getElementById('btn-exit-game')?.addEventListener('click', () => this.onExitToMenu(), sig);
     document.getElementById('touch-shoot')?.addEventListener('click', () => this.shootShotgun(), sig);
     document.getElementById('touch-flashlight')?.addEventListener('click', () => this.toggleFlashlight(), sig);
@@ -570,15 +488,15 @@ export class Chapter6Engine {
     this.startDialogue([{ speaker, role, text }]);
   }
 
-  private renderDialogueLine(line: Ch6DialogueLine): void {
-    this.dSpeaker.textContent = line.speaker;
-    this.dRole.textContent = line.role;
-    this.dText.textContent = line.text;
-    this.dChoices.innerHTML = '';
+  private renderCh6DialogueLine(line: Ch6DialogueLine): void {
+    this.dialogueSpeaker.textContent = line.speaker;
+    this.dialogueRole.textContent = line.role;
+    this.dialogueText.textContent = line.text;
+    this.dialogueChoices.innerHTML = '';
 
     if (line.choices && line.choices.length > 0) {
       this.dialogueHasChoices = true;
-      this.dNext.classList.add('hidden');
+      this.dialogueContinue.classList.add('hidden');
       line.choices.forEach((ch) => {
         const btn = document.createElement('button');
         btn.className = 'choice-btn';
@@ -586,19 +504,19 @@ export class Chapter6Engine {
         btn.addEventListener('click', () => {
           this.sound.playUIClick();
           this.dialogueHasChoices = false;
-          this.dChoices.innerHTML = '';
-          this.dNext.classList.remove('hidden');
+          this.dialogueChoices.innerHTML = '';
+          this.dialogueContinue.classList.remove('hidden');
           this.dialogueQueue = [];
           this.dialogueActive = false;
-          this.dialogueOverlay.classList.add('hidden');
+          this.dialogueBox.classList.add('hidden');
           stopVoiceActing();
           ch.action();
         });
-        this.dChoices.appendChild(btn);
+        this.dialogueChoices.appendChild(btn);
       });
     } else {
       this.dialogueHasChoices = false;
-      this.dNext.classList.remove('hidden');
+      this.dialogueContinue.classList.remove('hidden');
     }
 
     speakDialogueLine(line.speaker, line.role, line.text, 'narrator', this.sound.isMuted());
@@ -612,8 +530,8 @@ export class Chapter6Engine {
     this.dialogueQueue = lines.slice(1);
     this.dialogueDoneCb = onDone;
     this.dialogueActive = true;
-    this.dialogueOverlay.classList.remove('hidden');
-    this.renderDialogueLine(lines[0]);
+    this.dialogueBox.classList.remove('hidden');
+    this.renderCh6DialogueLine(lines[0]);
   }
 
   private closeDialogue(): void {
@@ -621,35 +539,17 @@ export class Chapter6Engine {
     stopVoiceActing();
     if (this.dialogueQueue.length > 0) {
       const next = this.dialogueQueue.shift()!;
-      this.renderDialogueLine(next);
+      this.renderCh6DialogueLine(next);
       return;
     }
     this.dialogueHasChoices = false;
-    this.dChoices.innerHTML = '';
-    this.dNext.classList.remove('hidden');
+    this.dialogueChoices.innerHTML = '';
+    this.dialogueContinue.classList.remove('hidden');
     this.dialogueActive = false;
-    this.dialogueOverlay.classList.add('hidden');
+    this.dialogueBox.classList.add('hidden');
     const cb = this.dialogueDoneCb;
     this.dialogueDoneCb = undefined;
     cb?.();
-  }
-
-  private openModal(title: string, html: string): void {
-    this.modalOpen = true;
-    this.modalTitle.textContent = title;
-    this.modalBody.innerHTML = html;
-    this.modal.classList.remove('hidden');
-  }
-
-  private closeModal(): void {
-    this.miniGameCleanup?.();
-    this.miniGameCleanup = null;
-    this.modalOpen = false;
-    this.modal.classList.add('hidden');
-  }
-
-  private showToast(msg: string, horror = false): void {
-    showSharedToast(this.toastContainer, msg, horror);
   }
 
   private toggleFlashlight(): void {

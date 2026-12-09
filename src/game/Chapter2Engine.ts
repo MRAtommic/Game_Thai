@@ -1,17 +1,18 @@
 import { drawCh2CharacterCanvas, drawCh2ItemIconDataUrl } from '../art/Chapter2Sprites';
 import { SoundEngine } from '../audio/SoundEngine';
-import { speakDialogueLine, stopVoiceActing } from '../audio/VoiceActor';
 import { CH2_CLUES, CH2_ITEMS, CH2_RULES, CH2_ZONE_NAMES } from '../data/chapter2Data';
 import { formatDialectText } from '../data/dialectTranslator';
 import { DialogueLine, EndingType, FloorIndex, TimePeriod, WeatherType } from '../types';
-import { CutscenePlayer, IsaanCutsceneId } from '../ui/CutscenePlayer';
+import { IsaanCutsceneId } from '../ui/CutscenePlayer';
 import { clearDialogueHistory } from '../ui/DialogueEnhancer';
 import { hudStat, iconLabel, setTouchButtonIcon } from '../ui/HudIcons';
 import { adjustNpcRelation, evaluateChapterRank, getNpcRelation, resetChapterRelations } from './NpcTrustSystem';
-import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
+import { HorrorMiniGameKind } from '../ui/HorrorMiniGames';
 import { renderSharedInventoryBar } from '../ui/InventoryBar';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
-import { isDetectiveModeEnabled, showSharedToast } from './SharedGameUtils';
+import { buildPhotoAlbumHtml, hydratePhotoAlbumCanvases } from '../ui/PhotoEvidenceModal';
+import { BaseChapterEngine } from './BaseChapterEngine';
+import { isDetectiveModeEnabled } from './SharedGameUtils';
 import { CH2_MAX_X, CH2_MIN_X, Ch2RoomId, IsaanWorld, VillageMood } from '../world/IsaanWorld';
 
 const CH2_SAVE_KEY = 'reuan_chan_ch2_save_v1';
@@ -110,26 +111,15 @@ const DEFAULT_CH2_FLAGS = (): Ch2Flags => ({
   checkedMidwifeHut: false,
 });
 
-export class Chapter2Engine {
+export class Chapter2Engine extends BaseChapterEngine {
   private world: IsaanWorld;
-  private sound: SoundEngine;
-  private onExitToMenu: () => void;
   private state: Ch2SaveState;
-
-  private ac = new AbortController();
-  private running = false;
-  private rafId = 0;
-  private paused = false;
-  private lastTime = 0;
 
   private currentRoom: Ch2RoomId = 'outside';
   private outsideReturnX = 0;
   private playerZ = 0.85;
   private facing: 1 | -1 = 1;
   private ridingBike = false;
-  private codes = new Set<string>();
-  private touchMoveDir: -1 | 0 | 1 = 0;
-  private isSprintingTouch = false;
   private stamina = 100;
   private lastRoosterDay = -1;
   private dogHowlCooldown = 0;
@@ -153,60 +143,13 @@ export class Chapter2Engine {
   private shotgunReserve = 24;
   private reloadTimer = 0;
 
-  private activeDialogue: DialogueLine[] = [];
-  private dialogueIndex = 0;
-  private modalOpen = false;
-  private endingModalActive = false;
-  private miniGameCleanup: (() => void) | null = null;
-  private cutscene = new CutscenePlayer();
-  private iconCache = new Map<string, string>();
   private interactables: Ch2Interactable[] = [];
 
-  // Shared HUD DOM references
-  private hudTop = document.getElementById('hud-top')!;
-  private invBar = document.getElementById('inventory-bar')!;
-  private mobileControls = document.getElementById('mobile-controls')!;
-  private interactPrompt = document.getElementById('interact-prompt')!;
-  private interactLabel = document.getElementById('interact-label')!;
-  private chaseBanner = document.getElementById('chase-banner')!;
-  private hudClock = document.getElementById('hud-clock')!;
-  private hudPeriod = document.getElementById('hud-period')!;
-  private hudWeather = document.getElementById('hud-weather')!;
-  private hudLocation = document.getElementById('hud-location')!;
-  private hudSanityVal = document.getElementById('hud-sanity-val')!;
-  private hudSanityFill = document.getElementById('hud-sanity-fill')!;
-  private hudQuest = document.getElementById('hud-quest')!;
-  private hudNav = document.getElementById('hud-nav')!;
-  private sanityOverlay = document.getElementById('sanity-overlay')!;
   private scareFlash = document.getElementById('scare-flash')!;
-  private toastContainer = document.getElementById('toast-container')!;
-
-  private dialogueBox = document.getElementById('dialogue-box')!;
-  private dialoguePortrait = document.getElementById('dialogue-portrait') as HTMLCanvasElement;
-  private dialogueSpeaker = document.getElementById('dialogue-speaker')!;
-  private dialogueRole = document.getElementById('dialogue-role')!;
-  private dialogueText = document.getElementById('dialogue-text')!;
-  private dialogueChoices = document.getElementById('dialogue-choices')!;
-  private dialogueContinue = document.getElementById('dialogue-continue')!;
-
-  private modalBackdrop = document.getElementById('modal-backdrop')!;
-  private modalTitle = document.getElementById('modal-title')!;
-  private modalBody = document.getElementById('modal-body')!;
-
-  private btnFlashlight = document.getElementById('btn-flashlight')!;
-  private btnSound = document.getElementById('btn-sound')!;
-  private touchUp = document.getElementById('touch-up')!;
-  private touchDown = document.getElementById('touch-down')!;
-  private touchFlashlight = document.getElementById('touch-flashlight')!;
-  private touchBike = document.getElementById('touch-bike')!;
-  private touchSprint = document.getElementById('touch-sprint');
-  private touchPhoto = document.getElementById('touch-photo');
-  private hudExtra = document.getElementById('hud-extra');
 
   constructor(canvas: HTMLCanvasElement, sound: SoundEngine, onExitToMenu: () => void) {
+    super(sound, onExitToMenu);
     this.world = new IsaanWorld(canvas);
-    this.sound = sound;
-    this.onExitToMenu = onExitToMenu;
     this.state = this.createNewState();
     this.setupInteractables();
     this.bindInputs();
@@ -416,28 +359,9 @@ export class Chapter2Engine {
   }
 
   public destroy(): void {
-    this.cutscene.stop();
-    stopVoiceActing();
     this.sound.stopChapterAudio();
-    this.running = false;
-    cancelAnimationFrame(this.rafId);
-    this.ac.abort();
-    this.chaseBanner.classList.add('hidden');
-    this.touchUp.classList.add('hidden');
-    this.touchDown.classList.add('hidden');
-    document.getElementById('touch-shoot')?.classList.add('hidden');
-    this.touchFlashlight.classList.add('hidden');
-    this.touchBike.classList.add('hidden');
-    this.isSprintingTouch = false;
-    if (this.touchSprint) {
-      this.touchSprint.classList.add('hidden');
-      setTouchButtonIcon(this.touchSprint, 'sprint', 'วิ่ง', false);
-    }
-    this.touchPhoto?.classList.add('hidden');
-    this.hudExtra?.classList.add('hidden');
-    this.interactPrompt.classList.add('hidden');
-    this.dialogueBox.classList.add('hidden');
-    this.modalBackdrop.classList.add('hidden');
+    this.cleanupEngineBase();
+    this.resetTouchControlsVisibility();
     this.mobileControls.classList.remove('overlay-paused');
     this.interactPrompt.classList.remove('overlay-paused');
     this.invBar.classList.remove('overlay-paused');
@@ -1090,7 +1014,7 @@ export class Chapter2Engine {
               action: () => {
                 const rel = adjustNpcRelation('ch2', 'mom_kaew', { trustDelta: 2, note: 'ปลอบและให้กำลังใจน้องแก้ว' });
                 this.adjustSanity(5);
-                this.showToast(`🤝 ความผูกพันครอบครัว +${rel.trust} (+5 สติ)`);
+                this.showToast(`ความผูกพันครอบครัว +${rel.trust} (+5 สติ)`);
                 this.startDialogue([
                   {
                     speaker: 'น้องแก้ว (ยิ้มแก้มปริ)',
@@ -1597,7 +1521,7 @@ export class Chapter2Engine {
     if (!f.checkedYaiSai) {
       this.runHorrorMiniGame(
         'stealth_search',
-        '🔎 ย่องดูชานเรือนยายสายอย่างเงียบกริบ',
+        'ย่องดูชานเรือนยายสายอย่างเงียบกริบ',
         'ยายสายกำลังง่วนอยู่ในเงามืดด้านบน! กดค้างเพื่อตรวจดูตุ่มดินใต้ถุน — หยุดทันทีเมื่อได้ยินเสียงกุกกัก!',
         () => {
           f.checkedYaiSai = true;
@@ -1661,7 +1585,7 @@ export class Chapter2Engine {
     }
     this.runHorrorMiniGame(
       'stealth_search',
-      '🏺 แง้มผ้ายันต์ตรวจดู "ไหดินเผาขนาดใหญ่" ท้ายป่าช้า',
+      'แง้มผ้ายันต์ตรวจดู "ไหดินเผาขนาดใหญ่" ท้ายป่าช้า',
       'กดค้างเพื่อค่อยๆ เปิดผ้าคลุมไหซ่อนอาคม — ระวังแสงเขียวจากมุมห้องและหยุดทันทีที่มีเสียงครางต่ำ!',
       () => {
         f.checkedMidwifeHut = true;
@@ -1870,7 +1794,7 @@ export class Chapter2Engine {
 
     this.runHorrorMiniGame(
       'incense_ritual',
-      '🕯️ จุดธูปขอขมาศาลปู่ตาก่อนขุดถอนอาคม',
+      'จุดธูปขอขมาศาลปู่ตาก่อนขุดถอนอาคม',
       'ลมกลางทุ่งนาพัดแรงเหมือนมีแรงอาคมต่อต้าน! ประคองไฟจุดธูปทั้ง 3 ดอกให้ครบเพื่อเปิดปากหลุมใต้ศาลปู่ตา',
       () => {
         f.gotBetelBox = true;
@@ -1963,7 +1887,7 @@ export class Chapter2Engine {
             action: () => {
               this.runHorrorMiniGame(
                 'incense_ritual',
-                '🔥 ปักธูปสะกดวิญญาณท่ามกลางลมกรรโชกหน้าโกศ #4',
+                'ปักธูปสะกดวิญญาณท่ามกลางลมกรรโชกหน้าโกศ #4',
                 'ผีกระสือโหมแรงลมพัดเข้าใส่! จุดธูปทั้ง 3 ดอกให้ติดมั่นคงเพื่อสาดน้ำมนต์และฟันทำลายอาคม!',
                 () => {
                   const f = this.state.flags;
@@ -2270,12 +2194,12 @@ export class Chapter2Engine {
             this.showHuntVictoryModal();
           } else {
             const nextW = this.huntWave + 1;
-            this.showToast(`💥 ปราบกระสือ Wave ${this.huntWave}/${this.huntMaxWaves} สำเร็จ! (+6 กระสุน, +18 สติ)`);
+            this.showToast(`ปราบกระสือ Wave ${this.huntWave}/${this.huntMaxWaves} สำเร็จ! (+6 กระสุน, +18 สติ)`);
             this.krasueCooldown = 2.5;
             this.huntWave = nextW;
           }
         } else {
-          this.showToast(`💥 ลูกซองเข้าเป้า! (-${dmg} HP กระสือ, เหลือ ${this.krasueHitsRemaining})`);
+          this.showToast(`ลูกซองเข้าเป้า! (-${dmg} HP กระสือ, เหลือ ${this.krasueHitsRemaining})`);
         }
       } else {
         this.world.triggerShotgunBlast(this.state.x, this.facing);
@@ -2305,9 +2229,9 @@ export class Chapter2Engine {
         this.chaseBanner.classList.add('hidden');
         this.adjustSanity(12);
         this.sound.playClueChime();
-        this.showToast('✨ ยิงสกัดผีกระสือกระเจิงหายไปในความมืดแล้ว! (+12 สติ)');
+        this.showToast('ยิงสกัดผีกระสือกระเจิงหายไปในความมืดแล้ว! (+12 สติ)');
       } else {
-        this.showToast(`💥 ยิงสกัดกระสือโดนเต็มๆ! มันร้องกรี๊ดชะงักถอยไป (ยิงอีก ${this.krasueHitsRemaining} นัดเพื่อขับไล่)`);
+        this.showToast(`ยิงสกัดกระสือโดนเต็มๆ! มันร้องกรี๊ดชะงักถอยไป (ยิงอีก ${this.krasueHitsRemaining} นัดเพื่อขับไล่)`);
       }
     } else {
       this.world.triggerShootBeam(this.state.x, this.state.x + this.facing * 10.5);
@@ -2395,111 +2319,50 @@ export class Chapter2Engine {
   }
 
   private startDialogue(lines: DialogueLine[]): void {
-    this.activeDialogue = lines;
-    this.dialogueIndex = 0;
-    this.dialogueBox.classList.remove('hidden');
-    this.renderDialogueLine();
-  }
-
-  private renderDialogueLine(): void {
-    const line = this.activeDialogue[this.dialogueIndex];
-    if (!line) return;
-    const speaker = formatDialectText(line.speaker, 'isaan');
-    const role = formatDialectText(line.role, 'isaan');
-    const text = formatDialectText(line.text, 'isaan');
-    this.dialogueSpeaker.textContent = speaker;
-    this.dialogueRole.textContent = role;
-    this.dialogueText.textContent = text;
-    speakDialogueLine(line.speaker, line.role, text, line.portrait, this.sound.isMuted(), line.text);
-    const ctx = this.dialoguePortrait.getContext('2d')!;
-    ctx.clearRect(0, 0, 96, 96);
-    const kindMap: Record<string, Parameters<typeof drawCh2CharacterCanvas>[0]> = {
-      player: 'noom',
-      vendor: 'mom',
-      prim: 'sister',
-      uncle: 'monk',
-      tom: 'butcher',
-    };
-    const k = kindMap[line.portrait];
-    if (k) {
-      const sp = drawCh2CharacterCanvas(k, 0);
-      ctx.drawImage(sp, 16, 4, 96, 120, 0, 0, 96, 96);
-    } else {
-      ctx.fillStyle = '#182236';
-      ctx.fillRect(0, 0, 96, 96);
-    }
-
-    this.dialogueChoices.innerHTML = '';
-    if (line.choices && line.choices.length > 0) {
-      this.dialogueContinue.classList.add('hidden');
-      line.choices.forEach((ch) => {
-        const b = document.createElement('button');
-        b.className = 'choice-btn';
-        b.textContent = formatDialectText(ch.label, 'isaan');
-        b.addEventListener('click', () => {
-          this.sound.playUIClick();
-          stopVoiceActing();
-          this.dialogueBox.classList.add('hidden');
-          this.activeDialogue = [];
-          ch.action?.();
-        });
-        this.dialogueChoices.appendChild(b);
-      });
-    } else {
-      this.dialogueContinue.classList.remove('hidden');
-    }
+    this.startDialogueWithHooks(lines, {
+      dialect: 'isaan',
+      choicePrefix: '',
+      drawPortrait: (ctx, line) => {
+        const kindMap: Record<string, Parameters<typeof drawCh2CharacterCanvas>[0]> = {
+          player: 'noom',
+          vendor: 'mom',
+          prim: 'sister',
+          uncle: 'monk',
+          tom: 'butcher',
+        };
+        const k = kindMap[line.portrait];
+        if (k) {
+          const sp = drawCh2CharacterCanvas(k, 0);
+          ctx.drawImage(sp, 16, 4, 96, 120, 0, 0, 96, 96);
+        } else {
+          ctx.fillStyle = '#182236';
+          ctx.fillRect(0, 0, 96, 96);
+        }
+      },
+    });
   }
 
   private advanceDialogue(): void {
-    const cur = this.activeDialogue[this.dialogueIndex];
-    if (cur?.choices?.length) return;
-    this.sound.playUIClick();
-    this.dialogueIndex++;
-    if (this.dialogueIndex >= this.activeDialogue.length) {
-      stopVoiceActing();
-      this.dialogueBox.classList.add('hidden');
-      this.activeDialogue = [];
-      cur?.onFinish?.();
-    } else {
-      this.renderDialogueLine();
-    }
-  }
-
-  private openModal(title: string, html: string): void {
-    this.modalTitle.textContent = title;
-    this.modalBody.innerHTML = html;
-    this.modalBackdrop.classList.remove('hidden');
-    this.modalOpen = true;
+    this.advanceDialogueBase();
   }
 
   private closeModal(): void {
-    this.miniGameCleanup?.();
-    this.miniGameCleanup = null;
-    this.modalBackdrop.classList.add('hidden');
-    this.modalOpen = false;
-    if (this.endingModalActive) {
-      this.endingModalActive = false;
-      this.paused = false;
+    this.closeBaseModal(() => {
       this.state.flags.endingReached = null;
       if (this.state.sanity <= 0) this.state.sanity = 60;
       this.updateHUD();
-      this.showToast('กลับสู่การสำรวจต่อ (เปิด ⚙ ตั้งค่า เพื่อกลับหน้าหลักได้ตลอด)');
-    }
+      this.showToast('กลับสู่การสำรวจต่อ (เปิด ตั้งค่า เพื่อกลับหน้าหลักได้ตลอด)');
+    });
   }
 
-  private runHorrorMiniGame(kind: HorrorMiniGameKind, title: string, subtitle: string, onSuccess: () => void, onFail?: () => void): void {
-    runHorrorMiniGameSession(
-      {
-        sound: this.sound,
-        modalBackdrop: this.modalBackdrop,
-        modalTitle: this.modalTitle,
-        modalBody: this.modalBody,
-        prepareOpen: () => { this.miniGameCleanup?.(); this.modalOpen = true; this.codes.clear(); this.touchMoveDir = 0; },
-        closeModal: () => this.closeModal(),
-        setCleanup: (fn) => { this.miniGameCleanup = fn; },
-      },
-      kind, title, subtitle, onSuccess, onFail
-    );
+  protected override runHorrorMiniGame(
+    kind: HorrorMiniGameKind,
+    title: string,
+    subtitle: string,
+    onSuccess: () => void,
+    onFail?: () => void
+  ): void {
+    super.runHorrorMiniGame(kind, title, subtitle, onSuccess, onFail, () => this.closeModal());
   }
 
   private openRulesModal(): void {
@@ -2525,16 +2388,12 @@ export class Chapter2Engine {
           })
           .join('');
     const photos = this.state.photos ?? [];
-    const photoHtml =
-      photos.length === 0
-        ? '<p style="color:#9fa6b8;font-size:0.85rem">ยังไม่มีภาพถ่ายหลักฐาน (กด [C] หรือปุ่มกล้องใกล้สิ่งผิดปกติ)</p>'
-        : photos
-          .map((p, idx) => `<div class="clue-item"><div class="clue-title">${iconLabel('camera', `ภาพหลักฐานที่ ${idx + 1}`, 14)}</div><div>${formatDialectText(p, 'isaan')}</div></div>`)
-          .join('');
+    const photoHtml = buildPhotoAlbumHtml(photos.map((p) => formatDialectText(p, 'isaan')));
     this.openModal(
       `สมุดสืบ & ภาพหลักฐาน (${this.state.clues.length}/${Object.keys(CH2_CLUES).length})`,
-      `${clues}<h4 style="color:#f6d594;margin:14px 0 6px">อัลบั้มภาพถ่ายมือถือ (${photos.length})</h4>${photoHtml}`
+      `${clues}<h4 style="color:#d0a65e;margin:14px 0 6px">อัลบั้มภาพถ่ายมือถือ (${photos.length})</h4>${photoHtml}`
     );
+    hydratePhotoAlbumCanvases(this.modalBody);
   }
 
   private openMapModal(): void {
@@ -2681,34 +2540,65 @@ export class Chapter2Engine {
     this.openModal(
       'ท่าน้ำหนองน้ำบ้านทุ่ง — ตกปลาช่อนไปฝากแม่คำ',
       `
-      <p style="margin-top:0">ลุงชาวบ้านบนท่าน้ำชวนหนุ่มลองเหวี่ยงเบ็ดตกปลาช่อนตัวโตกลับไปให้แม่ทำต้มยำมื้อเย็น! กดจับจังหวะตอนทุ่นกระตุกได้เลย:</p>
-      <div id="fish-bar" style="height:26px;background:#0f172a;border:1px solid #38bdf8;border-radius:8px;position:relative;overflow:hidden;margin:14px 0">
-        <div style="position:absolute;left:38%;width:24%;top:0;bottom:0;background:rgba(34,197,94,0.35);border-left:2px solid #4ade80;border-right:2px solid #4ade80"></div>
-        <div id="fish-cursor" style="position:absolute;top:2px;bottom:2px;width:10px;background:#facc15;border-radius:4px;left:0%"></div>
+      <p style="margin-top:0">ลุงชาวบ้านบนท่าน้ำชวนหนุ่มลองเหวี่ยงเบ็ดตกปลาช่อนตัวโตกลับไปให้แม่ทำต้มยำมื้อเย็น กดวัดเบ็ดตอนทุ่นเลื่อนตรงเงาปลา:</p>
+      <div class="hmg-canvas-frame" style="margin:12px 0">
+        <canvas id="fish-canvas" class="hmg-canvas" width="380" height="128"></canvas>
       </div>
       <button id="btn-pull-fish" class="primary-btn" style="width:100%">${iconLabel('hook', 'วัดเบ็ด / ดึงแหจับปลา!')}</button>
       `
     );
-    const cursor = document.getElementById('fish-cursor')!;
-    let pos = 0;
+    const canvas = document.getElementById('fish-canvas') as HTMLCanvasElement;
+    const ctx = canvas.getContext('2d')!;
+    let pos = 12;
     let dir = 1;
-    const timer = window.setInterval(() => {
-      if (!this.modalOpen) {
-        clearInterval(timer);
-        return;
-      }
-      pos += dir * 3.8;
-      if (pos >= 94) {
-        pos = 94;
+    let lastT = performance.now();
+    let rafFish = 0;
+    const stepFish = (now: number) => {
+      if (!this.modalOpen) return;
+      const dt = Math.min(0.05, (now - lastT) / 1000);
+      lastT = now;
+      pos += dir * 130 * dt;
+      if (pos >= 92) {
+        pos = 92;
         dir = -1;
-      } else if (pos <= 0) {
-        pos = 0;
+      } else if (pos <= 8) {
+        pos = 8;
         dir = 1;
       }
-      cursor.style.left = `${pos}%`;
-    }, 30);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const pg = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      pg.addColorStop(0, '#101815');
+      pg.addColorStop(1, '#080c0b');
+      ctx.fillStyle = pg;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = 'rgba(141, 168, 137, 0.16)';
+      ctx.fillRect(142, 18, 96, 92);
+      // Snakehead fish shadow
+      ctx.fillStyle = '#2f4538';
+      ctx.beginPath();
+      ctx.ellipse(190, 84, 34, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Moving bobber
+      const bx = (pos / 100) * canvas.width;
+      ctx.strokeStyle = '#9e8f77';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(bx, 0);
+      ctx.lineTo(bx, 54);
+      ctx.stroke();
+      ctx.fillStyle = '#b84a4a';
+      ctx.beginPath();
+      ctx.arc(bx, 56, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#dcd2be';
+      ctx.beginPath();
+      ctx.arc(bx, 52, 4, 0, Math.PI * 2);
+      ctx.fill();
+      rafFish = requestAnimationFrame(stepFish);
+    };
+    rafFish = requestAnimationFrame(stepFish);
     document.getElementById('btn-pull-fish')?.addEventListener('click', () => {
-      clearInterval(timer);
+      cancelAnimationFrame(rafFish);
       this.sound.playPickup();
       this.state.flags.caughtPondFishDay1 = true;
       this.addItem('fresh_fish');
@@ -2777,10 +2667,10 @@ export class Chapter2Engine {
         if (!this.state.flags.wonFairPrize) {
           this.state.flags.wonFairPrize = true;
           this.addItem('fair_amulet');
-          this.showToast('🎉 สอยดาวได้รางวัลใหญ่: "เหรียญหลวงพ่อวัดป่า" พกไว้กันขวัญหนีดีฝ่อ!');
+          this.showToast('สอยดาวได้รางวัลใหญ่: "เหรียญหลวงพ่อวัดป่า" พกไว้กันขวัญหนีดีฝ่อ!');
         } else {
           this.adjustSanity(10);
-          this.showToast('🎈 ชมชิงช้าสวรรค์และรำวงหมอลำหน้าเวที (+10 สติ)');
+          this.showToast('ชมชิงช้าสวรรค์และรำวงหมอลำหน้าเวที (+10 สติ)');
         }
         this.saveGame();
       });
@@ -2873,7 +2763,7 @@ export class Chapter2Engine {
   private interactRotHae(): void {
     this.sound.playUIClick();
     this.adjustSanity(10);
-    this.showToast('🔊 เสียงหมอลำรถแห่บ้านทุ่งกระหึ่ม! ชาวบ้านเต้นตามขบวนอย่างสนุกสนาน (+10 สติ)');
+    this.showToast('เสียงหมอลำรถแห่บ้านทุ่งกระหึ่ม! ชาวบ้านเต้นตามขบวนอย่างสนุกสนาน (+10 สติ)');
   }
 
   private interactSchool(): void {
@@ -3011,7 +2901,7 @@ export class Chapter2Engine {
     }
     this.runHorrorMiniGame(
       'breath_hide',
-      `🤐 กลั้นหายใจซ่อนหลัง${spotName}!`,
+      `กลั้นหายใจซ่อนหลัง${spotName}!`,
       'แสงสีเขียวของผีกระสือกำลังลอยวนอยู่เหนือศีรษะ! กดค้างกลั้นหายใจตอนแสงลอยเฉียดเข้ามาใกล้!',
       () => {
         this.krasueChase = false;
@@ -3061,12 +2951,12 @@ export class Chapter2Engine {
         photos.push(caption);
         this.adjustSanity(15);
         this.saveGame();
-        this.showToast(`📷 แชะ! บันทึกหลักฐาน: ${caption} (+15 สติ)`);
+        this.showToast(`แชะ! บันทึกหลักฐาน: ${caption} (+15 สติ)`);
       } else {
-        this.showToast(`📷 แชะ! มีภาพ "${caption}" ในอัลบั้มสมุดสืบแล้ว`);
+        this.showToast(`แชะ! มีภาพ "${caption}" ในอัลบั้มสมุดสืบแล้ว`);
       }
     } else {
-      this.showToast('📷 แชะ! เก็บภาพบรรยากาศบ้านทุ่งอีสาน (ลองถ่ายใกล้จุดลี้ลับหรือตอนกระสือปรากฏตัว!)');
+      this.showToast('แชะ! เก็บภาพบรรยากาศบ้านทุ่งอีสาน (ลองถ่ายใกล้จุดลี้ลับหรือตอนกระสือปรากฏตัว!)');
     }
   }
 
@@ -3364,8 +3254,8 @@ export class Chapter2Engine {
     });
   }
 
-  private showToast(msg: string, horror = false): void {
-    showSharedToast(this.toastContainer, formatDialectText(msg, 'isaan'), horror, 4200);
+  protected override showToast(msg: string, horror = false): void {
+    super.showToast(formatDialectText(msg, 'isaan'), horror, 4200);
   }
 
   private loop(now: number): void {

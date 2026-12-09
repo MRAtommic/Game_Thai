@@ -46,7 +46,6 @@ let activeSerial = 0;
 let cachedVoices: SpeechSynthesisVoice[] = [];
 let ghostAudioCtx: AudioContext | null = null;
 let voiceManifest: Set<string> | null = null;
-let voiceManifestLoading = false;
 const voiceBuffers = new Map<string, AudioBuffer>();
 let activeVoiceSource: AudioBufferSourceNode | null = null;
 let activeVoiceGain: GainNode | null = null;
@@ -99,8 +98,7 @@ if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
 
 const FEMALE_HINTS = ['premwadee', 'kanya', 'narisa', 'achara', 'female', 'woman', 'google ไทย'];
 const MALE_HINTS = ['niwat', 'pattara', 'sarawut', 'male', 'man'];
-const FEMALE_KINDS: VoiceProfileKind[] = ['mother', 'girl', 'ghost'];
-const MALE_KINDS: VoiceProfileKind[] = ['protagonist', 'elder', 'monk', 'villain', 'narrator'];
+const LIVING_FEMALE_KINDS: VoiceProfileKind[] = ['girl', 'mother'];
 const speakerKindLock = new Map<string, VoiceProfileKind>();
 
 function isMaleVoice(v: SpeechSynthesisVoice | null): boolean {
@@ -187,7 +185,7 @@ function classifyCharacter(speaker: string, role: string, portrait: string): Voi
   // 1. Male protagonists first (never overridden by role keywords like "ป้ายรถเมล์", "ยามวิกาล", "ประตูผี", "ครูวิไล")
   if (
     portrait === 'player' ||
-    /^(ต้น|หนุ่ม|ภีม|มั่น|เหนือ|พรานเข้ม)\b/.test(s)
+    /^(ต้น|หนุ่ม|ภีม|มั่น|เหนือ|กล้อง|พรานเข้ม)\b/.test(s)
   ) {
     kind = 'protagonist';
   } else if (
@@ -293,10 +291,13 @@ function getVoiceAudioCtx(): AudioContext | null {
   }
 }
 
-function ensureVoiceManifest(): void {
-  if (voiceManifest || voiceManifestLoading || typeof fetch === 'undefined') return;
-  voiceManifestLoading = true;
-  void fetch('./audio/voice_manifest.json')
+let voiceManifestPromise: Promise<void> | null = null;
+
+function ensureVoiceManifest(): Promise<void> {
+  if (voiceManifest) return Promise.resolve();
+  if (voiceManifestPromise) return voiceManifestPromise;
+  if (typeof fetch === 'undefined') return Promise.resolve();
+  voiceManifestPromise = fetch('./audio/voice_manifest.json')
     .then((r) => (r.ok ? r.json() : null))
     .then((arr) => {
       if (Array.isArray(arr)) {
@@ -305,14 +306,12 @@ function ensureVoiceManifest(): void {
     })
     .catch(() => {
       // Optional voice pack; fallback to Web Speech if unavailable
-    })
-    .finally(() => {
-      voiceManifestLoading = false;
     });
+  return voiceManifestPromise;
 }
 
 if (typeof window !== 'undefined') {
-  ensureVoiceManifest();
+  void ensureVoiceManifest();
 }
 
 function fnv1a32(text: string): string {
@@ -459,11 +458,24 @@ export function stopVoiceActing(): void {
 
 function findSameGenderManifestHash(spec: VoiceSpec, candidates: string[]): string | null {
   if (!voiceManifest || voiceManifest.size === 0) return null;
-  const sameGenderKinds = spec.preferFemale ? FEMALE_KINDS : MALE_KINDS;
-  const orderedKinds = [spec.kind, ...sameGenderKinds.filter((k) => k !== spec.kind)];
+  // Never cross-fallback living characters into ghost/monk/narrator voices (prevents jarring voice swaps e.g. พี่พลอย -> ghost)
+  const allowedKinds: VoiceProfileKind[] =
+    spec.kind === 'girl' || spec.kind === 'mother'
+      ? [spec.kind, ...LIVING_FEMALE_KINDS.filter((k) => k !== spec.kind)]
+      : spec.kind === 'ghost'
+        ? ['ghost']
+        : spec.kind === 'protagonist'
+          ? ['protagonist']
+          : spec.kind === 'monk'
+            ? ['monk']
+            : spec.kind === 'elder'
+              ? ['elder', 'narrator']
+              : spec.kind === 'villain'
+                ? ['villain', 'protagonist']
+                : ['narrator'];
   for (const raw of candidates) {
     if (!raw) continue;
-    for (const k of orderedKinds) {
+    for (const k of allowedKinds) {
       const h = fnv1a32(`${k}|${raw}`);
       if (voiceManifest.has(h)) return h;
     }
@@ -481,7 +493,7 @@ export function speakDialogueLine(
 ): void {
   stopVoiceActing();
   if (muted || voiceMuted) return;
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  if (typeof window === 'undefined') return;
 
   const spoken = cleanDialogueForSpeech(text);
   const rawSpoken = rawCanonicalText ? cleanDialogueForSpeech(rawCanonicalText) : '';
@@ -489,33 +501,43 @@ export function speakDialogueLine(
 
   const serial = activeSerial;
   const spec = classifyCharacter(speaker, role, portrait);
-  ensureVoiceManifest();
 
-  if (spec.kind === 'ghost') {
-    playGhostEchoShimmer();
+  const runPlayback = () => {
+    if (serial !== activeSerial || voiceMuted) return;
+    if (spec.kind === 'ghost') {
+      playGhostEchoShimmer();
+    }
+
+    const matchedHash = findSameGenderManifestHash(spec, [rawSpoken, spoken]);
+    if (matchedHash) {
+      void playVoicePackLine(matchedHash, spec, serial).then((played) => {
+        if (!played && serial === activeSerial && !voiceMuted) {
+          speakWithBrowserTts(spoken || rawSpoken, text, spec, serial);
+        }
+      });
+      return;
+    }
+
+    if (!('speechSynthesis' in window)) return;
+    if (refreshVoices().length === 0) {
+      window.setTimeout(() => {
+        if (serial === activeSerial && !voiceMuted) {
+          speakWithBrowserTts(spoken || rawSpoken, text, spec, serial);
+        }
+      }, 90);
+      return;
+    }
+    speakWithBrowserTts(spoken || rawSpoken, text, spec, serial);
+  };
+
+  if (voiceManifest) {
+    runPlayback();
+  } else {
+    void Promise.race([
+      ensureVoiceManifest(),
+      new Promise<void>((res) => window.setTimeout(res, 220)),
+    ]).then(runPlayback);
   }
-
-  const matchedHash = findSameGenderManifestHash(spec, [rawSpoken, spoken]);
-  if (matchedHash) {
-    void playVoicePackLine(matchedHash, spec, serial).then((played) => {
-      if (!played && serial === activeSerial && !voiceMuted) {
-        speakWithBrowserTts(spoken || rawSpoken, text, spec, serial);
-      }
-    });
-    return;
-  }
-
-  // Wait briefly once if browser voices array hasn't populated asynchronously yet
-  if (refreshVoices().length === 0) {
-    window.setTimeout(() => {
-      if (serial === activeSerial && !voiceMuted) {
-        speakWithBrowserTts(spoken || rawSpoken, text, spec, serial);
-      }
-    }, 90);
-    return;
-  }
-
-  speakWithBrowserTts(spoken || rawSpoken, text, spec, serial);
 }
 
 function speakWithBrowserTts(spoken: string, text: string, spec: VoiceSpec, serial: number): void {

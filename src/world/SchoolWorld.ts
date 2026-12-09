@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { PostBloomRenderer } from './PostBloom';
-import { apply2DBillboardMotion } from './WorldPolish';
+import { FixedLightPool } from './FixedLightPool';
+import { apply2DBillboardMotion, attachWebGLContextGuards, disposeObject3DTree } from './WorldPolish';
 import { getQualityPreset } from '../ui/SettingsMenu';
 import {
   Ch3CharKind,
@@ -121,6 +122,10 @@ export class SchoolWorld {
     this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.3, 0.4, 0.95, 'ch3');
     this.resize();
     window.addEventListener('reuan-quality-changed', this.applyGraphicsQuality);
+    this.cleanupContextGuards = attachWebGLContextGuards(canvas, () => {
+      this.applyGraphicsQuality();
+      this.renderer.compile(this.scene, this.camera);
+    });
 
     this.hemiLight = new THREE.HemisphereLight('#bfd9ff', '#312b22', 0.92);
     this.scene.add(this.hemiLight);
@@ -234,6 +239,13 @@ export class SchoolWorld {
       new THREE.MeshStandardMaterial({ map: this.charFrames.peem[0], transparent: true, alphaTest: 0.35, side: THREE.DoubleSide })
     );
     this.playerMesh.receiveShadow = false;
+    this.playerMesh.frustumCulled = false;
+    this.extLightPool = new FixedLightPool(this.scene, 6);
+    const dynamicSchoolLights = new Set<THREE.PointLight>([
+      ...this.corridorLights.map((c) => c.light),
+      ...this.shopStates.map((s) => s.light),
+    ]);
+    this.extLightPool.captureFromContainer(this.exteriorGroup, dynamicSchoolLights);
     this.playerShadow = new THREE.Mesh(
       new THREE.PlaneGeometry(0.95, 0.42),
       new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.48, depthWrite: false })
@@ -992,6 +1004,7 @@ export class SchoolWorld {
     this.sunMoonLight.position.set(this.camera.position.x + 16, yBase + 26, 18);
     this.rimLight.position.set(this.camera.position.x - 14, yBase + 16, -18);
 
+    this.extLightPool.update(this.camera.position.x, isInside ? 0 : 1, this.animClock, 36);
     (this.postBloom ? this.postBloom.render() : this.renderer.render(this.scene, this.camera));
   }
 
@@ -1350,6 +1363,8 @@ export class SchoolWorld {
   };
 
   private postBloom?: PostBloomRenderer;
+  private extLightPool!: FixedLightPool;
+  private cleanupContextGuards?: () => void;
 
   public resize(): void {
     this.updateCameraFraming(true);
@@ -1360,7 +1375,9 @@ export class SchoolWorld {
   }
 
   public dispose(): void {
+    this.cleanupContextGuards?.();
     window.removeEventListener('reuan-quality-changed', this.applyGraphicsQuality);
+    disposeObject3DTree(this.scene);
     this.postBloom?.dispose();
     this.renderer.dispose();
   }
