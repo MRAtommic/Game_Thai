@@ -197,6 +197,7 @@ export class NorthernWorld {
       this.outdoorGroup,
       new Set<THREE.Object3D>([
         this.playerMesh,
+        this.playerShadow,
         this.ridingBikeGroup,
         this.skyBackdrop,
         this.sunMesh,
@@ -774,9 +775,11 @@ export class NorthernWorld {
       pMat.map = tex;
       this.playerDepthMat.map = tex;
     }
+    this.playerMesh.visible = true;
     this.playerMesh.scale.x = facing > 0 ? 1 : -1;
     this.playerMesh.position.set(playerX, (riding ? 1.32 : 1.24) + surfaceY, 0.45);
     apply2DBillboardMotion(this.playerMesh, dt, this.animClock, moving, facing, 1.0, riding);
+    this.playerShadow.visible = true;
     this.playerShadow.position.set(playerX, 0.025 + surfaceY, 0.45);
     this.playerShadow.scale.set(riding ? 1.75 : 1.25, 0.68, 1);
 

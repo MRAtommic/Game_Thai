@@ -913,28 +913,204 @@ export function drawCh5ItemIconDataUrl(id: string): string {
   c.width = 48;
   c.height = 48;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#141926';
+  ctx.fillStyle = '#12151c';
   ctx.beginPath();
-  ctx.roundRect(2, 2, 44, 44, 8);
+  ctx.roundRect(2, 2, 44, 44, 7);
   ctx.fill();
+  ctx.strokeStyle = 'rgba(212, 175, 106, 0.28)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
 
-  const glyphMap: Record<string, string> = {
-    camera_phone: '📷',
-    inhaler: '🌿',
-    bicycle: '🚲',
-    khao_soi: '🍜',
-    sai_oua: '🌭',
-    battery_cell: '🔋',
-    reel_tape: '📼',
-    koom_key: '🗝️',
-    slave_ring: '💍',
-    jade_hairpin: '🎋',
-    lanna_holy_water: '🏺',
-    khao_tok_flowers: '💐',
-  };
-  ctx.font = '26px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(glyphMap[id] ?? '✨', 24, 25);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  switch (id) {
+    case 'camera_phone':
+      ctx.fillStyle = '#242936';
+      ctx.strokeStyle = '#d4af6a';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(14, 8, 20, 32, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#0c1018';
+      ctx.fillRect(16.5, 12, 15, 22);
+      ctx.fillStyle = '#d4af6a';
+      ctx.beginPath();
+      ctx.arc(24, 21, 4.2, 0, Math.PI * 2);
+      ctx.stroke();
+      break;
+    case 'inhaler':
+      ctx.fillStyle = '#d4cec2';
+      ctx.beginPath();
+      ctx.roundRect(19, 10, 10, 28, 4);
+      ctx.fill();
+      ctx.fillStyle = '#5f7f67';
+      ctx.fillRect(19, 17, 10, 11);
+      ctx.fillStyle = '#e5c17b';
+      ctx.fillRect(21, 8, 6, 4);
+      break;
+    case 'bicycle':
+      ctx.strokeStyle = '#d4af6a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(14, 31, 6.5, 0, Math.PI * 2);
+      ctx.arc(34, 31, 6.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(14, 31);
+      ctx.lineTo(22, 20);
+      ctx.lineTo(31, 20);
+      ctx.lineTo(24, 31);
+      ctx.closePath();
+      ctx.moveTo(31, 20);
+      ctx.lineTo(34, 31);
+      ctx.moveTo(29, 16);
+      ctx.lineTo(34, 16);
+      ctx.stroke();
+      break;
+    case 'khao_soi':
+      ctx.fillStyle = '#b07b3b';
+      ctx.beginPath();
+      ctx.arc(24, 23, 12, 0, Math.PI);
+      ctx.fill();
+      ctx.fillStyle = '#7c2d12';
+      ctx.beginPath();
+      ctx.ellipse(24, 23, 12, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#e5c17b';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(16, 22);
+      ctx.quadraticCurveTo(24, 16, 32, 22);
+      ctx.moveTo(29, 12);
+      ctx.lineTo(38, 17);
+      ctx.moveTo(27, 14);
+      ctx.lineTo(37, 20);
+      ctx.stroke();
+      break;
+    case 'sai_oua':
+      ctx.strokeStyle = '#a85a32';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(24, 25, 10, 0.3, Math.PI * 1.85);
+      ctx.stroke();
+      ctx.strokeStyle = '#d4af6a';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(24, 25, 5, 0.5, Math.PI * 1.6);
+      ctx.stroke();
+      break;
+    case 'battery_cell':
+      ctx.fillStyle = '#262b34';
+      ctx.strokeStyle = '#d4af6a';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(16, 12, 16, 26, 2.5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#d4af6a';
+      ctx.fillRect(20, 8, 8, 4);
+      ctx.fillStyle = '#8fa88c';
+      ctx.fillRect(19, 24, 10, 10);
+      break;
+    case 'reel_tape':
+      ctx.fillStyle = '#26282e';
+      ctx.strokeStyle = '#c8b896';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.roundRect(9, 15, 30, 18, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#111318';
+      ctx.beginPath();
+      ctx.arc(18, 24, 4, 0, Math.PI * 2);
+      ctx.arc(30, 24, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      break;
+    case 'koom_key':
+      ctx.strokeStyle = '#d4af6a';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(16, 24, 6, 0, Math.PI * 2);
+      ctx.moveTo(22, 24);
+      ctx.lineTo(37, 24);
+      ctx.moveTo(31, 24);
+      ctx.lineTo(31, 30);
+      ctx.moveTo(36, 24);
+      ctx.lineTo(36, 29);
+      ctx.stroke();
+      break;
+    case 'slave_ring':
+      ctx.strokeStyle = '#d4af6a';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(24, 26, 9, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#9b2c2c';
+      ctx.beginPath();
+      ctx.moveTo(24, 11);
+      ctx.lineTo(29, 16);
+      ctx.lineTo(24, 20);
+      ctx.lineTo(19, 16);
+      ctx.closePath();
+      ctx.fill();
+      break;
+    case 'jade_hairpin':
+      ctx.strokeStyle = '#6f9c82';
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.moveTo(12, 36);
+      ctx.lineTo(33, 15);
+      ctx.stroke();
+      ctx.fillStyle = '#d4af6a';
+      ctx.beginPath();
+      ctx.arc(34, 14, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      break;
+    case 'lanna_holy_water':
+      ctx.fillStyle = '#9a7a42';
+      ctx.beginPath();
+      ctx.ellipse(24, 29, 10, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#d4af6a';
+      ctx.fillRect(20, 14, 8, 7);
+      ctx.fillRect(18, 12, 12, 3);
+      break;
+    case 'khao_tok_flowers':
+      ctx.strokeStyle = '#738f6e';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(24, 38);
+      ctx.lineTo(24, 20);
+      ctx.moveTo(24, 34);
+      ctx.lineTo(17, 23);
+      ctx.moveTo(24, 34);
+      ctx.lineTo(31, 23);
+      ctx.stroke();
+      ctx.fillStyle = '#e5c17b';
+      for (const [fx, fy] of [[24, 16], [17, 21], [31, 21], [21, 20], [27, 20]]) {
+        ctx.beginPath();
+        ctx.arc(fx, fy, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      break;
+    default:
+      ctx.strokeStyle = '#d4af6a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(24, 11);
+      ctx.lineTo(27, 21);
+      ctx.lineTo(37, 24);
+      ctx.lineTo(27, 27);
+      ctx.lineTo(24, 37);
+      ctx.lineTo(21, 27);
+      ctx.lineTo(11, 24);
+      ctx.lineTo(21, 21);
+      ctx.closePath();
+      ctx.stroke();
+      break;
+  }
   return c.toDataURL();
 }

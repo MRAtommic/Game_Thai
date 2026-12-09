@@ -79,13 +79,13 @@ export function launchAyutthayaMiniGame(
         hits++;
         sound.playSwordHit();
         fbEl.innerHTML = hits >= 5 ? iconLabel('flame', 'เหล็กน้ำพี้สมบูรณ์แบบ!') : iconLabel('check', 'เปรี้ยง! ตรงจุดไฟแรง');
-        fbEl.style.color = '#facc15';
+        fbEl.style.color = '#e5c17b';
         zoneLeft = 15 + Math.random() * 55;
         zoneEl.style.left = `${zoneLeft}%`;
       } else {
         sound.playDoorCreak();
         fbEl.innerHTML = iconLabel('wind', 'พลาดเป้าเหล็กร้อน รีบตีใหม่!');
-        fbEl.style.color = '#f87171';
+        fbEl.style.color = '#d97373';
       }
       hitsEl.textContent = `สำเร็จ: ${hits} / 5`;
       triesEl.textContent = `โอกาสเหลือ: ${tries}`;
@@ -177,7 +177,7 @@ export function launchAyutthayaMiniGame(
         score++;
         sound.playSwordHit();
         fbEl.innerHTML = iconLabel('sword', 'ฉับ! ฟันโดนจังๆ +1');
-        fbEl.style.color = '#4ade80';
+        fbEl.style.color = '#a7c4a0';
         slots[idx] = 'empty';
         renderSlots();
         setTimeout(() => { if (!stopped) spawnWave(); }, 180);
@@ -185,7 +185,7 @@ export function launchAyutthayaMiniGame(
         score = Math.max(0, score - 2);
         sound.playHurt();
         fbEl.innerHTML = iconLabel('alert', 'ฟันถูกชาวบ้าน! -2 คะแนน');
-        fbEl.style.color = '#f87171';
+        fbEl.style.color = '#d97373';
         slots[idx] = 'empty';
         renderSlots();
       } else {
@@ -298,14 +298,14 @@ export function launchAyutthayaMiniGame(
         if (round >= 3) {
           lockingInput = true;
           fbEl.innerHTML = iconLabel('music', 'ไพเราะจับใจ! จิตใจสงบและได้น้ำมนต์ศักดิ์สิทธิ์');
-          fbEl.style.color = '#4ade80';
+          fbEl.style.color = '#a7c4a0';
           cleanup();
           setTimeout(() => onComplete({ kind: 'ranat', won: true, score: 3 }), 450);
         } else {
           round++;
           lockingInput = true;
           fbEl.innerHTML = iconLabel('check', 'ถูกต้อง! เตรียมฟังบทถัดไป...');
-          fbEl.style.color = '#4ade80';
+          fbEl.style.color = '#a7c4a0';
           setTimeout(startRound, 700);
         }
       }

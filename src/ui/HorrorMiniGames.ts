@@ -155,7 +155,7 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
         if (pin >= 3) {
           sound.playClueChime();
           fbEl.innerHTML = iconLabel('check', 'แกร๊ก... กลอนประตูหลุดออกอย่างเงียบเชียบ');
-          fbEl.style.color = '#4ade80';
+          fbEl.style.color = '#a7c4a0';
           finishSuccess(420);
           return;
         }
@@ -168,7 +168,7 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
         sound.playDoorCreak();
         noiseEl.textContent = `เสียงดังพลาด: ${fails} / 4`;
         fbEl.textContent = 'แกร่ง!! เข็มขัดสลักดีดกลับ — เบามือหน่อย!';
-        fbEl.style.color = '#f87171';
+        fbEl.style.color = '#d97373';
         if (fails >= 4) {
           if (onFail) {
             finishFail(450);
@@ -353,7 +353,9 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
       timeEl.textContent = `รอดชีวิตใน: ${timeLeft.toFixed(1)} วิ`;
       oxyEl.textContent = `อากาศ: ${Math.round(oxygen)}%`;
       fillEl.style.width = `${oxygen}%`;
-      fillEl.style.background = oxygen < 30 ? '#ef4444' : '#38bdf8';
+      fillEl.style.background = oxygen < 30
+        ? 'linear-gradient(90deg, #7f1d1d, #b91c1c)'
+        : 'linear-gradient(90deg, #9a7438, #e5c17b)';
 
       if (timeLeft <= 0) {
         sound.playClueChime();
@@ -436,11 +438,11 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
       if (inZone) {
         sync = Math.min(100, sync + 32 * dt);
         fbEl.innerHTML = iconLabel('volume', 'จับคลื่นเสียงพูดได้แล้ว! เลี้ยงให้ตรงโซนไว้');
-        fbEl.style.color = '#4ade80';
+        fbEl.style.color = '#a7c4a0';
       } else {
         sync = Math.max(0, sync - 10 * dt);
         fbEl.innerHTML = iconLabel('alert', 'ซ่า... คลื่นเสียงขาดหาย รีบขยับแถบตามโซนสีทอง');
-        fbEl.style.color = '#facc15';
+        fbEl.style.color = '#e5c17b';
       }
       syncEl.textContent = `ความชัดเสียง: ${Math.round(sync)}%`;
 
@@ -572,10 +574,10 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
   if (kind === 'fuse_repair') {
     modalTitle.innerHTML = iconLabel('bolt', (opts.title ?? 'ซ่อมแผงวงจรเครื่องปั่นไฟ').replace(/^[^\u0E00-\u0E7FA-Za-z0-9(\["']+/, '').trim(), 17);
     const colors = [
-      { id: 'red', label: 'สายไฟหลัก (แดง)', hex: '#ef4444' },
-      { id: 'blue', label: 'สายนิวทรัล (น้ำเงิน)', hex: '#3b82f6' },
-      { id: 'yellow', label: 'สายควบคุม (เหลือง)', hex: '#eab308' },
-      { id: 'green', label: 'สายดิน (เขียว)', hex: '#22c55e' },
+      { id: 'red', label: 'สายไฟหลัก (แดง)', hex: '#b84a4a' },
+      { id: 'blue', label: 'สายนิวทรัล (น้ำเงิน)', hex: '#4a6fa5' },
+      { id: 'yellow', label: 'สายควบคุม (เหลือง)', hex: '#c79c42' },
+      { id: 'green', label: 'สายดิน (เขียว)', hex: '#4d8c63' },
     ];
     const shuffledRight = [...colors].sort(() => Math.random() - 0.5);
 
@@ -632,7 +634,7 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
           selectedLeft = null;
           countEl.textContent = `เชื่อมต่อแล้ว: ${connected} / 4`;
           fbEl.innerHTML = iconLabel('bolt', 'ต่อติดเรียบร้อย');
-          fbEl.style.color = '#4ade80';
+          fbEl.style.color = '#a7c4a0';
           if (connected >= 4) {
             sound.playClueChime();
             fbEl.innerHTML = iconLabel('check', 'วงจรจ่ายไฟกลับมาทำงานเต็มระบบแล้ว!');
@@ -645,7 +647,7 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
           modalBody.querySelectorAll('.hmg-wire-l').forEach((x) => x.classList.remove('selected'));
           errEl.textContent = `ไฟช็อต: ${shorts}`;
           fbEl.innerHTML = iconLabel('alert', 'ต่อผิดขั้ว! ไฟช็อตกระตุก');
-          fbEl.style.color = '#f87171';
+          fbEl.style.color = '#d97373';
         }
       }, { signal: ac.signal });
     });
@@ -705,7 +707,7 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
       if (lit >= 3) {
         sound.playClueChime();
         fbEl.innerHTML = iconLabel('check', 'ควันธูปลอยนิ่งเป็นเส้นตรง อาคมมืดเริ่มเสื่อมสลาย!');
-        fbEl.style.color = '#4ade80';
+        fbEl.style.color = '#a7c4a0';
         finishSuccess(450);
         return;
       }
@@ -716,7 +718,7 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
     } else {
       sound.playDoorCreak();
       fbEl.innerHTML = iconLabel('wind', 'ลมพัดเปลวเทียนวูบ! กดให้ตรงจุดทอง');
-      fbEl.style.color = '#f87171';
+      fbEl.style.color = '#d97373';
     }
   };
 
