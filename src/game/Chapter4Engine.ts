@@ -11,7 +11,7 @@ import { AyutthayaMiniGameKind, launchAyutthayaMiniGame } from '../ui/AyutthayaM
 import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
 import { renderSharedInventoryBar } from '../ui/InventoryBar';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
-import { showSharedToast } from './SharedGameUtils';
+import { isDetectiveModeEnabled, showSharedToast } from './SharedGameUtils';
 import { CH4_ROOM_META, Ch4RoomId } from '../world/AyutthayaInteriorRooms';
 import { AyutthayaMood, AyutthayaWorld, CH4_MAX_X, CH4_MIN_X } from '../world/AyutthayaWorld';
 
@@ -32,6 +32,7 @@ interface Ch4Flags {
   sueaKhamDefeated: boolean;
   endingReached: EndingType | null;
   inspectedInfirmaryManifest?: boolean;
+  confrontedPhrayaWichai?: boolean;
 }
 
 interface Ch4SaveState {
@@ -912,7 +913,7 @@ export class Chapter4Engine {
       if (!this.state.flags.inspectedInfirmaryManifest) {
         this.runHorrorMiniGame(
           'stealth_search',
-          '📜 ตรวจค้นหีบสมุดข่อยบัญชีสินบนเรือสำเภา',
+          'ตรวจค้นหีบสมุดข่อยบัญชีสินบนเรือสำเภา',
           'หมอหลวงเฝ้าประตูอยู่ด้านนอก! กดค้างเพื่อแง้มหีบบัญชีลับ — หยุดมือทันทีเมื่อได้ยินเสียงฝีเท้า!',
           () => {
             this.state.flags.inspectedInfirmaryManifest = true;
@@ -925,10 +926,16 @@ export class Chapter4Engine {
             this.updateHUD();
             this.startDialogue([
               {
-                speaker: 'มั่น (พลิกสมุดข่อยบัญชีลับ)',
+                speaker: 'มั่น (พลิกสมุดข่อยบัญชีลับด้วยมือสั่นเทา)',
                 role: 'ในเรือนกักกันโรคห่านอกประตูผี',
                 portrait: 'player',
-                text: 'เจอแล้ว! สมุดบัญชีลงตราพระยาเจ้าท่า... ยอมรับเงินสินบนจากกัปตันสำเภาต่างชาติทั้งที่รู้ว่าคนเรือป่วยตายด้วยโรคห่า แถมสั่งขนศพมาโยนทิ้งหลุมรวมนอกกำแพงเพื่อปิดข่าว! (ได้ยาสมุนไพรหลวง & ฟื้น +30 เลือด)',
+                text: 'เจอหลักฐานมัดตัวแล้ว! สมุดบัญชีลงตราประทับ **"พระยาวิชัย กรมท่า"** — ยอมรับสินบนหีบเงินจากกัปตันสำเภาต่างชาติทั้งที่รู้ว่าลูกเรือติดไข้ห่าตายเกือบหมด แถมจ้าง **"ขุนโจรเสือคำ"** ขนศพมาโยนทิ้งหลุมรวมนอกประตูผีเพื่อปิดข่าว!',
+              },
+              {
+                speaker: 'มั่น',
+                role: 'ในเรือนกักกันโรคห่านอกประตูผี',
+                portrait: 'player',
+                text: 'มิน่าเล่าพระยาวิชัยถึงรีบไล่ข้าไม่ให้ยุ่งกับเรือสำเภา! ต้องรีบนำสมุดข่อยบัญชีสินบนนี้กลับไปคาดคั้น **พระยาวิชัยหน้าจวนขุนนาง (-37 ม.)** ก่อนที่มันจะสั่งปิดปากชาวบ้านทั้งหมด! (ได้ยาสมุนไพรหลวง & ฟื้น +30 เลือด)',
               },
             ]);
           },
@@ -1146,6 +1153,18 @@ export class Chapter4Engine {
             run: () => this.showToast('ประตูผีด้านนอกเงียบเชียบและมีกลิ่นสาบแปลกๆ ลองไต่ถามข่าวคราวจากชาวบ้านริมน้ำและวัดไชยฯ ดูก่อน'),
           };
         }
+        if (!f.inspectedInfirmaryManifest) {
+          return {
+            label: 'สำรวจกำแพงป่าช้าประตูผี',
+            run: () => this.showToast('ได้ยินเสียงคนแอบขนหีบเข้าไปในเรือนกักกันโรคห่าข้างหน้า (+171 ม.) ควรเข้าไปสืบความจริงในเรือนกักกันก่อนเปิดหลุมศพ'),
+          };
+        }
+        if (!f.confrontedPhrayaWichai) {
+          return {
+            label: 'สำรวจหลุมศพใหญ่หลังประตูผี',
+            run: () => this.showToast('ได้สมุดบัญชีสินบนแล้ว! กลับไปคาดคั้นความจริงจากพระยาวิชัย (-37 ม.) ก่อนเผชิญหน้าเหตุร้ายที่หลุมศพ'),
+          };
+        }
         return { label: 'ตรวจดูหลุมศพใหญ่หลังประตูผี', run: () => this.triggerAct2Plague() };
       }
       if (f.act === 4 && f.sueaKhamDefeated) {
@@ -1192,7 +1211,7 @@ export class Chapter4Engine {
                     speaker: 'ลุงสิน',
                     role: 'ช่างตีดาบหลวง',
                     portrait: 'uncle',
-                    text: 'กด [G] หรือ [Space] ฟันดาบระยะประชิด ส่วนหน้าไม้กด [J] ยิงจากระยะไกล! เหล็กน้ำพี้กันอาถรรพ์ได้ดีนัก พกไว้ให้มั่นล่ะ',
+                    text: 'กด [F] ฟันดาบเหล็กน้ำพี้ระยะประชิด กด [G] ยิงหน้าไม้ระยะไกล และกด [C] หรือ [V] ยกดาบปัดป้องสวนกลับ! เหล็กน้ำพี้กันอาถรรพ์ได้ดีนัก พกไว้ให้มั่นล่ะ',
                   },
                 ]),
             },
@@ -1252,6 +1271,55 @@ export class Chapter4Engine {
       ]);
       return;
     }
+    if (f.inspectedInfirmaryManifest && !f.confrontedPhrayaWichai) {
+      f.confrontedPhrayaWichai = true;
+      this.saveGame();
+      this.startDialogue([
+        {
+          speaker: 'มั่น (ชูสมุดข่อยบัญชีสินบนต่อหน้าพระยาวิชัย!)',
+          role: 'หน้าจวนขุนนางกรมท่า',
+          portrait: 'player',
+          text: 'ท่านเจ้าคุณ!! อย่าได้ปัดสวะให้พ้นตัวอีกเลย! ข้าเจอสมุดข่อยลงตราประทับกรมท่าในเรือนกักกันแล้ว ท่านรับสินบนจากสำเภาติดโรคห่า แล้วจ้างโจรเสือคำลักลอบขนศพไปทิ้งหลุมรวมนอกประตูผีใช่หรือไม่?!',
+        },
+        {
+          speaker: 'พระยาวิชัย (หน้าซีดเผือด ถอยกรูดชนเสาจวน)',
+          role: 'ขุนนางกรมท่า (จำนนต่อหลักฐาน)',
+          portrait: 'uncle',
+          text: 'อ...ไอ้เด็กสามหาว! ลดเสียงลงเดี๋ยวนี้! ข้า...ข้าไม่ได้คิดจะให้ไข้ห่ามันระบาดเข้าพระนคร กัปตันสำเภามันยัดเงินมาพันตำลึง บอกว่าแค่ไข้ป่าธรรมดา... พอคนเรือตายเกลื่อน ข้าเลยจำต้องจ้างไอ้เสือคำเอาศพไปฝังกลบเงียบๆ นอกประตูผี!',
+        },
+        {
+          speaker: 'พระยาวิชัย (เสียงสั่นกลัว)',
+          role: 'ขุนนางกรมท่า',
+          portrait: 'uncle',
+          text: 'แต่เมื่อคืนไอ้เสือคำมันหักหลังข้า! มันขู่ว่าจะปล่อยข่าวลือแล้วจุดไฟเผาเมืองชิงทองตอนทหารชุลมุน... มั่น! เอ็งจะทำอย่างไรกับข้าก็สุดแท้แต่ แต่รีบออกไปดูหลุมศพนอกประตูผี (+160 ม.) เถิด ข้าได้ยินคนใช้บอกว่าศพในหลุมมันเริ่มขยับแล้ว!!',
+          choices: [
+            {
+              label: 'ยึดสมุดบัญชีไว้เป็นหลักฐานส่งขุนรามดำเนินคดี แล้วรับโอสถหลวงมาช่วยชาวบ้าน',
+              action: () => {
+                adjustNpcRelation('ch4', 'phraya_wichai', { trustDelta: -4, suspicionDelta: 5, note: 'ยึดบัญชีสินบนเตรียมส่งขุนราม' });
+                this.addItem('herb_medicine');
+                this.addItem('holy_water');
+                this.saveGame();
+                this.showToast('ยึดสมุดบัญชีสินบนไว้เป็นหลักฐาน พร้อมรับโอสถหลวงและน้ำมนต์!');
+                this.updateHUD();
+              },
+            },
+            {
+              label: 'บีบให้พระยาวิชัยเปิดคลังแจกสมุนไพรและอาวุธช่วยค่ายทหารไถ่บาป',
+              action: () => {
+                adjustNpcRelation('ch4', 'phraya_wichai', { trustDelta: -1, suspicionDelta: 3, note: 'บีบให้เปิดคลังช่วยชาวบ้านไถ่บาป' });
+                this.addItem('herb_medicine');
+                this.state.arrows = Math.max(this.state.arrows + 8, 20);
+                this.saveGame();
+                this.showToast('พระยาวิชัยยอมเปิดคลังมอบลูกดอกหน้าไม้ +8 ดอกและสมุนไพรช่วยชาวบ้าน!');
+                this.updateHUD();
+              },
+            },
+          ],
+        },
+      ]);
+      return;
+    }
     this.addItem('herb_medicine');
     this.saveGame();
     this.startDialogue([
@@ -1259,7 +1327,9 @@ export class Chapter4Engine {
         speaker: 'พระยาวิชัย',
         role: 'ขุนนางกรมท่า',
         portrait: 'uncle',
-        text: 'เรื่องเรือสำเภาต่างถิ่นที่ท่าน้ำนั่น... เอ็งอย่าเพิ่งโพนทะนาให้ผู้คนในตลาดแตกตื่นไป เร่งเอาเรื่องไปบอกขุนรามที่ประตูชัยเงียบๆ เถิด เอ้า นี่ใบยาดมสมุนไพรติดตัวไว้กันไข้ลมด้วย',
+        text: f.confrontedPhrayaWichai
+          ? 'ข้าสำนึกผิดแล้วมั่น... รีบไปประตูผี (+160 ม.) ป้องกันไม่ให้เชื้อห่าและพวกโจรเสือคำบุกเข้ากรุงศรีฯ เถิด!'
+          : 'เรื่องเรือสำเภาต่างถิ่นที่ท่าน้ำนั่น... เอ็งอย่าเพิ่งโพนทะนาให้ผู้คนในตลาดแตกตื่นไป เร่งเอาเรื่องไปบอกขุนรามที่ประตูชัยเงียบๆ เถิด เอ้า นี่ใบยาดมสมุนไพรติดตัวไว้กันไข้ลมด้วย',
       },
     ]);
   }
@@ -1431,7 +1501,7 @@ export class Chapter4Engine {
           speaker: 'หลวงตาคง (ถอนหายใจยาว)',
           role: 'เจ้าอาวาสวัดไชยวัฒนาราม',
           portrait: 'uncle',
-          text: 'โยมก็เห็นความผิดปกติริมน้ำมาด้วยตัวเองแล้วสินะ... เมื่อคืนมีคนหามผู้ป่วยตัวเย็นซีดมาทิ้งไว้เลยประตูผีด้านนอกไปเงียบๆ อาตมามิรู้ว่าทางการสั่งกักโรคหรือปิดบังสิ่งใด พกเบี้ยแก้กับน้ำมนต์นี้ติดกายไว้กันเคราะห์เถิด หากจิตไม่แข็งพออย่าเพิ่งเฉียดไปแถวป่าช้านอกกำแพงฝั่งขวาเลย',
+          text: 'โยมก็เห็นความผิดปกติริมน้ำมาด้วยตัวเองแล้วสินะ... เมื่อคืนมีทหารกรมท่าแอบหามหีบและผู้ป่วยตัวเย็นซีดเข้าไปเก็บไว้ใน **เรือนกักกันโรคห่านอกประตูผี (+171 ม.)** เงียบๆ อาตมาสงสัยว่าทางการกำลังปกปิดความจริงบางอย่าง พกเบี้ยแก้กับน้ำมนต์นี้ติดกายไว้ แล้วลองแอบไปตรวจหาบัญชีลับในเรือนกักกันดูเถิดโยม',
           choices: [
             {
               label: 'กราบนมัสการครับหลวงตา น้ำมนต์กับเบี้ยแก้ใช้ยังไงครับ?',
@@ -1782,7 +1852,9 @@ export class Chapter4Engine {
       if (!f.inspectedSampan) return { text: 'ตรวจเรือสำเภาสินค้าน่านน้ำ (-174 ม.)', targetX: -174 };
       if (!f.talkedKhunRamIntro) return { text: 'เข้าประตูชัยไปพบขุนรามค่ายทหารช้างศึก', targetX: 11.5 };
       if (!f.talkedMonkIntro) return { text: 'ผ่านวังหลวงไปกราบหลวงตาคงวัดไชยฯ', targetX: 136 };
-      return { text: 'ออกประตูผีตรวจดูหลุมศพใหญ่ป่าช้า', targetX: 160 };
+      if (!f.inspectedInfirmaryManifest) return { text: 'แอบเข้าเรือนกักกันโรคห่า (+171 ม.) ตรวจหาบัญชีลับ', targetX: 171.5 };
+      if (!f.confrontedPhrayaWichai) return { text: 'นำสมุดบัญชีสินบนกลับไปคาดคั้นพระยาวิชัย (-37 ม.)', targetX: -37.2 };
+      return { text: 'ออกประตูผีตรวจดูหลุมศพใหญ่ป่าช้า (+160 ม.)', targetX: 160 };
     }
     if (f.act === 2) {
       const e = this.world.getEnemyViews().find((v) => v.alive);
@@ -1858,9 +1930,12 @@ export class Chapter4Engine {
     this.hudSanityFill.style.width = `${Math.max(0, Math.min(100, this.state.hp))}%`;
 
     const obj = this.getObjectiveTarget();
-    this.hudQuest.textContent = `ภารกิจ: ${obj.text}`;
+    const detective = isDetectiveModeEnabled();
+    this.hudQuest.textContent = `ภารกิจ: ${detective ? obj.text.replace(/\s*\([+-]?\d+\s*ม\.\)/g, '') : obj.text}`;
     if (this.currentRoom !== 'outside') {
       this.hudNav.textContent = 'เดินชมด้านใน (◀ ประตูซ้ายเพื่อออกนอกอาคาร)';
+    } else if (detective) {
+      this.hudNav.textContent = 'โหมดสืบสวนสมจริง — อ่านเบาะแสจากสมุดบันทึก [N] และคำบอกเล่า';
     } else {
       const dx = obj.targetX - this.state.x;
       this.hudNav.textContent =

@@ -29,3 +29,21 @@ export function formatClock24(gameMinutes: number): string {
   const m = Math.floor(gameMinutes) % 1440;
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 }
+
+const DETECTIVE_MODE_KEY = 'reuan_chan_detective_mode_v1';
+
+/** When enabled, HUD navigation hides exact meter GPS distances so players rely on clues and notebook. */
+export function isDetectiveModeEnabled(): boolean {
+  try {
+    return localStorage.getItem(DETECTIVE_MODE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setDetectiveModeEnabled(enabled: boolean): void {
+  try {
+    localStorage.setItem(DETECTIVE_MODE_KEY, enabled ? '1' : '0');
+    window.dispatchEvent(new CustomEvent('reuan-detective-mode-changed', { detail: { enabled } }));
+  } catch {}
+}

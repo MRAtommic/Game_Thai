@@ -246,6 +246,37 @@ test('Ending Rank & WorldPolish Presets: computes S/A/B/C ranks and unique chapt
   assert.equal(hMaleElder?.spec.preferFemale, false);
 });
 
+test('Story Logic & Detective Mode: verifies Ch4/Ch5/Ch6 lore consistency, multi-act arcs, and detective toggle', async () => {
+  installMockLocalStorage();
+  globalThis.window = { dispatchEvent: () => true };
+  globalThis.CustomEvent = class CustomEvent {
+    constructor(type, init) {
+      this.type = type;
+      this.detail = init?.detail;
+    }
+  };
+  const utils = await loadTsModule('src/game/SharedGameUtils.ts');
+  assert.equal(utils.isDetectiveModeEnabled(), false);
+  utils.setDetectiveModeEnabled(true);
+  assert.equal(utils.isDetectiveModeEnabled(), true);
+  utils.setDetectiveModeEnabled(false);
+  assert.equal(utils.isDetectiveModeEnabled(), false);
+
+  const ch6 = fs.readFileSync(path.join(root, 'src/game/Chapter6Engine.ts'), 'utf8');
+  assert.doesNotMatch(ch6, /หมอธรรมเสือ/, 'Ch6 must keep Mor Tham Boon name consistent');
+  assert.doesNotMatch(ch6, /hintAboutMe/, 'Ch6 must not instantly spoil the host name on clue 1');
+  assert.match(ch6, /ammoLooted/, 'Ch6 must track ammoLooted separately from forensic cluesFound');
+  assert.match(ch6, /performFinalSealRitual/, 'Ch6 must include final cemetery sealing ritual');
+
+  const ch5 = fs.readFileSync(path.join(root, 'src/game/Chapter5Engine.ts'), 'utf8');
+  assert.doesNotMatch(ch5, /เจ้านางคำหยาด/, 'Ch5 must consistently name Jao Nang Bua Kham');
+  assert.match(ch5, /else if \(!f\.developedDarkroomFilm\)/, 'Ch5 main quest must include darkroom film developing');
+
+  const ch4 = fs.readFileSync(path.join(root, 'src/game/Chapter4Engine.ts'), 'utf8');
+  assert.match(ch4, /กด \[F\] ฟันดาบเหล็กน้ำพี้/, 'Ch4 Smith tutorial must state accurate [F] sword keybind');
+  assert.match(ch4, /if \(!f\.confrontedPhrayaWichai\)/, 'Ch4 main quest must wire Phraya Wichai conspiracy confrontation');
+});
+
 test.after(() => {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });

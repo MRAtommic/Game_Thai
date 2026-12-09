@@ -16,7 +16,7 @@ import { adjustNpcRelation, evaluateChapterRank, resetChapterRelations } from '.
 import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
 import { renderSharedInventoryBar } from '../ui/InventoryBar';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
-import { showSharedToast } from './SharedGameUtils';
+import { isDetectiveModeEnabled, showSharedToast } from './SharedGameUtils';
 import {
   CH3_BLDG_MAX_X,
   CH3_BLDG_MIN_X,
@@ -2574,8 +2574,13 @@ export class Chapter3Engine {
     this.sanityOverlay.classList.toggle('critical-sanity', this.state.sanity <= 25);
 
     const g = this.getNavigationGuide();
-    this.hudQuest.textContent = `เป้าหมาย: ${g.text}`;
-    this.hudNav.textContent = g.direction;
+    if (isDetectiveModeEnabled()) {
+      this.hudQuest.textContent = `เป้าหมาย: ${g.text.replace(/\s*\([+-]?\d+\s*ม\.\)/g, '')}`;
+      this.hudNav.textContent = 'โหมดสืบสวนสมจริง — ใช้สมุดเบาะแส [N] และกฎโรงเรียน [R]';
+    } else {
+      this.hudQuest.textContent = `เป้าหมาย: ${g.text}`;
+      this.hudNav.textContent = g.direction;
+    }
     this.updateExtraHud();
 
     // Show staircase up/down mobile buttons near stairs

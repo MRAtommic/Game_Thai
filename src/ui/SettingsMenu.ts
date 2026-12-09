@@ -2,6 +2,7 @@ import { AudioVolumeSettings, getAudioVolumes, setAudioVolumes } from '../audio/
 import type { SoundEngine } from '../audio/SoundEngine';
 import { isVoiceMuted, setVoiceMuted } from '../audio/VoiceActor';
 import { getSubtitleSize, setSubtitleSize, SubtitleSize } from './DialogueEnhancer';
+import { isDetectiveModeEnabled, setDetectiveModeEnabled } from '../game/SharedGameUtils';
 
 const UI_TRANS_KEY = 'reuan_chan_ui_transparent';
 const QUALITY_KEY = 'reuan_chan_graphics_quality';
@@ -135,6 +136,7 @@ export function bindSettingsMenu(sound?: SoundEngine, onExitToMenu?: () => void)
     markSegmented('seg-ui-trans', document.body.classList.contains('ui-transparent') ? '1' : '0');
     markSegmented('seg-subtitle', getSubtitleSize());
     markSegmented('seg-dialect', getDialectMode());
+    markSegmented('seg-detective', isDetectiveModeEnabled() ? '1' : '0');
     const vols = getAudioVolumes();
     (['master', 'music', 'sfx', 'voice'] as const).forEach((ch) => {
       const pct = Math.round(vols[ch] * 100);
@@ -222,6 +224,13 @@ export function bindSettingsMenu(sound?: SoundEngine, onExitToMenu?: () => void)
       setDialectMode(val);
       syncStates();
     }
+  });
+
+  document.getElementById('seg-detective')?.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.seg-btn');
+    if (!btn) return;
+    setDetectiveModeEnabled(btn.dataset.val === '1');
+    syncStates();
   });
 
   document.getElementById('seg-sound')?.addEventListener('click', (e) => {

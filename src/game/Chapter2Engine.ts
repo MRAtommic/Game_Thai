@@ -11,7 +11,7 @@ import { adjustNpcRelation, evaluateChapterRank, getNpcRelation, resetChapterRel
 import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
 import { renderSharedInventoryBar } from '../ui/InventoryBar';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
-import { showSharedToast } from './SharedGameUtils';
+import { isDetectiveModeEnabled, showSharedToast } from './SharedGameUtils';
 import { CH2_MAX_X, CH2_MIN_X, Ch2RoomId, IsaanWorld, VillageMood } from '../world/IsaanWorld';
 
 const CH2_SAVE_KEY = 'reuan_chan_ch2_save_v1';
@@ -3313,8 +3313,13 @@ export class Chapter2Engine {
         Math.abs(dx) < 3.5 ? 'กระสืออยู่ใกล้! กด [G] ยิง!' : dx < 0 ? '◄ กระสืออยู่ทางซ้าย' : '► กระสืออยู่ทางขวา';
     } else {
       const g = this.getNavigationGuide();
-      this.hudQuest.textContent = `เป้าหมาย: ${g.text}`;
-      this.hudNav.textContent = g.direction;
+      if (isDetectiveModeEnabled()) {
+        this.hudQuest.textContent = `เป้าหมาย: ${g.text.replace(/\s*\([+-]?\d+\s*ม\.\)/g, '')}`;
+        this.hudNav.textContent = 'โหมดสืบสวนสมจริง — ใช้สมุดเบาะแส [N] และคำบอกเล่าชาวบ้าน';
+      } else {
+        this.hudQuest.textContent = `เป้าหมาย: ${g.text}`;
+        this.hudNav.textContent = g.direction;
+      }
     }
     this.updateExtraHud();
   }

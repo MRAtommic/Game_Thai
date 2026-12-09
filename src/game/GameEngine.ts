@@ -10,7 +10,7 @@ import { adjustNpcRelation, evaluateChapterRank, resetChapterRelations } from '.
 import { CutscenePlayer, IsaanCutsceneId } from '../ui/CutscenePlayer';
 import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
-import { showSharedToast } from './SharedGameUtils';
+import { isDetectiveModeEnabled, showSharedToast } from './SharedGameUtils';
 import {
   DialogueLine,
   EndingType,
@@ -3844,8 +3844,13 @@ export class GameEngine {
     this.sanityOverlay.classList.toggle('low-sanity', this.state.sanity <= 55 && this.state.sanity > 25);
     this.sanityOverlay.classList.toggle('critical-sanity', this.state.sanity <= 25);
     const guide = this.getNavigationGuide();
-    this.hudQuest.textContent = `เป้าหมาย: ${guide.text}`;
-    this.hudNav.textContent = guide.direction;
+    if (isDetectiveModeEnabled()) {
+      this.hudQuest.textContent = `เป้าหมาย: ${guide.text.replace(/\s*\([+-]?\d+\s*ม\.\)/g, '')}`;
+      this.hudNav.textContent = 'โหมดสืบสวนสมจริง — ใช้สมุดเบาะแส [N] และแผนผัง [M]';
+    } else {
+      this.hudQuest.textContent = `เป้าหมาย: ${guide.text}`;
+      this.hudNav.textContent = guide.direction;
+    }
   }
 
   private getNavigationGuide(): { text: string; direction: string } {
