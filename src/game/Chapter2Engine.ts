@@ -12,7 +12,12 @@ import { renderSharedInventoryBar } from '../ui/InventoryBar';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
 import { buildPhotoAlbumHtml, hydratePhotoAlbumCanvases } from '../ui/PhotoEvidenceModal';
 import { BaseChapterEngine } from './BaseChapterEngine';
-import { launchIsaanFishingMiniGame, openCh2HuntVictoryModal, openJeTanStoreModal } from './Chapter2MiniGames';
+import {
+  launchIsaanFishingMiniGame,
+  openCh2HuntVictoryModal,
+  openJeTanStoreModal,
+  openSongthaewTransitModal,
+} from './Chapter2MiniGames';
 import {
   buildEndingModalHtml,
   buildMapModalHtml,
@@ -388,6 +393,7 @@ export class Chapter2Engine extends BaseChapterEngine {
   }
 
   private bindInputs(): void {
+    this.registerQuickSave(() => this.saveGame(false));
     const sig = { signal: this.ac.signal };
     const handleResize = () => {
       this.world.resize();
@@ -2468,23 +2474,18 @@ export class Chapter2Engine extends BaseChapterEngine {
       this.showToast('ช่วงนี้รถสองแถวและรถทุกคันหยุดวิ่งหมดแล้ว! ชาวบ้านปิดบ้านเงียบ — ต้องเดินหรือปั่นจักรยานเอาเอง', true);
       return;
     }
-    this.sound.playVehicleHorn();
-    this.openModal(
-      'ขึ้นรถสองแถวสายบ้านทุ่ง (เดินทางข้ามหมู่บ้าน)',
-      `
-      <p class="modal-lead">เลือกป้ายปลายทางที่ต้องการลง (ฟรีสำหรับคนในหมู่บ้าน!):</p>
-      <div class="modal-stack">
-        <button class="secondary-btn" data-bus="-82">${iconLabel('compass', 'ท่ารถปากหมู่บ้าน &amp; ศาลเจ้าแม่ตะเคียน (-82 ม.)')}</button>
-        <button class="secondary-btn" data-bus="-24.5">${iconLabel('coin', 'หน้าตลาดใหญ่บ้านทุ่ง — ส้มตำ เขียงหมู สมุนไพร (-24 ม.)')}</button>
-        <button class="secondary-btn" data-bus="0">${iconLabel('home', 'หน้าบ้านไม้ยกสูงของหนุ่ม (0 ม.)')}</button>
-        <button class="secondary-btn" data-bus="26.5">${iconLabel('flame', 'หน้าซุ้มประตูวัดป่า &amp; วงสายสิญจน์ (+26 ม.)')}</button>
-        <button class="secondary-btn" data-bus="61.4">${iconLabel('sun', 'ป้ายรถวัดป่า &amp; ลานงานวัดชิงช้าสวรรค์ (+61 ม.)')}</button>
-      </div>
-      `
-    );
-    document.querySelectorAll<HTMLButtonElement>('[data-bus]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const dest = Number(btn.dataset.bus);
+    openSongthaewTransitModal(
+      {
+        sound: this.sound,
+        modalBody: this.modalBody,
+        isModalOpen: () => this.modalOpen,
+        openModal: (t, h) => this.openModal(t, h),
+        closeModal: () => this.closeModal(),
+        setCleanup: (fn) => {
+          this.miniGameCleanup = fn;
+        },
+      },
+      (dest) => {
         this.ridingBike = false;
         setTouchButtonIcon(this.touchBike, 'bike', undefined, false);
         this.renderInventory();
@@ -2497,8 +2498,8 @@ export class Chapter2Engine extends BaseChapterEngine {
           this.saveGame();
           this.showToast('นั่งรถสองแถวมาถึงจุดหมายเรียบร้อย!');
         });
-      });
-    });
+      }
+    );
   }
 
   private interactDrunkVillager(): void {

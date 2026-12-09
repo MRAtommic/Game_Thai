@@ -498,20 +498,50 @@ test('Architecture, Save Keys & Voice Manifest Integrity: ensures 6/6 light pool
   }
 });
 
-test('Code Hygiene Guard: enforces zero :any annotations and minimal dynamic-only inline styles', () => {
+test('Code Hygiene Guard: enforces zero :any annotations and strict zero inline style="..." across src/', () => {
   const walk = (d) =>
     fs.readdirSync(d, { withFileTypes: true }).flatMap((e) =>
       e.isDirectory() ? walk(path.join(d, e.name)) : path.join(d, e.name)
     );
   let inlineStyles = 0;
   let anyCount = 0;
+  let intervalCount = 0;
   for (const f of walk(path.join(root, 'src')).filter((x) => x.endsWith('.ts'))) {
     const c = fs.readFileSync(f, 'utf8');
     inlineStyles += (c.match(/style="/g) || []).length;
     anyCount += (c.match(/:\s*any\b|\bas\s+any\b/g) || []).length;
+    intervalCount += (c.match(/\bsetInterval\s*\(/g) || []).length;
   }
   assert.equal(anyCount, 0, 'TypeScript strictness: zero any casts/annotations allowed');
-  assert.ok(inlineStyles <= 15, `Keep inline styles strictly dynamic/minimal (found ${inlineStyles})`);
+  assert.equal(inlineStyles, 0, `Zero inline style="..." allowed across src/ (found ${inlineStyles})`);
+  assert.equal(intervalCount, 0, `Zero setInterval() allowed across src/ (found ${intervalCount})`);
+});
+
+test('Chapter1 & Chapter2 Modals + Voice Lock + Safe Storage Resilience', async () => {
+  const utils = await loadTsModule('src/game/SharedGameUtils.ts');
+  const badStorage = {
+    getItem: () => {
+      throw new Error('Quota/Security blocked');
+    },
+    setItem: () => {
+      throw new Error('QuotaExceeded');
+    },
+  };
+  assert.equal(utils.safeStorageGet(badStorage, 'k'), null, 'safeStorageGet must handle blocked storage gracefully');
+  assert.doesNotThrow(() => utils.safeStorageSet(badStorage, 'k', 'v'), 'safeStorageSet must not crash on quota errors');
+
+  const ch1Mg = await loadTsModule('src/game/Chapter1MiniGames.ts');
+  const ch2Mg = await loadTsModule('src/game/Chapter2MiniGames.ts');
+  assert.equal(typeof ch1Mg.openWinMotoModal, 'function');
+  assert.equal(typeof ch1Mg.openSevenSnacksModal, 'function');
+  assert.equal(typeof ch2Mg.openSongthaewTransitModal, 'function');
+  assert.equal(typeof ch2Mg.openJeTanStoreModal, 'function');
+  assert.equal(typeof ch2Mg.openCh2HuntVictoryModal, 'function');
+
+  const voiceSrc = fs.readFileSync(path.join(root, 'src/audio/VoiceActor.ts'), 'utf8');
+  assert.match(voiceSrc, /lockedFemaleVoice/, 'VoiceActor must cache selected Thai female voice cleanly');
+  assert.match(voiceSrc, /lockedMaleVoice/, 'VoiceActor must cache selected Thai male voice cleanly');
+  assert.match(fs.readFileSync(path.join(root, 'src/game/BaseChapterEngine.ts'), 'utf8'), /registerQuickSave/, 'BaseChapterEngine must support Settings Quick Save across chapters');
 });
 
 test.after(() => {

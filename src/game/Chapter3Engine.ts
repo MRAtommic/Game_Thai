@@ -292,6 +292,7 @@ export class Chapter3Engine extends BaseChapterEngine {
   }
 
   private bindInputs(): void {
+    this.registerQuickSave(() => this.saveGame(false));
     const sig = { signal: this.ac.signal };
     const handleResize = () => {
       this.world.resize();
@@ -1495,38 +1496,48 @@ export class Chapter3Engine extends BaseChapterEngine {
       `
     );
     const names = ['โด', 'เร', 'มี', 'ซอล', 'มี', 'โด'];
-    this.modalBody.querySelectorAll<HTMLButtonElement>('[data-rn]').forEach((b) => {
-      b.addEventListener('click', () => {
-        b.classList.add('lit');
-        setTimeout(() => b.classList.remove('lit'), 200);
-        const n = Number(b.dataset.rn);
-        this.sound.playRanatNote(n, true);
-        if (n === targetSeq[seqIdx]) {
-          seqIdx++;
-          if (seqIdx >= targetSeq.length) {
-            f.playedRanatNight = true;
-            this.closeModal();
-            this.playCutscene('music_room_ranat', () => {
-              this.ghostChase = true;
-              this.ghostChaseTimer = 14;
-              this.ghostFloor = 3;
-              this.ghostX = 4.5;
-              const cLabel = this.chaseBanner.querySelector('span:last-child');
-        if (cLabel) cLabel.textContent = 'ผีนางรำกำลังตามแสงไฟฉายมา! รีบวิ่งไปซ่อนในล็อกเกอร์ หรือ ห้องน้ำหลบภัย!';
-        this.chaseBanner.classList.remove('hidden');
-              this.sound.playScare();
-              this.showToast('วิญญาณผีนางรำตื่นขึ้นหน้ากระจกแล้ว!! ถ่ายรูปหน้ากระจก [C / E] แล้วรีบหนี!', true);
-            });
-            this.saveGame();
-          } else {
-            document.getElementById('ranat-prog')!.textContent = `ขั้นที่ ${seqIdx + 1}/6: กดลูก "${names[seqIdx]}"`;
-          }
+    const handleNote = (n: number, btn?: HTMLButtonElement) => {
+      btn?.classList.add('lit');
+      if (btn) setTimeout(() => btn.classList.remove('lit'), 200);
+      this.sound.playRanatNote(n, true);
+      if (n === targetSeq[seqIdx]) {
+        seqIdx++;
+        if (seqIdx >= targetSeq.length) {
+          f.playedRanatNight = true;
+          this.closeModal();
+          this.playCutscene('music_room_ranat', () => {
+            this.ghostChase = true;
+            this.ghostChaseTimer = 14;
+            this.ghostFloor = 3;
+            this.ghostX = 4.5;
+            const cLabel = this.chaseBanner.querySelector('span:last-child');
+            if (cLabel) cLabel.textContent = 'ผีนางรำกำลังตามแสงไฟฉายมา! รีบวิ่งไปซ่อนในล็อกเกอร์ หรือ ห้องน้ำหลบภัย!';
+            this.chaseBanner.classList.remove('hidden');
+            this.sound.playScare();
+            this.showToast('วิญญาณผีนางรำตื่นขึ้นหน้ากระจกแล้ว!! ถ่ายรูปหน้ากระจก [C / E] แล้วรีบหนี!', true);
+          });
+          this.saveGame();
         } else {
-          seqIdx = 0;
-          document.getElementById('ranat-prog')!.textContent = 'ผิดคีย์! เริ่มกดใหม่จากลูก "โด"';
+          document.getElementById('ranat-prog')!.textContent = `ขั้นที่ ${seqIdx + 1}/6: กดลูก "${names[seqIdx]}"`;
         }
-      });
+      } else {
+        seqIdx = 0;
+        document.getElementById('ranat-prog')!.textContent = 'ผิดคีย์! เริ่มกดใหม่จากลูก "โด"';
+      }
+    };
+    const keyBtns = Array.from(this.modalBody.querySelectorAll<HTMLButtonElement>('[data-rn]'));
+    keyBtns.forEach((b) => {
+      b.addEventListener('click', () => handleNote(Number(b.dataset.rn), b));
     });
+    const onRanatKey = (e: KeyboardEvent) => {
+      const idx = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
+      if (idx >= 0 && keyBtns[idx]) {
+        e.preventDefault();
+        handleNote(Number(keyBtns[idx].dataset.rn), keyBtns[idx]);
+      }
+    };
+    window.addEventListener('keydown', onRanatKey);
+    this.miniGameCleanup = () => window.removeEventListener('keydown', onRanatKey);
   }
 
   private interactMusicMirror(): void {
@@ -1761,10 +1772,10 @@ export class Chapter3Engine extends BaseChapterEngine {
     this.openModal(
       'สนามบาสโรงเรียน — ชู้ตบาสคลายเครียด',
       `
-      <p class="modal-lead">กดปล่อยบอลเมื่อเคอร์เซอร์วิ่งเข้าโซนสีทอง:</p>
+      <p class="modal-lead">กด [Space] หรือแตะปล่อยบอลเมื่อเคอร์เซอร์วิ่งเข้าโซนสีทอง:</p>
       <div class="mg-bar-track modal-canvas-gap">
-        <div class="mg-bar-zone" style="left:38%;width:24%"></div>
-        <div id="ch3-bb" class="mg-bar-cursor" style="left:0%"></div>
+        <div class="mg-bar-zone mg-bar-zone-ch3"></div>
+        <div id="ch3-bb" class="mg-bar-cursor mg-cursor-start"></div>
       </div>
       <button id="ch3-bb-go" class="primary-btn modal-btn-full">${iconLabel('shotgun', 'ชู้ตบาส!')}</button>
       `
@@ -1785,14 +1796,27 @@ export class Chapter3Engine extends BaseChapterEngine {
       rafBb = requestAnimationFrame(stepBb);
     };
     rafBb = requestAnimationFrame(stepBb);
-    document.getElementById('ch3-bb-go')?.addEventListener('click', () => {
+    const triggerShot = () => {
       cancelAnimationFrame(rafBb);
+      window.removeEventListener('keydown', onKey);
       this.closeModal();
       const hit = pos >= 35 && pos <= 65;
       this.adjustSanity(hit ? 25 : 10);
       if (hit) this.sound.playClueChime();
       this.showToast(hit ? 'สวบ! ลงห่วงสวยๆ (+25 สติ)' : 'แกร๊ง! ขยับร่างกายคลายเครียด (+10 สติ)');
-    });
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code === 'Space' || e.code === 'Enter') {
+        e.preventDefault();
+        triggerShot();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    this.miniGameCleanup = () => {
+      cancelAnimationFrame(rafBb);
+      window.removeEventListener('keydown', onKey);
+    };
+    document.getElementById('ch3-bb-go')?.addEventListener('click', triggerShot);
   }
 
   private interactSchoolShrine(): void {

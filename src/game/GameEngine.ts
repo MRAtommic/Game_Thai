@@ -10,7 +10,13 @@ import { IsaanCutsceneId } from '../ui/CutscenePlayer';
 import { HorrorMiniGameKind } from '../ui/HorrorMiniGames';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
 import { BaseChapterEngine } from './BaseChapterEngine';
-import { launchCanalLockboxMiniGame, launchDormBasketballMiniGame, launchKeypadModal } from './Chapter1MiniGames';
+import {
+  launchCanalLockboxMiniGame,
+  launchDormBasketballMiniGame,
+  launchKeypadModal,
+  openSevenSnacksModal,
+  openWinMotoModal,
+} from './Chapter1MiniGames';
 import {
   buildEndingModalHtml,
   buildMapModalHtml,
@@ -18,7 +24,7 @@ import {
   buildRulesModalHtml,
   buildSleepModalHtml,
 } from './SharedModalBuilders';
-import { isDetectiveModeEnabled } from './SharedGameUtils';
+import { isDetectiveModeEnabled, safeStorageGet, safeStorageSet } from './SharedGameUtils';
 import {
   DialogueLine,
   EndingType,
@@ -34,22 +40,6 @@ import { DormWorld, EAST_MAX_X, STAIR_X, STREET_MIN_X, WORLD_MAX_X, WORLD_MIN_X 
 
 const SAVE_KEY = 'reuan_chan_dorm_save_v1';
 const SESSION_ACTIVE_KEY = 'reuan_chan_active_session';
-
-function safeStorageGet(storage: Storage, key: string): string | null {
-  try {
-    return storage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function safeStorageSet(storage: Storage, key: string, value: string): void {
-  try {
-    storage.setItem(key, value);
-  } catch {
-    // Ignore storage quota or private mode errors
-  }
-}
 
 const DEFAULT_FLAGS = (): GameFlags => ({
   talkedToUncleIntro: false,
@@ -308,6 +298,7 @@ export class GameEngine extends BaseChapterEngine {
   }
 
   private bindInputs(): void {
+    this.registerQuickSave(() => this.saveGame(false));
     const sig = { signal: this.ac.signal };
     const handleResize = () => {
       this.world.resize();
@@ -2534,23 +2525,20 @@ export class GameEngine extends BaseChapterEngine {
       return;
     }
 
-    this.openModal(
-      'วินมอเตอร์ไซค์ซอย 9 — พี่เบิร์ด',
-      `
-      <p class="modal-lead">พี่เบิร์ด: "ดึกแล้วเดินไกลเดี๋ยวเมื่อย! เลือกจุดที่จะให้พี่ไปส่งได้เลย ฟรีสำหรับลูกบ้านเรือนจันทร์:"</p>
-      <div class="modal-stack">
-        <button class="secondary-btn" data-win="-118.5">${iconLabel('compass', 'สะพานข้ามคลองซอย 9 (-118 ม.)')}</button>
-        <button class="secondary-btn" data-win="-104.5">${iconLabel('shield', 'ป้อมตำรวจชุมชนซอย 9 (-104 ม.)')}</button>
-        <button class="secondary-btn" data-win="-72.5">${iconLabel('flame', 'ร้านอาหารอีสาน แซ่บซอย 9 (-72 ม.)')}</button>
-        <button class="secondary-btn" data-win="-51.5">${iconLabel('home', 'หน้าเซเว่น 24-Seven (-51 ม.)')}</button>
-        <button class="secondary-btn" data-win="-11.2">${iconLabel('key', 'ป้อมยามหน้าหอพักเรือนจันทร์ (-11 ม.)')}</button>
-        <button class="secondary-btn" data-win="27.5">${iconLabel('water', 'ร้านซักรีด 24 ชม. & สนามบาส (+27 ม.)')}</button>
-      </div>
-      `
-    );
-    this.modalBody.querySelectorAll<HTMLButtonElement>('[data-win]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        this.state.x = Number(btn.dataset.win);
+    openWinMotoModal(
+      {
+        sound: this.sound,
+        modalBody: this.modalBody,
+        isModalOpen: () => this.modalOpen,
+        openModal: (t, h) => this.openModal(t, h),
+        closeModal: () => this.closeModal(),
+        setCleanup: (fn) => {
+          this.miniGameCleanup = fn;
+        },
+        showToast: (m, hr) => this.showToast(m, hr),
+      },
+      (destX) => {
+        this.state.x = destX;
         this.state.floor = 0;
         this.currentRoom = 'outside';
         this.sound.playVehicleHorn();
@@ -2558,8 +2546,8 @@ export class GameEngine extends BaseChapterEngine {
         this.updateHUD();
         this.saveGame();
         this.showToast('ซิ่งวินมอไซค์มาถึงจุดหมายอย่างปลอดภัย!');
-      });
-    });
+      }
+    );
   }
 
   private interactPoliceKiosk(): void {
@@ -2848,37 +2836,21 @@ export class GameEngine extends BaseChapterEngine {
   }
 
   private openSevenSnacksModal(): void {
-    this.sound.playUIClick();
-    this.openModal(
-      'ตู้แช่ & ชั้นวางของ 24-Seven',
-      `
-      <p class="modal-lead">เลือกหยิบเสบียง น้ำดื่ม และของไหว้ติดกระเป๋าไว้ได้เลย</p>
-      <div class="modal-grid-2">
-        <button class="secondary-btn" id="buy-snack">ขนมปัง & ไส้กรอก (+20 สติ)</button>
-        <button class="secondary-btn" id="buy-water">น้ำดื่มเย็น (+15 สติ)</button>
-        <button class="secondary-btn" id="buy-soda-drink">น้ำอัดลมซ่า (+25 สติ)</button>
-        <button class="secondary-btn" id="buy-coffee">กาแฟกระป๋อง (ฝากลุงยาม)</button>
-        <button class="secondary-btn" id="buy-inhaler">ยาดมสมุนไพร (+35 สติ)</button>
-        <button class="secondary-btn" id="buy-soda">ชุดธูป & น้ำแดง (ศาลพระภูมิ)</button>
-      </div>
-      `
+    openSevenSnacksModal(
+      {
+        sound: this.sound,
+        modalBody: this.modalBody,
+        isModalOpen: () => this.modalOpen,
+        openModal: (t, h) => this.openModal(t, h),
+        closeModal: () => this.closeModal(),
+        setCleanup: (fn) => {
+          this.miniGameCleanup = fn;
+        },
+        showToast: (m, hr) => this.showToast(m, hr),
+      },
+      (itemId) => this.state.inventory.includes(itemId),
+      (itemId) => this.addItem(itemId)
     );
-
-    const bindGrab = (btnId: string, itemId: string, alreadyMsg: string) => {
-      document.getElementById(btnId)?.addEventListener('click', () => {
-        if (this.state.inventory.includes(itemId)) {
-          this.showToast(alreadyMsg);
-        } else {
-          this.addItem(itemId);
-        }
-      });
-    };
-    bindGrab('buy-snack', 'snack_bread', 'คุณมีขนมปัง & ไส้กรอกแล้ว');
-    bindGrab('buy-water', 'drinking_water', 'คุณมีน้ำดื่มเย็นอยู่ในกระเป๋าแล้ว');
-    bindGrab('buy-soda-drink', 'soda_can', 'คุณมีน้ำอัดลมอยู่ในกระเป๋าแล้ว');
-    bindGrab('buy-coffee', 'canned_coffee', 'คุณมีกาแฟกระป๋องอยู่ในกระเป๋าแล้ว');
-    bindGrab('buy-inhaler', 'inhaler', 'คุณมียาดมอยู่ในกระเป๋าแล้ว');
-    bindGrab('buy-soda', 'incense_soda', 'คุณมีชุดธูป & น้ำแดงอยู่ในกระเป๋าแล้ว');
   }
 
   private talkSevenClerk(): void {

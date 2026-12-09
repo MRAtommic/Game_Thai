@@ -75,14 +75,26 @@ export function launchIsaanFishingMiniGame(
     rafFish = requestAnimationFrame(stepFish);
   };
   rafFish = requestAnimationFrame(stepFish);
-  host.setCleanup(() => cancelAnimationFrame(rafFish));
-
-  document.getElementById('btn-pull-fish')?.addEventListener('click', () => {
+  const triggerFish = () => {
     cancelAnimationFrame(rafFish);
+    window.removeEventListener('keydown', onKey);
     host.sound.playPickup();
     host.closeModal();
     onCaught(pos >= 34 && pos <= 64);
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (e.code === 'Space' || e.code === 'Enter') {
+      e.preventDefault();
+      triggerFish();
+    }
+  };
+  window.addEventListener('keydown', onKey);
+  host.setCleanup(() => {
+    cancelAnimationFrame(rafFish);
+    window.removeEventListener('keydown', onKey);
   });
+  canvas.addEventListener('pointerdown', triggerFish);
+  document.getElementById('btn-pull-fish')?.addEventListener('click', triggerFish);
 }
 
 export function openJeTanStoreModal(
@@ -106,6 +118,31 @@ export function openJeTanStoreModal(
   host.modalBody.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((btn) => {
     btn.addEventListener('click', () => {
       onBuy(btn.dataset.buy!, Number(btn.dataset.price));
+    });
+  });
+}
+
+export function openSongthaewTransitModal(
+  host: Ch2MiniGameHost,
+  onTravel: (destX: number) => void
+): void {
+  host.sound.playVehicleHorn();
+  host.openModal(
+    'ขึ้นรถสองแถวสายบ้านทุ่ง (เดินทางข้ามหมู่บ้าน)',
+    `
+    <p class="modal-lead">เลือกป้ายปลายทางที่ต้องการลง (ฟรีสำหรับคนในหมู่บ้าน!):</p>
+    <div class="modal-stack">
+      <button class="secondary-btn" data-bus="-82">${iconLabel('compass', 'ท่ารถปากหมู่บ้าน &amp; ศาลเจ้าแม่ตะเคียน (-82 ม.)')}</button>
+      <button class="secondary-btn" data-bus="-24.5">${iconLabel('coin', 'หน้าตลาดใหญ่บ้านทุ่ง — ส้มตำ เขียงหมู สมุนไพร (-24 ม.)')}</button>
+      <button class="secondary-btn" data-bus="0">${iconLabel('home', 'หน้าบ้านไม้ยกสูงของหนุ่ม (0 ม.)')}</button>
+      <button class="secondary-btn" data-bus="26.5">${iconLabel('flame', 'หน้าซุ้มประตูวัดป่า &amp; วงสายสิญจน์ (+26 ม.)')}</button>
+      <button class="secondary-btn" data-bus="61.4">${iconLabel('sun', 'ป้ายรถวัดป่า &amp; ลานงานวัดชิงช้าสวรรค์ (+61 ม.)')}</button>
+    </div>
+    `
+  );
+  host.modalBody.querySelectorAll<HTMLButtonElement>('[data-bus]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      onTravel(Number(btn.dataset.bus));
     });
   });
 }

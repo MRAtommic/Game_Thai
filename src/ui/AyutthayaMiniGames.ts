@@ -26,14 +26,12 @@ export function launchAyutthayaMiniGame(
   modalBackdrop.classList.remove('hidden');
   let stopped = false;
   let rafId = 0;
-  let intervalId = 0;
   const ac = new AbortController();
 
   const cleanup = () => {
     if (stopped) return;
     stopped = true;
     cancelAnimationFrame(rafId);
-    if (intervalId) window.clearInterval(intervalId);
     ac.abort();
   };
 
@@ -208,20 +206,29 @@ export function launchAyutthayaMiniGame(
     );
 
     let subTick = 0;
-    intervalId = window.setInterval(() => {
+    let accumMs = 0;
+    let prevTs = performance.now();
+    const stepDuel = (now: number) => {
       if (stopped) return;
-      subTick++;
-      if (subTick % 2 === 0) {
-        timeLeft--;
-        timeEl.textContent = `เวลา: ${timeLeft} วิ`;
-        if (timeLeft <= 0) {
-          cleanup();
-          onComplete({ kind: 'duel', won: score >= 8, score });
-          return;
+      accumMs += Math.min(100, now - prevTs);
+      prevTs = now;
+      while (accumMs >= 500 && !stopped) {
+        accumMs -= 500;
+        subTick++;
+        if (subTick % 2 === 0) {
+          timeLeft--;
+          timeEl.textContent = `เวลา: ${timeLeft} วิ`;
+          if (timeLeft <= 0) {
+            cleanup();
+            onComplete({ kind: 'duel', won: score >= 8, score });
+            return;
+          }
         }
+        if (subTick % 3 === 0) spawnWave();
       }
-      if (subTick % 3 === 0) spawnWave();
-    }, 500);
+      if (!stopped) rafId = requestAnimationFrame(stepDuel);
+    };
+    rafId = requestAnimationFrame(stepDuel);
     return cleanup;
   }
 

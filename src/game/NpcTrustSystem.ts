@@ -158,8 +158,8 @@ export function evaluateChapterRank(input: {
     B: '#9fb4c7',
     C: '#c25252',
   };
-  const summaryHtml = `<div class="ch-rank-box" style="border:1px solid ${colorMap[grade]}55">
-    <div class="ch-rank-title" style="color:${colorMap[grade]}">ผลการประเมิน: ${labelMap[grade]} (${score}/100)</div>
+  const summaryHtml = `<div class="ch-rank-box ch-rank-box-${grade}">
+    <div class="ch-rank-title ch-rank-title-${grade}">ผลการประเมิน: ${labelMap[grade]} (${score}/100)</div>
     <div class="ch-rank-meta">เบาะแส: <strong>${input.cluesFound}/${input.totalClues}</strong> • สติคงเหลือ: <strong>${Math.round(input.sanity)}%</strong> • สายสัมพันธ์/จับพิรุธ NPC: <strong>+${rel.totalTrust} ไว้ใจ / ${rel.maxSuspicion} พิรุธ</strong></div>
   </div>`;
   return { grade, score, label: labelMap[grade], color: colorMap[grade], summaryHtml };

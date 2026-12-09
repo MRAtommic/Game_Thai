@@ -138,12 +138,22 @@ function scoreThaiVoice(v: SpeechSynthesisVoice, preferFemale: boolean): number 
   return score;
 }
 
+let lockedFemaleVoice: SpeechSynthesisVoice | null = null;
+let lockedMaleVoice: SpeechSynthesisVoice | null = null;
+
 function pickThaiVoice(preferFemale: boolean): SpeechSynthesisVoice | null {
+  const cached = preferFemale ? lockedFemaleVoice : lockedMaleVoice;
   const voices = refreshVoices();
+  if (cached && voices.some((v) => v.name === cached.name && v.lang === cached.lang)) {
+    return cached;
+  }
   const thai = voices.filter((v) => v.lang.toLowerCase().startsWith('th'));
   if (thai.length === 0) return null;
   const ranked = [...thai].sort((a, b) => scoreThaiVoice(b, preferFemale) - scoreThaiVoice(a, preferFemale));
-  return ranked[0];
+  const chosen = ranked[0];
+  if (preferFemale) lockedFemaleVoice = chosen;
+  else lockedMaleVoice = chosen;
+  return chosen;
 }
 
 function profileForKind(kind: VoiceProfileKind): VoiceSpec {

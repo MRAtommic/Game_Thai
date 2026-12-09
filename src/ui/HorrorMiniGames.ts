@@ -788,7 +788,7 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
           <span id="hmg-ss-noise">ความระแวง: 0 / 100</span>
         </div>
         <div id="hmg-ss-alert" class="hmg-danger-banner safe">${iconLabel('shield', 'เงียบเชียบ — ลงมือค้นหาได้เลย')}</div>
-        <div class="hmg-oxy-track"><div id="hmg-ss-fill" class="hmg-oxy-fill" style="background:${PALETTE.gold};width:0%"></div></div>
+        <div class="hmg-oxy-track"><div id="hmg-ss-fill" class="hmg-oxy-fill hmg-ss-fill-gold"></div></div>
         <button id="hmg-ss-btn" type="button" class="primary-btn mg-action-btn">${iconLabel('search', 'กดค้างเพื่อค้นหาเงียบๆ [Space]')}</button>
       </div>
     `;
@@ -921,10 +921,10 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
         <div class="hmg-wire-board" id="hmg-wire-board">
           <svg class="hmg-wire-svg" id="hmg-wire-svg"></svg>
           <div class="hmg-wire-col">
-            ${colors.map((c) => `<button type="button" class="secondary-btn hmg-wire-l" data-wl="${c.id}" style="border-left:5px solid ${c.hex}">${c.label}</button>`).join('')}
+            ${colors.map((c) => `<button type="button" class="secondary-btn hmg-wire-l" data-wl="${c.id}">${c.label}</button>`).join('')}
           </div>
           <div class="hmg-wire-col">
-            ${shuffledRight.map((c) => `<button type="button" class="secondary-btn hmg-wire-r" data-wr="${c.id}" style="border-right:5px solid ${c.hex}">ขั้ว${c.label}</button>`).join('')}
+            ${shuffledRight.map((c) => `<button type="button" class="secondary-btn hmg-wire-r" data-wr="${c.id}">ขั้ว${c.label}</button>`).join('')}
           </div>
         </div>
         <div id="hmg-fr-fb" class="mg-feedback">ลากหรือแตะเลือกสายไฟฝั่งซ้ายหนึ่งเส้น</div>

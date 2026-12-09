@@ -307,6 +307,7 @@ export class Chapter5Engine extends BaseChapterEngine {
   }
 
   private bindUI(): void {
+    this.registerQuickSave(() => this.saveGame(false));
     const sig = { signal: this.ac.signal };
     window.addEventListener(
       'keydown',
@@ -326,8 +327,17 @@ export class Chapter5Engine extends BaseChapterEngine {
           this.closeModal();
         } else if (!this.modalOpen && this.activeDialogue.length === 0) {
           if (e.code === 'KeyF') this.toggleFlashlight();
-          if (e.code === 'KeyB') this.toggleBicycle();
-          if (e.code === 'KeyC') this.takePhoto();
+          else if (e.code === 'KeyB') this.toggleBicycle();
+          else if (e.code === 'KeyC') this.takePhoto();
+          else if (e.code === 'KeyR') this.openRulesModal();
+          else if (e.code === 'KeyN') this.openNotebookModal();
+          else if (e.code === 'KeyM') this.openMapModal();
+          else if (e.code.startsWith('Digit')) {
+            const idx = Number(e.code.replace('Digit', '')) - 1;
+            if (idx >= 0 && idx < 9 && this.state.inventory[idx]) {
+              this.useItem(this.state.inventory[idx]);
+            }
+          }
         }
       },
       sig

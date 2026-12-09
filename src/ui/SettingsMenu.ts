@@ -93,6 +93,9 @@ export function bindSettingsMenu(sound?: SoundEngine, onExitToMenu?: () => void)
   const btnZoom = document.getElementById('btn-zoom');
   const btnRules = document.getElementById('btn-rules');
   const setRulesBtn = document.getElementById('set-rules');
+  const setControlsBtn = document.getElementById('set-controls');
+  const setQuickSaveRow = document.getElementById('set-quick-save-row');
+  const setQuickSaveBtn = document.getElementById('set-quick-save');
   const setMainMenuRow = document.getElementById('set-main-menu-row');
   const setMainMenuBtn = document.getElementById('set-main-menu');
 
@@ -155,6 +158,7 @@ export function bindSettingsMenu(sound?: SoundEngine, onExitToMenu?: () => void)
     markSegmented('seg-zoom', getZoomName());
     const onTitle = !document.getElementById('title-screen')?.classList.contains('hidden');
     setMainMenuRow?.classList.toggle('hidden', onTitle);
+    setQuickSaveRow?.classList.toggle('hidden', onTitle);
   };
 
   const openModal = () => {
@@ -281,5 +285,71 @@ export function bindSettingsMenu(sound?: SoundEngine, onExitToMenu?: () => void)
     btnRules?.click();
   });
 
+  setControlsBtn?.addEventListener('click', () => {
+    closeModal();
+    openControlsGuideModal();
+  });
+
+  setQuickSaveBtn?.addEventListener('click', () => {
+    window.dispatchEvent(new CustomEvent('reuan-quick-save'));
+    closeModal();
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyK' && !e.ctrlKey && !e.metaKey) {
+      const titleHidden = document.getElementById('title-screen')?.classList.contains('hidden') ?? true;
+      const modalOpen = !(document.getElementById('modal-backdrop')?.classList.contains('hidden') ?? true);
+      if (titleHidden && !modalOpen) {
+        e.preventDefault();
+        openControlsGuideModal();
+      }
+    }
+  });
+
   syncStates();
+}
+
+export function openControlsGuideModal(): void {
+  const modalBackdrop = document.getElementById('modal-backdrop');
+  const modalTitle = document.getElementById('modal-title');
+  const modalBody = document.getElementById('modal-body');
+  const modalClose = document.getElementById('modal-close');
+  if (!modalBackdrop || !modalTitle || !modalBody) return;
+  modalTitle.textContent = 'คู่มือการควบคุม & คีย์ลัดในเกม (Desktop & Mobile)';
+  modalBody.innerHTML = `
+    <p class="modal-lead">ควบคุมตัวละครและการสืบสวนได้ครบทุกบทด้วยคีย์ลัดหรือปุ่มสัมผัสบนหน้าจอ:</p>
+    <div class="controls-grid">
+      <div class="control-chip"><span>เดินซ้าย / ขวา</span><span class="control-kbd">A / D หรือ ◄ ►</span></div>
+      <div class="control-chip"><span>วิ่งเร่งฝีเท้า</span><span class="control-kbd">Shift</span></div>
+      <div class="control-chip"><span>สำรวจ / คุย / หลบซ่อน</span><span class="control-kbd">E หรือ Space</span></div>
+      <div class="control-chip"><span>เปิด–ปิดไฟฉาย</span><span class="control-kbd">F</span></div>
+      <div class="control-chip"><span>ถ่ายภาพหลักฐาน / ย่อง</span><span class="control-kbd">C</span></div>
+      <div class="control-chip"><span>ขึ้น / ลงบันได</span><span class="control-kbd">W / S</span></div>
+      <div class="control-chip"><span>เปิดกฎประจำด่าน</span><span class="control-kbd">R</span></div>
+      <div class="control-chip"><span>เปิดสมุดบันทึก &amp; อัลบั้ม</span><span class="control-kbd">N</span></div>
+      <div class="control-chip"><span>เปิดแผนผังแผนที่</span><span class="control-kbd">M</span></div>
+      <div class="control-chip"><span>เปิดประวัติบทสนทนา</span><span class="control-kbd">H</span></div>
+      <div class="control-chip"><span>สลับไอเทมด่วน</span><span class="control-kbd">1 – 9</span></div>
+      <div class="control-chip"><span>ปิดหน้าต่าง / เมนู</span><span class="control-kbd">Esc</span></div>
+    </div>
+    <p class="modal-muted">ทิปมือถือ: ใช้ D-Pad ซ้าย–ขวา, จีบสองนิ้วบนฉากเพื่อซูมเข้า–ออก และกดตั้งค่าเพื่อปรับคุณภาพภาพหรือบันทึกเกมด่วนได้ทันที</p>
+  `;
+  modalBackdrop.classList.remove('hidden');
+
+  const closeControls = () => {
+    modalBackdrop.classList.add('hidden');
+    window.removeEventListener('keydown', onEsc);
+  };
+  const onEsc = (e: KeyboardEvent) => {
+    if (e.code === 'Escape') closeControls();
+  };
+  modalClose?.addEventListener('click', closeControls, { once: true });
+  modalBackdrop.addEventListener(
+    'click',
+    (e) => {
+      if (e.target === modalBackdrop) closeControls();
+    },
+    { once: true }
+  );
+  window.addEventListener('keydown', onEsc);
 }

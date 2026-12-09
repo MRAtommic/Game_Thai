@@ -185,17 +185,21 @@ function openBestiaryModal(sound: SoundEngine): void {
   };
   drawAll();
 
-  const timer = window.setInterval(() => {
-    if (modalBackdrop.classList.contains('hidden')) {
-      window.clearInterval(timer);
-      return;
+  let lastSwap = performance.now();
+  let rafId = 0;
+  const stepAll = (now: number) => {
+    if (modalBackdrop.classList.contains('hidden')) return;
+    if (now - lastSwap >= 260) {
+      lastSwap = now;
+      frame = (frame + 1) % 4;
+      drawAll();
     }
-    frame = (frame + 1) % 4;
-    drawAll();
-  }, 260);
+    rafId = requestAnimationFrame(stepAll);
+  };
+  rafId = requestAnimationFrame(stepAll);
 
   const cleanup = () => {
-    window.clearInterval(timer);
+    cancelAnimationFrame(rafId);
     modalBackdrop.classList.add('hidden');
   };
   modalClose?.addEventListener('click', cleanup, { once: true });
@@ -244,14 +248,18 @@ function openGhostInspector(entry: GhostEntry, sound: SoundEngine): void {
   };
   drawZoom();
 
-  const timer = window.setInterval(() => {
-    if (modalBackdrop.classList.contains('hidden')) {
-      window.clearInterval(timer);
-      return;
+  let lastZoomSwap = performance.now();
+  let zoomRafId = 0;
+  const stepZoom = (now: number) => {
+    if (modalBackdrop.classList.contains('hidden')) return;
+    if (now - lastZoomSwap >= 240) {
+      lastZoomSwap = now;
+      zFrame = (zFrame + 1) % 4;
+      drawZoom();
     }
-    zFrame = (zFrame + 1) % 4;
-    drawZoom();
-  }, 240);
+    zoomRafId = requestAnimationFrame(stepZoom);
+  };
+  zoomRafId = requestAnimationFrame(stepZoom);
 
   document.getElementById('ghost-test-scare')?.addEventListener('click', () => {
     sound.init();
@@ -263,7 +271,7 @@ function openGhostInspector(entry: GhostEntry, sound: SoundEngine): void {
   });
 
   const cleanup = () => {
-    window.clearInterval(timer);
+    cancelAnimationFrame(zoomRafId);
     modalBackdrop.classList.add('hidden');
   };
   modalClose?.addEventListener('click', cleanup, { once: true });

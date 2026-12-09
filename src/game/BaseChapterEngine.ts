@@ -103,6 +103,10 @@ export abstract class BaseChapterEngine {
     this.modalOpen = true;
   }
 
+  protected registerQuickSave(onSave: () => void): void {
+    window.addEventListener('reuan-quick-save', onSave, { signal: this.ac.signal });
+  }
+
   protected closeBaseModal(onEndingRestore?: () => void): void {
     this.miniGameCleanup?.();
     this.miniGameCleanup = null;

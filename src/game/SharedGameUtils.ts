@@ -47,6 +47,22 @@ export function isDetectiveModeEnabled(): boolean {
   }
 }
 
+export function safeStorageGet(storage: Pick<Storage, 'getItem'>, key: string): string | null {
+  try {
+    return storage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+export function safeStorageSet(storage: Pick<Storage, 'setItem'>, key: string, value: string): void {
+  try {
+    storage.setItem(key, value);
+  } catch {
+    // Ignore storage quota or private mode errors
+  }
+}
+
 export function setDetectiveModeEnabled(enabled: boolean): void {
   try {
     localStorage.setItem(DETECTIVE_MODE_KEY, enabled ? '1' : '0');

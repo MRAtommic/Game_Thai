@@ -195,7 +195,14 @@ try {
       await page.click('#seg-subtitle [data-val="large"]');
       const hasSubLarge = await page.evaluate(() => document.body.classList.contains('sub-large'));
       assert.equal(hasSubLarge, true, 'Subtitle large class must apply');
-      await page.click('#settings-close');
+      await page.click('#seg-dialect [data-val="standard"]');
+      await page.click('#seg-dialect [data-val="local"]');
+      await page.click('#seg-detective [data-val="1"]');
+      await page.click('#seg-detective [data-val="0"]');
+
+      // Verify Settings Quick Save button writes save cleanly
+      await page.click('#set-quick-save');
+      await page.waitForSelector('#settings-overlay.hidden', { state: 'hidden' });
 
       // Advance any opening intro dialogue cleanly so gameplay hotkeys unlock
       for (let step = 0; step < 6; step++) {
@@ -205,8 +212,9 @@ try {
         await page.waitForTimeout(180);
       }
 
-      // Exercise interactive Rules [R], Notebook [N], and Map [M] modals in live gameplay
+      // Exercise interactive Controls Guide [K], Rules [R], Notebook [N], and Map [M] modals in live gameplay
       for (const [key, titleMatch] of [
+        ['KeyK', 'ควบคุม'],
         ['KeyR', 'ข้อปฏิบัติ'],
         ['KeyN', 'สมุดบันทึก'],
         ['KeyM', 'แผนผัง'],
@@ -233,13 +241,20 @@ try {
           await page.waitForTimeout(200);
         }
       }
-
-      // Persist Ch1 save in localStorage & verify reload enables Continue button
-      await page.evaluate(() => {
-        if (!localStorage.getItem('reuan_chan_dorm_save_v1')) {
-          localStorage.setItem('reuan_chan_dorm_save_v1', JSON.stringify({ version: 1, floor: 0, x: -9.5, sanity: 98, gameMinutes: 1050, day: 1, weather: 'clear', flashlightOn: false, battery: 100, inventory: [], clues: [], flags: {} }));
-        }
-      });
+      const ch1Saved = await page.evaluate(() => Boolean(localStorage.getItem('reuan_chan_dorm_save_v1')));
+      assert.equal(ch1Saved, true, 'Settings Quick Save must persist Ch1 save into localStorage');
+    } else {
+      // Dismiss any intro dialogue if open & verify [N] Notebook modal works in every chapter (ch2-ch6)
+      for (let step = 0; step < 4; step++) {
+        const dlgOpen = await page.locator('#dialogue-box:not(.hidden)').isVisible().catch(() => false);
+        if (!dlgOpen) break;
+        await page.keyboard.press('Space');
+        await page.waitForTimeout(150);
+      }
+      await page.keyboard.press('KeyN');
+      await page.waitForSelector('#modal-backdrop:not(.hidden)');
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('#modal-backdrop.hidden', { state: 'hidden' });
     }
 
     // Verify Dialogue History modal via [H] hotkey

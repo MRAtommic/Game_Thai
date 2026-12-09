@@ -76,18 +76,31 @@ export function launchCanalLockboxMiniGame(host: Ch1MiniGameHost, onSuccess: () 
     rafCanal = requestAnimationFrame(stepCanal);
   };
   rafCanal = requestAnimationFrame(stepCanal);
-  host.setCleanup(() => cancelAnimationFrame(rafCanal));
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code === 'Space' || e.code === 'Enter') {
+        e.preventDefault();
+        triggerHook();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    host.setCleanup(() => {
+      cancelAnimationFrame(rafCanal);
+      window.removeEventListener('keydown', onKey);
+    });
 
-  document.getElementById('btn-hook-canal')?.addEventListener('click', () => {
-    if (pos < 38 || pos > 62) {
-      host.sound.playSwitchClick();
-      host.showToast('เกี่ยวพลาด! โดนแต่กอผักตบชวา ลองกดให้ตรงแนวกล่องเหล็กอีกที', true);
-      return;
-    }
-    cancelAnimationFrame(rafCanal);
-    host.closeModal();
-    onSuccess();
-  });
+    const triggerHook = () => {
+      if (pos < 38 || pos > 62) {
+        host.sound.playSwitchClick();
+        host.showToast('เกี่ยวพลาด! โดนแต่กอผักตบชวา ลองกดให้ตรงแนวกล่องเหล็กอีกที', true);
+        return;
+      }
+      cancelAnimationFrame(rafCanal);
+      window.removeEventListener('keydown', onKey);
+      host.closeModal();
+      onSuccess();
+    };
+    canvas.addEventListener('pointerdown', triggerHook);
+    document.getElementById('btn-hook-canal')?.addEventListener('click', triggerHook);
 }
 
 export function launchDormBasketballMiniGame(host: Ch1MiniGameHost, onShotResult: (scored: boolean) => void): void {
@@ -95,10 +108,10 @@ export function launchDormBasketballMiniGame(host: Ch1MiniGameHost, onShotResult
   host.openModal(
     'สนามสตรีทบาสหลังหอ — มินิเกมชู้ตบาสคลายเครียด',
     `
-    <p class="modal-lead">รุ่นพี่และพนักงานที่สนามชวนชู้ตบาสคลายความหลอน! กดชู้ตให้ตรงจุดสีทองกลางห่วง:</p>
+    <p class="modal-lead">รุ่นพี่และพนักงานที่สนามชวนชู้ตบาสคลายความหลอน! กด [Space] หรือแตะชู้ตให้ตรงจุดสีทองกลางห่วง:</p>
     <div class="mg-bar-track modal-canvas-gap">
-      <div class="mg-bar-zone" style="left:37%;width:26%"></div>
-      <div id="bball-cursor" class="mg-bar-cursor" style="left:0%"></div>
+      <div class="mg-bar-zone mg-bar-zone-bball"></div>
+      <div id="bball-cursor" class="mg-bar-cursor mg-cursor-start"></div>
     </div>
     <button id="btn-shoot-ball" class="primary-btn modal-btn-full">${iconLabel('shotgun', 'ปล่อยบอลชู้ตลงห่วง!')}</button>
     `
@@ -124,13 +137,24 @@ export function launchDormBasketballMiniGame(host: Ch1MiniGameHost, onShotResult
     rafBball = requestAnimationFrame(stepBall);
   };
   rafBball = requestAnimationFrame(stepBall);
-  host.setCleanup(() => cancelAnimationFrame(rafBball));
-
-  document.getElementById('btn-shoot-ball')?.addEventListener('click', () => {
+  const triggerShoot = () => {
     cancelAnimationFrame(rafBball);
+    window.removeEventListener('keydown', onKey);
     host.closeModal();
     onShotResult(pos >= 34 && pos <= 65);
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (e.code === 'Space' || e.code === 'Enter') {
+      e.preventDefault();
+      triggerShoot();
+    }
+  };
+  window.addEventListener('keydown', onKey);
+  host.setCleanup(() => {
+    cancelAnimationFrame(rafBball);
+    window.removeEventListener('keydown', onKey);
   });
+  document.getElementById('btn-shoot-ball')?.addEventListener('click', triggerShoot);
 }
 
 export function launchKeypadModal(
@@ -174,4 +198,62 @@ export function launchKeypadModal(
       disp.textContent = code.padEnd(3, '-');
     });
   });
+}
+
+export function openWinMotoModal(host: Ch1MiniGameHost, onTravel: (destX: number) => void): void {
+  host.openModal(
+    'วินมอเตอร์ไซค์ซอย 9 — พี่เบิร์ด',
+    `
+    <p class="modal-lead">พี่เบิร์ด: "ดึกแล้วเดินไกลเดี๋ยวเมื่อย! เลือกจุดที่จะให้พี่ไปส่งได้เลย ฟรีสำหรับลูกบ้านเรือนจันทร์:"</p>
+    <div class="modal-stack">
+      <button class="secondary-btn" data-win="-118.5">${iconLabel('compass', 'สะพานข้ามคลองซอย 9 (-118 ม.)')}</button>
+      <button class="secondary-btn" data-win="-104.5">${iconLabel('shield', 'ป้อมตำรวจชุมชนซอย 9 (-104 ม.)')}</button>
+      <button class="secondary-btn" data-win="-72.5">${iconLabel('flame', 'ร้านอาหารอีสาน แซ่บซอย 9 (-72 ม.)')}</button>
+      <button class="secondary-btn" data-win="-51.5">${iconLabel('home', 'หน้าเซเว่น 24-Seven (-51 ม.)')}</button>
+      <button class="secondary-btn" data-win="-11.2">${iconLabel('key', 'ป้อมยามหน้าหอพักเรือนจันทร์ (-11 ม.)')}</button>
+      <button class="secondary-btn" data-win="27.5">${iconLabel('water', 'ร้านซักรีด 24 ชม. & สนามบาส (+27 ม.)')}</button>
+    </div>
+    `
+  );
+  host.modalBody.querySelectorAll<HTMLButtonElement>('[data-win]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      onTravel(Number(btn.dataset.win));
+    });
+  });
+}
+
+export function openSevenSnacksModal(
+  host: Ch1MiniGameHost,
+  hasItem: (itemId: string) => boolean,
+  onAddItem: (itemId: string) => void
+): void {
+  host.sound.playUIClick();
+  host.openModal(
+    'ตู้แช่ & ชั้นวางของ 24-Seven',
+    `
+    <p class="modal-lead">เลือกหยิบเสบียง น้ำดื่ม และของไหว้ติดกระเป๋าไว้ได้เลย</p>
+    <div class="modal-grid-2">
+      <button class="secondary-btn" id="buy-snack">ขนมปัง & ไส้กรอก (+20 สติ)</button>
+      <button class="secondary-btn" id="buy-water">น้ำดื่มเย็น (+15 สติ)</button>
+      <button class="secondary-btn" id="buy-soda-drink">น้ำอัดลมซ่า (+25 สติ)</button>
+      <button class="secondary-btn" id="buy-coffee">กาแฟกระป๋อง (ฝากลุงยาม)</button>
+      <button class="secondary-btn" id="buy-inhaler">ยาดมสมุนไพร (+35 สติ)</button>
+      <button class="secondary-btn" id="buy-soda">ชุดธูป & น้ำแดง (ศาลพระภูมิ)</button>
+    </div>
+    `
+  );
+  const items: Array<[string, string, string]> = [
+    ['buy-snack', 'snack_bread', 'คุณมีขนมปัง & ไส้กรอกแล้ว'],
+    ['buy-water', 'drinking_water', 'คุณมีน้ำดื่มเย็นอยู่ในกระเป๋าแล้ว'],
+    ['buy-soda-drink', 'soda_can', 'คุณมีน้ำอัดลมอยู่ในกระเป๋าแล้ว'],
+    ['buy-coffee', 'canned_coffee', 'คุณมีกาแฟกระป๋องอยู่ในกระเป๋าแล้ว'],
+    ['buy-inhaler', 'inhaler', 'คุณมียาดมอยู่ในกระเป๋าแล้ว'],
+    ['buy-soda', 'incense_soda', 'คุณมีชุดธูป & น้ำแดงอยู่ในกระเป๋าแล้ว'],
+  ];
+  for (const [btnId, itemId, alreadyMsg] of items) {
+    document.getElementById(btnId)?.addEventListener('click', () => {
+      if (hasItem(itemId)) host.showToast(alreadyMsg);
+      else onAddItem(itemId);
+    });
+  }
 }

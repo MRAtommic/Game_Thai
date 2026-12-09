@@ -109,7 +109,26 @@ for (const ent of fs.readdirSync(path.join(root, 'src/ui'))) {
   if (NEON_UI_RE.test(src)) {
     errors.push(`[UI-PALETTE] ${rel} contains disallowed neon Tailwind color`);
   }
+  if (/\bsetInterval\s*\(/.test(src)) {
+    errors.push(`[PERF] ${rel} must use requestAnimationFrame/dt instead of setInterval`);
+  }
 }
+
+// 2d. Enforce 0 inline style="" across all src/ TypeScript files
+function scanInlineStyles(dir) {
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) scanInlineStyles(full);
+    else if (ent.name.endsWith('.ts')) {
+      const c = fs.readFileSync(full, 'utf8');
+      if (/style="/.test(c)) {
+        errors.push(`[UI-CSS] ${path.relative(root, full)} contains inline style="..."`);
+      }
+    }
+  }
+}
+scanInlineStyles(path.join(root, 'src'));
+
 const styleCss = fs.readFileSync(path.join(root, 'src/style.css'), 'utf8');
 if (NEON_UI_RE.test(styleCss)) {
   errors.push('[UI-PALETTE] src/style.css contains disallowed neon Tailwind color');

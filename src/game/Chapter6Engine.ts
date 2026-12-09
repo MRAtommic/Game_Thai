@@ -377,9 +377,10 @@ export class Chapter6Engine extends BaseChapterEngine {
     this.rafId = requestAnimationFrame(tick);
   }
 
-  private saveGame(): void {
+  private saveGame(silent = true): void {
     try {
       localStorage.setItem(CH6_SAVE_KEY, JSON.stringify(this.state));
+      if (!silent) this.showToast('บันทึกความคืบหน้าบทที่ ๖ เรียบร้อย');
     } catch {}
   }
 
@@ -395,6 +396,7 @@ export class Chapter6Engine extends BaseChapterEngine {
   }
 
   private bindInputs(): void {
+    this.registerQuickSave(() => this.saveGame(false));
     const sig = { signal: this.ac.signal };
     window.addEventListener(
       'resize',
@@ -411,9 +413,13 @@ export class Chapter6Engine extends BaseChapterEngine {
         if (!this.running) return;
         this.codes.add(e.code);
         if (e.code === 'Escape') {
-          if (this.modalOpen) this.closeModal();
-          else if (this.introSweepTimer > 0) this.introSweepTimer = 0.01;
-          else this.onExitToMenu();
+          if (this.modalOpen || !this.modalBackdrop.classList.contains('hidden')) {
+            this.closeModal();
+          } else if (this.introSweepTimer > 0) {
+            this.introSweepTimer = 0.01;
+          } else {
+            this.onExitToMenu();
+          }
           return;
         }
         if (this.introSweepTimer > 0 && (e.code === 'Space' || e.code === 'Enter')) {

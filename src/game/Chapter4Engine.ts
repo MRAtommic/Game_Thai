@@ -266,13 +266,15 @@ export class Chapter4Engine extends BaseChapterEngine {
     this.world.dispose();
   }
 
-  private saveGame(): void {
+  private saveGame(silent = true): void {
     try {
       localStorage.setItem(CH4_SAVE_KEY, JSON.stringify(this.state));
+      if (!silent) this.showToast('บันทึกความคืบหน้าบทที่ ๔ เรียบร้อย');
     } catch { }
   }
 
   private bindInputs(): void {
+    this.registerQuickSave(() => this.saveGame(false));
     const sig = { signal: this.ac.signal };
     const handleResize = () => {
       this.world.resize();
