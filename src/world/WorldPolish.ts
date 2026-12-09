@@ -369,6 +369,8 @@ export function apply2DBillboardMotion(
 
 /** Flips a 2D billboard PlaneGeometry horizontally via UV coordinates instead of negative scale.x. */
 export function setBillboardFacingUV(mesh: THREE.Mesh, facing: 1 | -1): void {
+  if (mesh.userData.lastFacing === facing && mesh.scale.x === 1) return;
+  mesh.userData.lastFacing = facing;
   mesh.scale.x = 1;
   const uv = mesh.geometry.attributes.uv as THREE.BufferAttribute | undefined;
   if (!uv || uv.count < 4) return;

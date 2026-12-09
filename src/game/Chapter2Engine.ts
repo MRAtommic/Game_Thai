@@ -12,6 +12,13 @@ import { renderSharedInventoryBar } from '../ui/InventoryBar';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
 import { buildPhotoAlbumHtml, hydratePhotoAlbumCanvases } from '../ui/PhotoEvidenceModal';
 import { BaseChapterEngine } from './BaseChapterEngine';
+import {
+  buildEndingModalHtml,
+  buildMapModalHtml,
+  buildNotebookModalHtml,
+  buildRulesModalHtml,
+  buildSleepModalHtml,
+} from './SharedModalBuilders';
 import { isDetectiveModeEnabled } from './SharedGameUtils';
 import { CH2_MAX_X, CH2_MIN_X, Ch2RoomId, IsaanWorld, VillageMood } from '../world/IsaanWorld';
 
@@ -1943,15 +1950,16 @@ export class Chapter2Engine extends BaseChapterEngine {
   private openSleepModal(): void {
     this.openModal(
       'เสื่อและหมอน — บนเรือนไม้ยกสูง',
-      `
-      <p>พักเอาแรงรอช่วงเวลาที่ต้องการ หรือบันทึกความคืบหน้าของ Chapter 2</p>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
-        <button class="secondary-btn" data-sleep="480">ตื่นตอนเช้า (08:00)</button>
-        <button class="secondary-btn" data-sleep="1040">รอถึงเย็น (17:20)</button>
-        <button class="primary-btn" data-sleep="1300">รอถึงสามทุ่มครึ่ง (21:40)</button>
-        <button class="secondary-btn" id="ch2-save-btn">บันทึกเกมตอนนี้</button>
-      </div>
-      `
+      buildSleepModalHtml(
+        'พักเอาแรงรอช่วงเวลาที่ต้องการ หรือบันทึกความคืบหน้าของ Chapter 2',
+        [
+          { attr: 'data-sleep', value: 480, icon: 'sun', label: 'ตื่นตอนเช้า (08:00)' },
+          { attr: 'data-sleep', value: 1040, icon: 'sun', label: 'รอถึงเย็น (17:20)' },
+          { attr: 'data-sleep', value: 1300, icon: 'moon', label: 'รอถึงสามทุ่มครึ่ง (21:40)', primary: true },
+        ],
+        'ch2-save-btn',
+        true
+      )
     );
     this.modalBody.querySelectorAll('[data-sleep]').forEach((el) => {
       el.addEventListener('click', () => {
@@ -2006,18 +2014,16 @@ export class Chapter2Engine extends BaseChapterEngine {
     });
     this.openModal(
       data.title,
-      `
-      <h3 style="color:#f6d594;margin-top:0">${data.sub}</h3>
-      <p>${data.body}</p>
-      ${rank.summaryHtml}
-      <div style="margin-top:14px;padding:10px;background:rgba(255,255,255,0.04);border-radius:3px;font-size:0.86rem;color:#9fa6b8">
-        บันทึกเบาะแส Chapter 2: <strong>${this.state.clues.length}/${Object.keys(CH2_CLUES).length}</strong> • วันที่อยู่บ้านทุ่ง: วันที่ ${this.state.day}
-      </div>
-      <div style="margin-top:16px;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">
-        <button id="ch2-restart" class="secondary-btn">เล่น Chapter 2 ใหม่</button>
-        <button id="ch2-menu" class="primary-btn">กลับหน้าหลักเลือกบท</button>
-      </div>
-      `
+      buildEndingModalHtml(
+        data.sub,
+        `<p>${data.body}</p>`,
+        rank.summaryHtml,
+        `บันทึกเบาะแส Chapter 2: <strong>${this.state.clues.length}/${Object.keys(CH2_CLUES).length}</strong> • วันที่อยู่บ้านทุ่ง: วันที่ ${this.state.day}`,
+        [
+          { id: 'ch2-restart', label: 'เล่น Chapter 2 ใหม่' },
+          { id: 'ch2-menu', label: 'กลับหน้าหลักเลือกบท', primary: true },
+        ]
+      )
     );
     document.getElementById('ch2-restart')?.addEventListener('click', () => {
       this.endingModalActive = false;
@@ -2369,29 +2375,32 @@ export class Chapter2Engine extends BaseChapterEngine {
     this.sound.playUIClick();
     this.openModal(
       'ความเชื่อโบราณเรื่องผีกระสือ',
-      CH2_RULES.map(
-        (r) =>
-          `<div class="rule-card"><div class="rule-title">${r.number} ${formatDialectText(r.title, 'isaan')}</div><div>${formatDialectText(r.desc, 'isaan')}</div></div>`
-      ).join('')
+      buildRulesModalHtml(
+        CH2_RULES.map((r) => ({
+          number: r.number,
+          title: formatDialectText(r.title, 'isaan'),
+          desc: formatDialectText(r.desc, 'isaan'),
+        }))
+      )
     );
   }
 
   private openNotebookModal(): void {
     this.sound.playUIClick();
-    const clues =
-      this.state.clues.length === 0
-        ? '<p style="color:#9fa6b8">ยังไม่ได้สืบเบาะแสเพิ่มเติม</p>'
-        : this.state.clues
-          .map((id) => {
-            const c = CH2_CLUES[id];
-            return `<div class="clue-item"><div class="clue-title">${formatDialectText(c.title, 'isaan')}</div><div>${formatDialectText(c.detail, 'isaan')}</div></div>`;
-          })
-          .join('');
     const photos = this.state.photos ?? [];
     const photoHtml = buildPhotoAlbumHtml(photos.map((p) => formatDialectText(p, 'isaan')));
     this.openModal(
       `สมุดสืบ & ภาพหลักฐาน (${this.state.clues.length}/${Object.keys(CH2_CLUES).length})`,
-      `${clues}<h4 style="color:#d0a65e;margin:14px 0 6px">อัลบั้มภาพถ่ายมือถือ (${photos.length})</h4>${photoHtml}`
+      buildNotebookModalHtml(
+        this.state.clues.map((id) => ({
+          title: formatDialectText(CH2_CLUES[id].title, 'isaan'),
+          detail: formatDialectText(CH2_CLUES[id].detail, 'isaan'),
+        })),
+        'ยังไม่ได้สืบเบาะแสเพิ่มเติม',
+        '',
+        photoHtml,
+        photos.length
+      )
     );
     hydratePhotoAlbumCanvases(this.modalBody);
   }
@@ -2400,13 +2409,28 @@ export class Chapter2Engine extends BaseChapterEngine {
     this.sound.playUIClick();
     this.openModal(
       'แผนผังบ้านทุ่ง (Chapter 2)',
-      `
-      <div class="map-floor"><strong>เขตโรงเรียน & ร้านชำเจ๊แตน (-115 .. -62): ชิงช้าผีสิง, ตะเคียนคู่ & ท่ารถ</strong><div style="font-size:0.84rem;color:#9fa6b8;margin-top:4px">ร.ร.บ้านทุ่ง (-112) • ซุ้มหมู่บ้าน (-104.5) • ศาลเจ้าแม่ตะเคียน (-96.5) • ร้านชำเจ๊แตน (-89.5) • ท่ารถสองแถว (-82) • ลุงทิด (-71) • ซุ้มบั้งไฟ (-67.5)</div></div>
-      <div class="map-floor"><strong>ตลาดใหญ่บ้านทุ่ง (-60 .. -24): ของกิน, ชาวบ้านเดินจับจ่าย & สืบคดี</strong><div style="font-size:0.84rem;color:#9fa6b8;margin-top:4px">ส้มตำแม่ลำไย (-57.8) • บ้านยายสาย (-52) • เขียงหมู (-44) • ป้าบัว (-36) • ตาชม (-28) • ท่ารถตลาด (-24.5)</div></div>
-      <div class="map-floor"><strong>ย่านกลางทุ่ง (-20 .. +25): เรือนไม้หลังใหญ่, หอข่าว & สะพานหนองน้ำ</strong><div style="font-size:0.84rem;color:#9fa6b8;margin-top:4px">ดงกล้วยตานี (-20.5) • ยุ้งข้าว (-11.4) • หอกระจายข่าว (-8.6) • บ้านไม้ยกสูงของหนุ่ม (0 / บันได +5.9) • ตุ่มซ่อนตัว (+4.0) • เล้าไก่ (+10.2) • ศาลปู่ตา (+17.5) • ท่าน้ำ (+20.4) • สะพานไม้ & กอไผ่หลบภัย (+23.5)</div></div>
-      <div class="map-floor"><strong>วัดป่าบ้านทุ่ง (+26.5 .. +59): เขตอภัยทาน & วงสายสิญจน์</strong><div style="font-size:0.84rem;color:#9fa6b8;margin-top:4px">ซุ้มมณฑป (+26.5) • วงสายสิญจน์ (+31.8) • พระอุโบสถเข้าด้านในได้ (+40.5) • กุฏิหลวงพี่ (+54.5)</div></div>
-      <div class="map-floor"><strong>งานวัด, อนามัย & ป่าช้า (+62 .. +134): ชิงช้าสวรรค์, โกศหมายเลข 4 & กระต๊อบร้าง</strong><div style="font-size:0.84rem;color:#9fa6b8;margin-top:4px">ปาลูกโป่ง (+65.5) • ชิงช้าสวรรค์ (+76) • เวทีรำวง (+87.8) • อนามัยบ้านทุ่ง (+96) • ซุ้มป่าช้า (+103.5) • โกศหมายเลข 4 (+120.5) • กระต๊อบร้างหมอตำแยเข้าด้านในได้ (+129.4)</div></div>
-      `
+      buildMapModalHtml([
+        {
+          title: 'เขตโรงเรียน & ร้านชำเจ๊แตน (-115 .. -62): ชิงช้าผีสิง, ตะเคียนคู่ & ท่ารถ',
+          detail: 'ร.ร.บ้านทุ่ง (-112) • ซุ้มหมู่บ้าน (-104.5) • ศาลเจ้าแม่ตะเคียน (-96.5) • ร้านชำเจ๊แตน (-89.5) • ท่ารถสองแถว (-82) • ลุงทิด (-71) • ซุ้มบั้งไฟ (-67.5)',
+        },
+        {
+          title: 'ตลาดใหญ่บ้านทุ่ง (-60 .. -24): ของกิน, ชาวบ้านเดินจับจ่าย & สืบคดี',
+          detail: 'ส้มตำแม่ลำไย (-57.8) • บ้านยายสาย (-52) • เขียงหมู (-44) • ป้าบัว (-36) • ตาชม (-28) • ท่ารถตลาด (-24.5)',
+        },
+        {
+          title: 'ย่านกลางทุ่ง (-20 .. +25): เรือนไม้หลังใหญ่, หอข่าว & สะพานหนองน้ำ',
+          detail: 'ดงกล้วยตานี (-20.5) • ยุ้งข้าว (-11.4) • หอกระจายข่าว (-8.6) • บ้านไม้ยกสูงของหนุ่ม (0 / บันได +5.9) • ตุ่มซ่อนตัว (+4.0) • เล้าไก่ (+10.2) • ศาลปู่ตา (+17.5) • ท่าน้ำ (+20.4) • สะพานไม้ & กอไผ่หลบภัย (+23.5)',
+        },
+        {
+          title: 'วัดป่าบ้านทุ่ง (+26.5 .. +59): เขตอภัยทาน & วงสายสิญจน์',
+          detail: 'ซุ้มมณฑป (+26.5) • วงสายสิญจน์ (+31.8) • พระอุโบสถเข้าด้านในได้ (+40.5) • กุฏิหลวงพี่ (+54.5)',
+        },
+        {
+          title: 'งานวัด, อนามัย & ป่าช้า (+62 .. +134): ชิงช้าสวรรค์, โกศหมายเลข 4 & กระต๊อบร้าง',
+          detail: 'ปาลูกโป่ง (+65.5) • ชิงช้าสวรรค์ (+76) • เวทีรำวง (+87.8) • อนามัยบ้านทุ่ง (+96) • ซุ้มป่าช้า (+103.5) • โกศหมายเลข 4 (+120.5) • กระต๊อบร้างหมอตำแยเข้าด้านในได้ (+129.4)',
+        },
+      ])
     );
   }
 
@@ -2447,8 +2471,8 @@ export class Chapter2Engine extends BaseChapterEngine {
     this.openModal(
       'ขึ้นรถสองแถวสายบ้านทุ่ง (เดินทางข้ามหมู่บ้าน)',
       `
-      <p style="color:#d6d3d1;margin-top:0">เลือกป้ายปลายทางที่ต้องการลง (ฟรีสำหรับคนในหมู่บ้าน!):</p>
-      <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
+      <p class="modal-lead">เลือกป้ายปลายทางที่ต้องการลง (ฟรีสำหรับคนในหมู่บ้าน!):</p>
+      <div class="modal-stack">
         <button class="secondary-btn" data-bus="-82">${iconLabel('compass', 'ท่ารถปากหมู่บ้าน &amp; ศาลเจ้าแม่ตะเคียน (-82 ม.)')}</button>
         <button class="secondary-btn" data-bus="-24.5">${iconLabel('coin', 'หน้าตลาดใหญ่บ้านทุ่ง — ส้มตำ เขียงหมู สมุนไพร (-24 ม.)')}</button>
         <button class="secondary-btn" data-bus="0">${iconLabel('home', 'หน้าบ้านไม้ยกสูงของหนุ่ม (0 ม.)')}</button>
@@ -2540,11 +2564,11 @@ export class Chapter2Engine extends BaseChapterEngine {
     this.openModal(
       'ท่าน้ำหนองน้ำบ้านทุ่ง — ตกปลาช่อนไปฝากแม่คำ',
       `
-      <p style="margin-top:0">ลุงชาวบ้านบนท่าน้ำชวนหนุ่มลองเหวี่ยงเบ็ดตกปลาช่อนตัวโตกลับไปให้แม่ทำต้มยำมื้อเย็น กดวัดเบ็ดตอนทุ่นเลื่อนตรงเงาปลา:</p>
-      <div class="hmg-canvas-frame" style="margin:12px 0">
+      <p class="modal-lead">ลุงชาวบ้านบนท่าน้ำชวนหนุ่มลองเหวี่ยงเบ็ดตกปลาช่อนตัวโตกลับไปให้แม่ทำต้มยำมื้อเย็น กดวัดเบ็ดตอนทุ่นเลื่อนตรงเงาปลา:</p>
+      <div class="hmg-canvas-frame modal-canvas-gap">
         <canvas id="fish-canvas" class="hmg-canvas" width="380" height="128"></canvas>
       </div>
-      <button id="btn-pull-fish" class="primary-btn" style="width:100%">${iconLabel('hook', 'วัดเบ็ด / ดึงแหจับปลา!')}</button>
+      <button id="btn-pull-fish" class="primary-btn modal-btn-full">${iconLabel('hook', 'วัดเบ็ด / ดึงแหจับปลา!')}</button>
       `
     );
     const canvas = document.getElementById('fish-canvas') as HTMLCanvasElement;
@@ -2633,8 +2657,8 @@ export class Chapter2Engine extends BaseChapterEngine {
     this.openModal(
       'งานบุญประจำปี วัดป่าบ้านทุ่ง',
       `
-      <p style="margin-top:0">บรรยากาศงานวัดคึกคักสุดๆ! มีทั้งชิงช้าสวรรค์ เวทีหมอลำ ซุ้มปาลูกโป่ง และซุ้มสอยดาวลุ้นโชค:</p>
-      <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
+      <p class="modal-lead">บรรยากาศงานวัดคึกคักสุดๆ! มีทั้งชิงช้าสวรรค์ เวทีหมอลำ ซุ้มปาลูกโป่ง และซุ้มสอยดาวลุ้นโชค:</p>
+      <div class="modal-stack">
         <button id="btn-fair-dart" class="primary-btn">${iconLabel('shotgun', 'เล่นปาลูกโป่งงานวัด (ฟื้น +20 สติ &amp; ฟังข่าวชาวบ้าน)')}</button>
         <button id="btn-fair-soidao" class="secondary-btn">${iconLabel('charm', `สอยดาวลุ้นโชควัดป่า ${this.state.flags.wonFairPrize ? '(สอยได้รางวัลแล้ว)' : '(ลุ้นของขลังวัดป่า!)'}`)}</button>
       </div>
@@ -2833,13 +2857,13 @@ export class Chapter2Engine extends BaseChapterEngine {
     this.openModal(
       `ร้านชำเจ๊แตน & ตู้บุญเติม (เงินติดตัว: ${baht} ฿)`,
       `
-      <p style="margin-top:0">เจ๊แตนยิ้มต้อนรับหน้าร้าน: "เอาหยังล่ะหนุ่ม? มีทั้งถ่านไฟฉายตรากบ ยาดม และน้ำแดงเย็นๆ!"</p>
-      <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
+      <p class="modal-lead">เจ๊แตนยิ้มต้อนรับหน้าร้าน: "เอาหยังล่ะหนุ่ม? มีทั้งถ่านไฟฉายตรากบ ยาดม และน้ำแดงเย็นๆ!"</p>
+      <div class="modal-stack">
         <button class="primary-btn" data-buy="battery_cell" data-price="30">${iconLabel('battery', 'ถ่านไฟฉายตรากบ (30 ฿) — ฟื้นแบตไฟฉาย +85%')}</button>
         <button class="secondary-btn" data-buy="inhaler" data-price="25">${iconLabel('wind', 'ยาดมสมุนไพร (25 ฿) — เรียกสติ +35%')}</button>
         <button class="secondary-btn" data-buy="red_soda" data-price="20">${iconLabel('water', 'น้ำแดงเย็น (20 ฿) — ฟื้นสติ +30% &amp; กำลังวิ่งเต็ม 100%')}</button>
       </div>
-      <p style="font-size:0.8rem;color:#9fa6b8;margin-top:10px">ทิป: จับปลาช่อนหนองน้ำมาขายป้าบัวที่ตลาดได้ตัวละ +60 ฿ หรือชาร์จแบตไฟฉายฟรีตอนนอนบนเรือน</p>
+      <p class="modal-muted">ทิป: จับปลาช่อนหนองน้ำมาขายป้าบัวที่ตลาดได้ตัวละ +60 ฿ หรือชาร์จแบตไฟฉายฟรีตอนนอนบนเรือน</p>
       `
     );
     this.modalBody.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach((btn) => {
@@ -3234,10 +3258,10 @@ export class Chapter2Engine extends BaseChapterEngine {
     this.openModal(
       'ล่ากระสือสำเร็จครบ 5 ระลอก',
       `
-      <div class="rules-list" style="text-align:center;line-height:1.7;">
-        <p style="font-size:1.1rem;color:#fbbf24;">คุณใช้ปืนลูกซองปราบฝูงผีกระสือกลางทุ่งอีสานจนสิ้นซาก!</p>
+      <div class="rules-list modal-center-lead">
+        <p class="modal-ending-sub">คุณใช้ปืนลูกซองปราบฝูงผีกระสือกลางทุ่งอีสานจนสิ้นซาก!</p>
         <p>สติคงเหลือ: <strong>${Math.round(this.state.sanity)}%</strong> • กระสุนคงเหลือ: <strong>${this.shotgunMag + this.shotgunReserve} นัด</strong></p>
-        <div style="display:flex;gap:10px;justify-content:center;margin-top:16px;">
+        <div class="modal-actions" style="justify-content:center">
           <button type="button" id="hunt-replay-btn" class="menu-start-btn">ล่าอีกรอบ</button>
           <button type="button" id="hunt-exit-btn" class="menu-link-btn">กลับหน้าหลัก</button>
         </div>

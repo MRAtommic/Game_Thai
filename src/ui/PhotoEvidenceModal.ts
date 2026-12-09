@@ -128,14 +128,14 @@ export function drawEvidencePhotoCanvas(caption: string, width = 280, height = 1
 
 export function buildPhotoAlbumHtml(photos: string[]): string {
   if (photos.length === 0) {
-    return '<p style="color:#9fa6b8;font-size:0.85rem">ยังไม่มีภาพถ่ายหลักฐาน (กด [C] หรือปุ่มกล้องใกล้จุดผิดปกติ)</p>';
+    return '<p class="modal-muted">ยังไม่มีภาพถ่ายหลักฐาน (กด [C] หรือปุ่มกล้องใกล้จุดผิดปกติ)</p>';
   }
   return `<div class="photo-album-grid">${photos
     .map(
       (caption, idx) =>
         `<div class="photo-card" data-photo-idx="${idx}">
           <canvas data-photo-caption="${caption.replace(/"/g, '&quot;')}" width="260" height="148"></canvas>
-          <div style="font-size:0.82rem;line-height:1.35">${caption}</div>
+          <div class="photo-caption">${caption}</div>
         </div>`
     )
     .join('')}</div>`;

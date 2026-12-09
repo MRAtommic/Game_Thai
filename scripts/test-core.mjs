@@ -20,6 +20,7 @@ async function loadTsModule(relPath) {
     platform: 'node',
     format: 'esm',
     target: 'node22',
+    external: ['three'],
     logLevel: 'silent',
   });
   return import(pathToFileURL(outFile).href);
@@ -291,6 +292,168 @@ test('Story Logic & Detective Mode: verifies Ch4/Ch5/Ch6 lore consistency, multi
   const ch4 = fs.readFileSync(path.join(root, 'src/game/Chapter4Engine.ts'), 'utf8');
   assert.match(ch4, /กด \[F\] ฟันดาบเหล็กน้ำพี้/, 'Ch4 Smith tutorial must state accurate [F] sword keybind');
   assert.match(ch4, /if \(!f\.confrontedPhrayaWichai\)/, 'Ch4 main quest must wire Phraya Wichai conspiracy confrontation');
+});
+
+test('FixedLightPool & WorldPolish Runtime: caps GPU PointLights, flips UV without negative scale, and disposes trees', async () => {
+  const THREE = await import('three');
+  const poolMod = await loadTsModule('src/world/FixedLightPool.ts');
+  const polishMod = await loadTsModule('src/world/WorldPolish.ts');
+
+  const scene = new THREE.Scene();
+  const container = new THREE.Group();
+  for (let i = 0; i < 32; i++) {
+    const pt = new THREE.PointLight('#ffd080', 2.0, 12);
+    pt.position.set(i * 4 - 64, 2, 0);
+    container.add(pt);
+  }
+  scene.add(container);
+
+  const pool = new poolMod.FixedLightPool(scene, 6);
+  const captured = pool.captureFromContainer(container);
+  assert.equal(captured, 32, 'FixedLightPool must capture all 32 outdoor PointLights');
+
+  let remainingContainerLights = 0;
+  container.traverse((o) => {
+    if (o instanceof THREE.PointLight) remainingContainerLights++;
+  });
+  assert.equal(remainingContainerLights, 0, 'Original lights must be detached from container');
+
+  let sceneLights = 0;
+  scene.traverse((o) => {
+    if (o instanceof THREE.PointLight) sceneLights++;
+  });
+  assert.equal(sceneLights, 6, 'Scene must stay capped at exactly 6 hardware PointLights');
+
+  pool.update(0, 1.0);
+  const activeCount = scene.children.filter((o) => o instanceof THREE.PointLight && o.intensity > 0).length;
+  assert.equal(activeCount, 6, 'Closest 6 PointLights around player should illuminate cleanly at night');
+  pool.update(0, 0.0);
+  const dayActiveCount = scene.children.filter((o) => o instanceof THREE.PointLight && o.intensity > 0).length;
+  assert.equal(dayActiveCount, 0, 'PointLights should extinguish cleanly when nightFactor <= 0.01');
+
+  const geom = new THREE.PlaneGeometry(1.5, 2.2);
+  const mat = new THREE.MeshStandardMaterial({ map: new THREE.Texture(), alphaTest: 0.2 });
+  const playerMesh = new THREE.Mesh(geom, mat);
+  polishMod.setBillboardFacingUV(playerMesh, -1);
+  assert.equal(playerMesh.scale.x, 1, 'Facing flip must preserve positive scale.x = 1');
+  const uv = geom.attributes.uv;
+  assert.equal(uv.getX(0), 1, 'Left-facing UV vertex 0 X must flip to 1');
+  polishMod.setBillboardFacingUV(playerMesh, 1);
+  assert.equal(uv.getX(0), 0, 'Right-facing UV vertex 0 X must restore to 0');
+
+  let restored = false;
+  let prevented = false;
+  const listeners = {};
+  const fakeCanvas = {
+    addEventListener: (ev, fn) => {
+      listeners[ev] = fn;
+    },
+    removeEventListener: (ev) => {
+      delete listeners[ev];
+    },
+  };
+  const detachGuards = polishMod.attachWebGLContextGuards(fakeCanvas, () => {
+    restored = true;
+  });
+  listeners.webglcontextlost({ preventDefault: () => { prevented = true; } });
+  listeners.webglcontextrestored();
+  assert.equal(prevented, true, 'webglcontextlost must call preventDefault()');
+  assert.equal(restored, true, 'webglcontextrestored must invoke recovery callback');
+  detachGuards();
+  assert.equal(Object.keys(listeners).length, 0, 'detachGuards must clean up canvas listeners');
+
+  const disposeRoot = new THREE.Group();
+  disposeRoot.add(playerMesh);
+  let geomDisposed = false;
+  geom.dispose = () => {
+    geomDisposed = true;
+  };
+  polishMod.disposeObject3DTree(disposeRoot);
+  assert.equal(geomDisposed, true, 'disposeObject3DTree must dispose child geometries');
+});
+
+test('VoiceActor Multi-Chapter Matrix: ensures consistent character classification & speaker lock across all 6 chapters', async () => {
+  const voiceMod = await loadTsModule('src/audio/VoiceActor.ts');
+  const cases = [
+    ['ต้น', 'นักศึกษาปี 2', 'player', 'protagonist', false],
+    ['หนุ่ม', 'ลูกชายคนโต', 'player', 'protagonist', false],
+    ['ภีม', 'นักเรียน ม.5/2', 'player', 'protagonist', false],
+    ['มั่น', 'นักรบอโยธยา', 'player', 'protagonist', false],
+    ['กล้อง (ประจันหน้าพี่พลอย)', 'สะพานแดง', 'player', 'protagonist', false],
+    ['พรานเข้ม', 'พรานป่า', 'player', 'protagonist', false],
+    ['พี่พลอย (สะดุ้ง รีบคว้ากระเป๋ากล้องมากอด)', 'ศาลาธรรม', 'prim', 'girl', true],
+    ['พี่พลอย (หลบตาด้วยความรู้สึกผิด)', 'ศาลาธรรม', 'prim', 'girl', true],
+    ['เพื่อนร่วมชั้น ม.5/2 (กระซิบ)', 'อาคารเรียน', 'prim', 'girl', true],
+    ['น้องแก้ว', 'น้องสาว', 'prim', 'girl', true],
+    ['สมุดข่อยตำราผีปอบโบราณ', 'เรือนหมอธรรมบุญ', 'narrator', 'narrator', false],
+    ['เจ้านางบัวคำ', 'คุ้มหลวง', 'prim', 'ghost', true],
+    ['ครูสมชาย', 'อาจารย์ใหญ่', 'tom', 'villain', false],
+    ['พระครูบา', 'วัดป่าผาธรรม', 'uncle', 'monk', false],
+    ['ลุงหนาน', 'หอจดหมายเหตุล้านนา', 'uncle', 'elder', false],
+  ];
+  for (const [speaker, role, portrait, expectedKind, expectedFemale] of cases) {
+    const res = voiceMod.resolveVoiceHashAndSpec(speaker, role, 'ทดสอบประโยคสนทนา', portrait);
+    assert.ok(res, `Expected voice spec for ${speaker}`);
+    assert.equal(res.spec.kind, expectedKind, `${speaker} should classify as ${expectedKind}`);
+    assert.equal(res.spec.preferFemale, expectedFemale, `${speaker} preferFemale mismatch`);
+  }
+});
+
+test('SharedModalBuilders, PhotoEvidenceModal & Quality Presets: produces semantic markup without neon or emoji', async () => {
+  installMockLocalStorage();
+  globalThis.window = { dispatchEvent: () => true, matchMedia: () => ({ matches: false }) };
+  globalThis.CustomEvent = class CustomEvent {
+    constructor(type, init) {
+      this.type = type;
+      this.detail = init?.detail;
+    }
+  };
+  const modalMod = await loadTsModule('src/game/SharedModalBuilders.ts');
+  const photoMod = await loadTsModule('src/ui/PhotoEvidenceModal.ts');
+  const settingsMod = await loadTsModule('src/ui/SettingsMenu.ts');
+
+  const endHtml = modalMod.buildEndingModalHtml(
+    'บทสรุปตัวอย่าง',
+    '<p>เนื้อเรื่อง</p>',
+    '<div>S</div>',
+    'เบาะแส: 5/5',
+    [{ id: 'b1', label: 'เล่นใหม่', primary: true }]
+  );
+  assert.match(endHtml, /class="modal-ending-sub"/);
+  assert.match(endHtml, /class="modal-actions"/);
+  assert.doesNotMatch(endHtml, /#(38bdf8|fde047|facc15|4ade80|f97316|f87171|fbbf24)/i);
+
+  const albumHtml = photoMod.buildPhotoAlbumHtml(['เงา "สะพานแดง" <ทดสอบ>']);
+  assert.match(albumHtml, /photo-album-grid/);
+  assert.match(albumHtml, /&quot;สะพานแดง&quot;/);
+
+  settingsMod.setGraphicsQuality('low');
+  assert.deepEqual(settingsMod.getQualityPreset(), { quality: 'low', maxDpr: 1.0, shadows: false, shadowSize: 512 });
+  settingsMod.setGraphicsQuality('high');
+  assert.deepEqual(settingsMod.getQualityPreset(), { quality: 'high', maxDpr: 1.5, shadows: true, shadowSize: 1024 });
+});
+
+test('Chapter Story Data Completeness: verifies all 6 chapter clue & item registries contain valid content', async () => {
+  const ch1 = await loadTsModule('src/data/storyData.ts');
+  const ch2 = await loadTsModule('src/data/chapter2Data.ts');
+  const ch3 = await loadTsModule('src/data/chapter3Data.ts');
+  const ch4 = await loadTsModule('src/data/chapter4Data.ts');
+  const ch5 = await loadTsModule('src/data/chapter5Data.ts');
+
+  const EMOJI_RE = /[\u{1F300}-\u{1FAFF}\u2600-\u2712\u2714\u2716-\u27BF]/u;
+  for (const [label, clues] of [
+    ['ch1', Object.values(ch1.CLUES)],
+    ['ch2', Object.values(ch2.CH2_CLUES)],
+    ['ch3', Object.values(ch3.CH3_CLUES)],
+    ['ch4', ch4.CH4_CLUES],
+    ['ch5', Object.values(ch5.CH5_CLUES)],
+  ]) {
+    assert.ok(clues.length >= 6, `${label} must define at least 6 clues`);
+    for (const c of clues) {
+      assert.ok(c.title && c.detail, `${label} clue must have non-empty title & detail`);
+      assert.equal(EMOJI_RE.test(c.title + c.detail), false, `${label} clue must contain zero raw emojis`);
+    }
+  }
 });
 
 test.after(() => {

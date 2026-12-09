@@ -10,6 +10,14 @@ import { IsaanCutsceneId } from '../ui/CutscenePlayer';
 import { HorrorMiniGameKind } from '../ui/HorrorMiniGames';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
 import { BaseChapterEngine } from './BaseChapterEngine';
+import { launchCanalLockboxMiniGame, launchDormBasketballMiniGame, launchKeypadModal } from './Chapter1MiniGames';
+import {
+  buildEndingModalHtml,
+  buildMapModalHtml,
+  buildNotebookModalHtml,
+  buildRulesModalHtml,
+  buildSleepModalHtml,
+} from './SharedModalBuilders';
 import { isDetectiveModeEnabled } from './SharedGameUtils';
 import {
   DialogueLine,
@@ -2048,19 +2056,16 @@ export class GameEngine extends BaseChapterEngine {
   private openSleepModal(): void {
     this.openModal(
       'เตียงนอน — ห้อง 202',
-      `
-      <p>ภายในห้องแคบๆ มีเตียงเดี่ยวกับพัดลมเก่าหนึ่งตัว อย่างน้อยตรงนี้ก็ล็อกกลอนได้</p>
-      <p style="color:#9fa6b8;font-size:0.85rem">คุณสามารถงีบพักเพื่อฟื้นสติ หรือรอให้ถึงช่วงเวลาที่ต้องการได้</p>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px">
-        <button class="secondary-btn" data-sleep="450">ตื่นตอนเช้า (07:30)</button>
-        <button class="secondary-btn" data-sleep="720">รอถึงเที่ยง (12:00)</button>
-        <button class="secondary-btn" data-sleep="1040">รอถึงเย็น (17:20)</button>
-        <button class="primary-btn" data-sleep="1290">รอถึงกลางคืน (21:30)</button>
-      </div>
-      <div style="margin-top:12px;text-align:center">
-        <button id="btn-manual-save" class="secondary-btn" style="width:100%">บันทึกเกมตอนนี้</button>
-      </div>
-      `
+      buildSleepModalHtml(
+        'ภายในห้องแคบๆ มีเตียงเดี่ยวกับพัดลมเก่าหนึ่งตัว อย่างน้อยตรงนี้ก็ล็อกกลอนได้ — งีบพักเพื่อฟื้นสติหรือรอเวลาที่ต้องการ:',
+        [
+          { attr: 'data-sleep', value: 450, icon: 'sun', label: 'ตื่นตอนเช้า (07:30)' },
+          { attr: 'data-sleep', value: 720, icon: 'sun', label: 'รอถึงเที่ยง (12:00)' },
+          { attr: 'data-sleep', value: 1040, icon: 'sun', label: 'รอถึงเย็น (17:20)' },
+          { attr: 'data-sleep', value: 1290, icon: 'moon', label: 'รอถึงกลางคืน (21:30)', primary: true },
+        ],
+        'btn-manual-save'
+      )
     );
 
     this.modalBody.querySelectorAll('[data-sleep]').forEach((el) => {
@@ -2532,8 +2537,8 @@ export class GameEngine extends BaseChapterEngine {
     this.openModal(
       'วินมอเตอร์ไซค์ซอย 9 — พี่เบิร์ด',
       `
-      <p style="margin-top:0">พี่เบิร์ด: "ดึกแล้วเดินไกลเดี๋ยวเมื่อย! เลือกจุดที่จะให้พี่ไปส่งได้เลย ฟรีสำหรับลูกบ้านเรือนจันทร์:"</p>
-      <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
+      <p class="modal-lead">พี่เบิร์ด: "ดึกแล้วเดินไกลเดี๋ยวเมื่อย! เลือกจุดที่จะให้พี่ไปส่งได้เลย ฟรีสำหรับลูกบ้านเรือนจันทร์:"</p>
+      <div class="modal-stack">
         <button class="secondary-btn" data-win="-118.5">${iconLabel('compass', 'สะพานข้ามคลองซอย 9 (-118 ม.)')}</button>
         <button class="secondary-btn" data-win="-104.5">${iconLabel('shield', 'ป้อมตำรวจชุมชนซอย 9 (-104 ม.)')}</button>
         <button class="secondary-btn" data-win="-72.5">${iconLabel('flame', 'ร้านอาหารอีสาน แซ่บซอย 9 (-72 ม.)')}</button>
@@ -2631,147 +2636,66 @@ export class GameEngine extends BaseChapterEngine {
       this.showToast('ใต้สะพานคลองซอย 9 — คุณงมกล่องเหล็กกันน้ำขึ้นมาเป็นหลักฐานมัดตัวแล้ว');
       return;
     }
-    this.sound.playUIClick();
-    this.openModal(
-      'สะพานข้ามคลองซอย 9 — งมกล่องหลักฐานใต้น้ำ',
-      `
-      <p style="margin-top:0">ไฟฉายส่องเห็นแสงสะท้อนโลหะใต้กอบัวริมคลอง กดจับจังหวะตอนตะขอเลื่อนตรงแนวกล่องเหล็กใต้น้ำ:</p>
-      <div class="hmg-canvas-frame" style="margin:12px 0">
-        <canvas id="canal-canvas" class="hmg-canvas" width="380" height="132"></canvas>
-      </div>
-      <button id="btn-hook-canal" class="primary-btn" style="width:100%">${iconLabel('hook', 'ดึงเชือกเกี่ยวกล่องใต้น้ำ!')}</button>
-      `
-    );
-    const canvas = document.getElementById('canal-canvas') as HTMLCanvasElement;
-    const ctx = canvas.getContext('2d')!;
-    let pos = 12;
-    let dir = 1;
-    let lastT = performance.now();
-    let rafCanal = 0;
-    const stepCanal = (now: number) => {
-      if (!this.modalOpen) return;
-      const dt = Math.min(0.05, (now - lastT) / 1000);
-      lastT = now;
-      pos += dir * 135 * dt;
-      if (pos >= 92) {
-        pos = 92;
-        dir = -1;
-      } else if (pos <= 8) {
-        pos = 8;
-        dir = 1;
-      }
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      const wg = ctx.createLinearGradient(0, 0, 0, canvas.height);
-      wg.addColorStop(0, '#0c1318');
-      wg.addColorStop(1, '#05080a');
-      ctx.fillStyle = wg;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.strokeStyle = 'rgba(159, 180, 199, 0.2)';
-      ctx.lineWidth = 1.4;
-      for (let r = 0; r < 3; r++) {
-        ctx.beginPath();
-        ctx.moveTo(0, 26 + r * 28);
-        ctx.quadraticCurveTo(190, 20 + r * 28 + Math.sin(now * 0.004 + r) * 5, 380, 26 + r * 28);
-        ctx.stroke();
-      }
-      // Submerged lockbox in center zone (40%..60%)
-      ctx.fillStyle = '#3b352c';
-      ctx.strokeStyle = '#d0a65e';
-      ctx.lineWidth = 2;
-      ctx.fillRect(156, 86, 68, 30);
-      ctx.strokeRect(156, 86, 68, 30);
-      // Rope & iron grappling hook
-      const hx = (pos / 100) * canvas.width;
-      ctx.strokeStyle = '#9e8f77';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(hx, 0);
-      ctx.lineTo(hx, 74);
-      ctx.stroke();
-      ctx.strokeStyle = '#dcd2be';
-      ctx.beginPath();
-      ctx.arc(hx, 82, 9, 0, Math.PI * 1.15);
-      ctx.stroke();
-      rafCanal = requestAnimationFrame(stepCanal);
-    };
-    rafCanal = requestAnimationFrame(stepCanal);
-    document.getElementById('btn-hook-canal')?.addEventListener('click', () => {
-      if (pos < 38 || pos > 62) {
-        this.sound.playSwitchClick();
-        this.showToast('เกี่ยวพลาด! โดนแต่กอผักตบชวา ลองกดให้ตรงแนวกล่องเหล็กอีกที', true);
-        return;
-      }
-      cancelAnimationFrame(rafCanal);
-      f.checkedCanalBridge = true;
-      this.addItem('canal_lockbox');
-      this.addClue('canal_evidence');
-      this.closeModal();
-      this.startDialogue([
-        {
-          speaker: 'ต้น (มือสั่นเมื่อเปิดกล่อง!)',
-          role: 'บนสะพานข้ามคลองซอย 9',
-          portrait: 'player',
-          text: 'งมขึ้นมาได้สำเร็จ! ในกล่องกันน้ำมีสลิปโอนเงินปิดปากตำรวจ เอกสารบัญชีชมรมฟอกเงินชื่อ "เสี่ยวิรัช" เจ้าของหอ... แถมข้อความในมือถือสำรองเขียนถึงลูกชายตัวเองว่า: "ไอ้ต้อม มึงหนีกลับไปนอนหอซะ เรื่องเก็บกวาดชั้น 3 เดี๋ยวพ่อจัดการต่อเอง!!"',
+    launchCanalLockboxMiniGame(
+      {
+        sound: this.sound,
+        modalBody: this.modalBody,
+        isModalOpen: () => this.modalOpen,
+        openModal: (t, h) => this.openModal(t, h),
+        closeModal: () => this.closeModal(),
+        setCleanup: (fn) => {
+          this.miniGameCleanup = fn;
         },
-      ]);
-      this.saveGame();
-    });
+        showToast: (m, hr) => this.showToast(m, hr),
+      },
+      () => {
+        f.checkedCanalBridge = true;
+        this.addItem('canal_lockbox');
+        this.addClue('canal_evidence');
+        this.startDialogue([
+          {
+            speaker: 'ต้น (มือสั่นเมื่อเปิดกล่อง!)',
+            role: 'บนสะพานข้ามคลองซอย 9',
+            portrait: 'player',
+            text: 'งมขึ้นมาได้สำเร็จ! ในกล่องกันน้ำมีสลิปโอนเงินปิดปากตำรวจ เอกสารบัญชีชมรมฟอกเงินชื่อ "เสี่ยวิรัช" เจ้าของหอ... แถมข้อความในมือถือสำรองเขียนถึงลูกชายตัวเองว่า: "ไอ้ต้อม มึงหนีกลับไปนอนหอซะ เรื่องเก็บกวาดชั้น 3 เดี๋ยวพ่อจัดการต่อเอง!!"',
+          },
+        ]);
+        this.saveGame();
+      }
+    );
   }
 
   private interactBasketballCourt(): void {
-    this.sound.playUIClick();
-    this.openModal(
-      'สนามสตรีทบาสหลังหอ — มินิเกมชู้ตบาสคลายเครียด',
-      `
-      <p style="margin-top:0">รุ่นพี่และพนักงานที่สนามชวนชู้ตบาสคลายความหลอน! กดชู้ตให้ตรงจุดสีทองกลางห่วง:</p>
-      <div class="mg-bar-track" style="margin:14px 0">
-        <div class="mg-bar-zone" style="left:37%;width:26%"></div>
-        <div id="bball-cursor" class="mg-bar-cursor" style="left:0%"></div>
-      </div>
-      <button id="btn-shoot-ball" class="primary-btn" style="width:100%">${iconLabel('shotgun', 'ปล่อยบอลชู้ตลงห่วง!')}</button>
-      `
-    );
-    const cur = document.getElementById('bball-cursor')!;
-    let pos = 0;
-    let dir = 1;
-    let lastT = performance.now();
-    let rafBball = 0;
-    const stepBall = (now: number) => {
-      if (!this.modalOpen) return;
-      const dt = Math.min(0.05, (now - lastT) / 1000);
-      lastT = now;
-      pos += dir * 125 * dt;
-      if (pos >= 94) {
-        pos = 94;
-        dir = -1;
-      } else if (pos <= 4) {
-        pos = 4;
-        dir = 1;
-      }
-      cur.style.left = `${pos}%`;
-      rafBball = requestAnimationFrame(stepBall);
-    };
-    rafBball = requestAnimationFrame(stepBall);
-    document.getElementById('btn-shoot-ball')?.addEventListener('click', () => {
-      cancelAnimationFrame(rafBball);
-      this.closeModal();
-      const score = pos >= 34 && pos <= 65;
-      if (score) {
-        this.adjustSanity(25);
-        this.sound.playClueChime();
-        if (!this.state.flags.playedBasketball) {
-          this.state.flags.playedBasketball = true;
-          this.addItem('sports_drink');
-          this.showToast('สวบ! ชู้ตลงห่วง 3 แต้มสวยๆ! รุ่นพี่โยน "เกลือแร่เย็น" ให้ดื่ม (+25 สติ)');
+    launchDormBasketballMiniGame(
+      {
+        sound: this.sound,
+        modalBody: this.modalBody,
+        isModalOpen: () => this.modalOpen,
+        openModal: (t, h) => this.openModal(t, h),
+        closeModal: () => this.closeModal(),
+        setCleanup: (fn) => {
+          this.miniGameCleanup = fn;
+        },
+        showToast: (m, hr) => this.showToast(m, hr),
+      },
+      (score) => {
+        if (score) {
+          this.adjustSanity(25);
+          this.sound.playClueChime();
+          if (!this.state.flags.playedBasketball) {
+            this.state.flags.playedBasketball = true;
+            this.addItem('sports_drink');
+            this.showToast('สวบ! ชู้ตลงห่วง 3 แต้มสวยๆ! รุ่นพี่โยน "เกลือแร่เย็น" ให้ดื่ม (+25 สติ)');
+          } else {
+            this.showToast('ลงห่วงเต็มๆ! เหงื่อออกแล้วหัวโล่งขึ้นเยอะ (+25 สติ)');
+          }
         } else {
-          this.showToast('ลงห่วงเต็มๆ! เหงื่อออกแล้วหัวโล่งขึ้นเยอะ (+25 สติ)');
+          this.adjustSanity(10);
+          this.showToast('แกร๊ง! ชนห่วงกระดอนออกมา แต่ได้ขยับร่างกาย (+10 สติ)');
         }
-      } else {
-        this.adjustSanity(10);
-        this.showToast('แกร๊ง! ชนห่วงกระดอนออกมา แต่ได้ขยับร่างกาย (+10 สติ)');
+        this.saveGame();
       }
-      this.saveGame();
-    });
+    );
   }
 
   private interactLaundryShop(): void {
@@ -2928,8 +2852,8 @@ export class GameEngine extends BaseChapterEngine {
     this.openModal(
       'ตู้แช่ & ชั้นวางของ 24-Seven',
       `
-      <p style="margin-top:0">เลือกหยิบเสบียง น้ำดื่ม และของไหว้ติดกระเป๋าไว้ได้เลย</p>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">
+      <p class="modal-lead">เลือกหยิบเสบียง น้ำดื่ม และของไหว้ติดกระเป๋าไว้ได้เลย</p>
+      <div class="modal-grid-2">
         <button class="secondary-btn" id="buy-snack">ขนมปัง & ไส้กรอก (+20 สติ)</button>
         <button class="secondary-btn" id="buy-water">น้ำดื่มเย็น (+15 สติ)</button>
         <button class="secondary-btn" id="buy-soda-drink">น้ำอัดลมซ่า (+25 สติ)</button>
@@ -3493,34 +3417,24 @@ export class GameEngine extends BaseChapterEngine {
 
   private openRulesModal(): void {
     this.sound.playUIClick();
-    const html = DORM_RULES.map(
-      (r) => `
-      <div class="rule-card">
-        <div class="rule-title">${r.number} ${r.title}</div>
-        <div>${r.desc}</div>
-      </div>`
-    ).join('');
     this.openModal(
       'ใบข้อปฏิบัติหอพักเรือนจันทร์',
-      `<p style="margin-top:0;color:#fca5a5">กระดาษแผ่นนี้ถูกสอดไว้ใต้ประตูห้องพัก... ข้อความช่วงท้ายเขียนด้วยลายมือหวัดๆ เหมือนคนรีบเขียน</p>${html}`
+      buildRulesModalHtml(
+        DORM_RULES,
+        '<p class="modal-lead modal-heading-gold">กระดาษแผ่นนี้ถูกสอดไว้ใต้ประตูห้องพัก... ข้อความช่วงท้ายเขียนด้วยลายมือหวัดๆ เหมือนคนรีบเขียน</p>'
+      )
     );
   }
 
   private openNotebookModal(): void {
     this.sound.playUIClick();
-    const clueHtml =
-      this.state.clues.length === 0
-        ? '<p style="color:#9fa6b8">ยังไม่ได้จดบันทึกอะไรไว้ — ลองเดินดูรอบๆ หอพักก่อน</p>'
-        : this.state.clues
-          .map((id) => {
-            const c = CLUES[id];
-            return `<div class="clue-item"><div class="clue-title">${c.title}</div><div>${c.detail}</div></div>`;
-          })
-          .join('');
-
     this.openModal(
       `สมุดบันทึก (${this.state.clues.length}/${Object.keys(CLUES).length})`,
-      `<p style="margin-top:0;color:#d6b270"><strong>สิ่งที่ต้องทำตอนนี้:</strong> ${this.getCurrentQuestText()}</p>${clueHtml}`
+      buildNotebookModalHtml(
+        this.state.clues.map((id) => CLUES[id]),
+        'ยังไม่ได้จดบันทึกอะไรไว้ — ลองเดินดูรอบๆ หอพักก่อน',
+        `<p class="modal-lead modal-heading-gold"><strong>สิ่งที่ต้องทำตอนนี้:</strong> ${this.getCurrentQuestText()}</p>`
+      )
     );
   }
 
@@ -3528,60 +3442,45 @@ export class GameEngine extends BaseChapterEngine {
     this.sound.playUIClick();
     this.openModal(
       'แผนผังหอพักเรือนจันทร์ & ย่านซอย 9 (ฉบับขยาย)',
-      [
-        { f: 3, title: 'ชั้น 3 & ดาดฟ้า — ชั้นปิดตาย', spots: 'ประตูดาดฟ้าซ้ายสุด (-11 ม. → แท็งก์น้ำ & วิว BTS) • ทางเดินมืด • ห้อง 304' },
-        { f: 2, title: 'ชั้น 2 — ชั้นพักอาศัย', spots: 'ห้อง 202 (ห้องคุณ) • ห้องน้ำรวม • ห้อง 204' },
-        { f: 1, title: 'ชั้น 1 — โถงหอพัก', spots: 'บอร์ดประกาศ • ตู้จดหมาย • ห้องเก็บของ • ตู้คัตเอาต์' },
-        { f: 0, title: 'ชั้น 0 — หน้าหอพัก & นอกซอย (ซ้าย–ขวา)', spots: 'ฝั่งขวา (+19..+36 ม.): สนามสตรีทบาส • ร้านซักรีด 24 ชม. (ป้าสมร) • ห้องปั่นไฟ (ช่างตง)\nกลาง (0): ป้อมยามลุงชัย • ศาลพระภูมิ • ราวผ้า\nฝั่งซ้าย (-15..-118 ม.): โรงจอดรถ • วินมอไซค์ (-20) • บะหมี่ • 24-Seven • ตลาด • ร้านลาบ • แก๊งเด็กช่าง & บ้านร้าง • ป้อมตำรวจ (-104) • สะพานคลองซอย 9 (-118)' },
-      ]
-        .map(
-          (item) => `
-      <div class="map-floor ${this.state.floor === item.f ? 'current' : ''}">
-        <strong>${item.title}</strong> ${this.state.floor === item.f ? '<span class="badge">อยู่ตรงนี้</span>' : ''}
-        <div style="font-size:0.84rem;color:#9fa6b8;margin-top:4px;white-space:pre-line">${item.spots}</div>
-      </div>`
-        )
-        .join('') +
-      '<p style="font-size:0.82rem;color:#9fa6b8">ทิป: กด [Shift] หรือปุ่ม วิ่ง เพื่อเดินทางไว หรือเรียก "วินมอไซค์พี่เบิร์ด" (-20 ม.) นั่งข้ามจุดได้เลย</p>'
+      buildMapModalHtml(
+        [
+          {
+            current: this.state.floor === 3,
+            title: 'ชั้น 3 & ดาดฟ้า — ชั้นปิดตาย',
+            detail: 'ประตูดาดฟ้าซ้ายสุด (-11 ม. → แท็งก์น้ำ & วิว BTS) • ทางเดินมืด • ห้อง 304',
+          },
+          { current: this.state.floor === 2, title: 'ชั้น 2 — ชั้นพักอาศัย', detail: 'ห้อง 202 (ห้องคุณ) • ห้องน้ำรวม • ห้อง 204' },
+          { current: this.state.floor === 1, title: 'ชั้น 1 — โถงหอพัก', detail: 'บอร์ดประกาศ • ตู้จดหมาย • ห้องเก็บของ • ตู้คัตเอาต์' },
+          {
+            current: this.state.floor === 0,
+            title: 'ชั้น 0 — หน้าหอพัก & นอกซอย (ซ้าย–ขวา)',
+            detail:
+              'ฝั่งขวา (+19..+36 ม.): สนามสตรีทบาส • ร้านซักรีด 24 ชม. (ป้าสมร) • ห้องปั่นไฟ (ช่างตง) | กลาง (0): ป้อมยามลุงชัย • ศาลพระภูมิ • ราวผ้า | ฝั่งซ้าย (-15..-118 ม.): โรงจอดรถ • วินมอไซค์ (-20) • บะหมี่ • 24-Seven • ตลาด • ร้านลาบ • แก๊งเด็กช่าง & บ้านร้าง • ป้อมตำรวจ (-104) • สะพานคลองซอย 9 (-118)',
+          },
+        ],
+        '<p class="modal-muted">ทิป: กด [Shift] หรือปุ่ม วิ่ง เพื่อเดินทางไว หรือเรียก "วินมอไซค์พี่เบิร์ด" (-20 ม.) นั่งข้ามจุดได้เลย</p>'
+      )
     );
   }
 
   private openKeypadModal(title: string, subtitle: string, answer: string, onSuccess: () => void): void {
-    let code = '';
-    this.openModal(
+    launchKeypadModal(
+      {
+        sound: this.sound,
+        modalBody: this.modalBody,
+        isModalOpen: () => this.modalOpen,
+        openModal: (t, h) => this.openModal(t, h),
+        closeModal: () => this.closeModal(),
+        setCleanup: (fn) => {
+          this.miniGameCleanup = fn;
+        },
+        showToast: (m, hr) => this.showToast(m, hr),
+      },
       title,
-      `
-      <p style="text-align:center;color:#9fa6b8;margin-top:0">${subtitle}</p>
-      <div class="keypad-display" id="kp-disp">---</div>
-      <div class="keypad-grid">
-        ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 'C', 0, 'ตกลง']
-        .map((k) => `<button class="keypad-btn" data-kp="${k}">${k}</button>`)
-        .join('')}
-      </div>
-      `
+      subtitle,
+      answer,
+      onSuccess
     );
-    const disp = document.getElementById('kp-disp')!;
-    this.modalBody.querySelectorAll('[data-kp]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        this.sound.playSwitchClick();
-        const val = (btn as HTMLElement).dataset.kp!;
-        if (val === 'C') {
-          code = '';
-        } else if (val === 'ตกลง') {
-          if (code === answer) {
-            this.closeModal();
-            onSuccess();
-            return;
-          } else {
-            this.showToast('รหัสไม่ถูกต้อง!', true);
-            code = '';
-          }
-        } else if (code.length < 3) {
-          code += val;
-        }
-        disp.textContent = code.padEnd(3, '-');
-      });
-    });
   }
 
   private triggerEnding(type: EndingType): void {
@@ -3626,19 +3525,17 @@ export class GameEngine extends BaseChapterEngine {
     });
     this.openModal(
       data.title,
-      `
-      <h3 style="color:#f6d594;margin-top:0">${data.subtitle}</h3>
-      <p>${data.body}</p>
-      ${rank.summaryHtml}
-      <div style="margin-top:16px;padding:10px;background:rgba(255,255,255,0.04);border-radius:10px;font-size:0.86rem;color:#9fa6b8">
-        บันทึกที่รวบรวมได้: <strong>${this.state.clues.length}/${Object.keys(CLUES).length}</strong> • วันที่อยู่ในหอ: วันที่ ${this.state.day}
-      </div>
-      <div style="margin-top:18px;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">
-        <button id="btn-end-restart" class="secondary-btn">เล่น Chapter 1 ใหม่</button>
-        <button id="btn-end-menu" class="secondary-btn">${iconLabel('home', 'กลับหน้าหลักเลือกบท')}</button>
-        <button id="btn-end-ch2" class="primary-btn">เล่นต่อ Chapter 2: บ้านทุ่งผีกระสือ (อีสาน)</button>
-      </div>
-      `
+      buildEndingModalHtml(
+        data.subtitle,
+        `<p>${data.body}</p>`,
+        rank.summaryHtml,
+        `บันทึกที่รวบรวมได้: <strong>${this.state.clues.length}/${Object.keys(CLUES).length}</strong> • วันที่อยู่ในหอ: วันที่ ${this.state.day}`,
+        [
+          { id: 'btn-end-restart', label: 'เล่น Chapter 1 ใหม่' },
+          { id: 'btn-end-menu', label: iconLabel('home', 'กลับหน้าหลักเลือกบท') },
+          { id: 'btn-end-ch2', label: 'เล่นต่อ Chapter 2: บ้านทุ่งผีกระสือ (อีสาน)', primary: true },
+        ]
+      )
     );
 
     document.getElementById('btn-end-restart')?.addEventListener('click', () => {

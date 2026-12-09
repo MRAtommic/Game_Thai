@@ -12,6 +12,13 @@ import { renderSharedInventoryBar } from '../ui/InventoryBar';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
 import { buildPhotoAlbumHtml, hydratePhotoAlbumCanvases } from '../ui/PhotoEvidenceModal';
 import { BaseChapterEngine } from './BaseChapterEngine';
+import {
+  buildEndingModalHtml,
+  buildMapModalHtml,
+  buildNotebookModalHtml,
+  buildRulesModalHtml,
+  buildSleepModalHtml,
+} from './SharedModalBuilders';
 import { isDetectiveModeEnabled, isTouchControlViewport } from './SharedGameUtils';
 import { CH5_MAX_X, CH5_MIN_X, NorthernWorld } from '../world/NorthernWorld';
 
@@ -519,8 +526,8 @@ export class Chapter5Engine extends BaseChapterEngine {
     this.openModal(
       `กาดหมั้วคัวแลง — แม่คำปัน (เงินติดตัว: ${this.state.baht} ฿)`,
       `
-      <p style="margin-top:0">แม่คำปัน: "เอาอะหยั๋งติดเป๋าก่อนดีลูกหล้า? กิ๋นฮ้อนๆ ไว้ ขวัญจะได้บ่าหนีหายยามเจอของขึด!"</p>
-      <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
+      <p class="modal-lead">แม่คำปัน: "เอาอะหยั๋งติดเป๋าก่อนดีลูกหล้า? กิ๋นฮ้อนๆ ไว้ ขวัญจะได้บ่าหนีหายยามเจอของขึด!"</p>
+      <div class="modal-stack">
         <button class="primary-btn" data-buy="khao_soi" data-p="45">${iconLabel('flame', 'ข้าวซอยไก่เข้มข้น (45 ฿ — ฟื้นสติ +40% &amp; กำลังวิ่ง 100%)')}</button>
         <button class="secondary-btn" data-buy="sai_oua" data-p="30">${iconLabel('flame', 'ไส้อั่วสมุนไพร (30 ฿ — ฟื้นสติ +30% &amp; กำลังวิ่ง 100%)')}</button>
         <button class="secondary-btn" data-buy="inhaler" data-p="25">${iconLabel('wind', 'ยาดมพิมเสนล้านนา (25 ฿ — ฟื้นสติ +35%)')}</button>
@@ -562,8 +569,8 @@ export class Chapter5Engine extends BaseChapterEngine {
     this.openModal(
       'รถแดงเชียงใหม่ — บริการรับส่งรอบ มช.',
       `
-      <p style="margin-top:0">ลุงคนขับรถแดง: "ไปตางใดดีไอ้หล้า? คืนเข้าพรรษาหมอกลงจัดแถมถนนลงเมืองน้ำป่าไหลหลากปิดทางหมดแล้ว ออกนอกเขตดอยบ่าได้เน้อ ลุงส่งหื้อฟรีเฉพาะรอบมหาลัยกับเชิงดอย!"</p>
-      <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
+      <p class="modal-lead">ลุงคนขับรถแดง: "ไปตางใดดีไอ้หล้า? คืนเข้าพรรษาหมอกลงจัดแถมถนนลงเมืองน้ำป่าไหลหลากปิดทางหมดแล้ว ออกนอกเขตดอยบ่าได้เน้อ ลุงส่งหื้อฟรีเฉพาะรอบมหาลัยกับเชิงดอย!"</p>
+      <div class="modal-stack">
         <button class="secondary-btn" data-rt="-104">${iconLabel('home', 'หน้าหอพัก &amp; กาดหมั้ว')}</button>
         <button class="secondary-btn" data-rt="-44">${iconLabel('compass', 'ศาลาธรรม มช.')}</button>
         <button class="secondary-btn" data-rt="6">${iconLabel('water', 'อ่างแก้ว &amp; สะพานแดง')}</button>
@@ -1358,18 +1365,16 @@ export class Chapter5Engine extends BaseChapterEngine {
     });
     this.openModal(
       info.title,
-      `
-      <h3 style="color:#f6d594;margin-top:0">${info.sub}</h3>
-      <p>${info.body}</p>
-      ${rank.summaryHtml}
-      <div style="margin-top:14px;padding:10px;background:rgba(255,255,255,0.05);border-radius:4px;font-size:0.86rem;color:#9fa6b8">
-        เบาะแสที่รวบรวมได้: <strong>${this.state.clues.length}/${Object.keys(CH5_CLUES).length}</strong> • วันที่: วันที่ ${this.state.day}
-      </div>
-      <div style="margin-top:16px;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">
-        <button id="ch5-restart" class="secondary-btn">เล่น Chapter 5 ใหม่</button>
-        <button id="ch5-menu" class="primary-btn">กลับหน้าแรกเลือกบท</button>
-      </div>
-      `
+      buildEndingModalHtml(
+        info.sub,
+        `<p>${info.body}</p>`,
+        rank.summaryHtml,
+        `เบาะแสที่รวบรวมได้: <strong>${this.state.clues.length}/${Object.keys(CH5_CLUES).length}</strong> • วันที่: วันที่ ${this.state.day}`,
+        [
+          { id: 'ch5-restart', label: 'เล่น Chapter 5 ใหม่' },
+          { id: 'ch5-menu', label: 'กลับหน้าแรกเลือกบท', primary: true },
+        ]
+      )
     );
     document.getElementById('ch5-restart')?.addEventListener('click', () => {
       this.endingModalActive = false;
@@ -1397,16 +1402,17 @@ export class Chapter5Engine extends BaseChapterEngine {
   private openSleepModal(): void {
     this.openModal(
       'หอพักนักศึกษา มช. ห้อง 108',
-      `
-      <p style="margin-top:0">เลือกเวลาตื่น ชาร์จแบตไฟฉาย 100% หรือเซฟเกม (สภาพอากาศ & แสงสว่างเปลี่ยนตามช่วงเวลา):</p>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
-        <button class="secondary-btn" data-slp="450">${iconLabel('sun', 'เช้าหมอกลงเชิงดอย (07:30)')}</button>
-        <button class="secondary-btn" data-slp="750">${iconLabel('sun', 'กลางวันแดดใส (12:30)')}</button>
-        <button class="secondary-btn" data-slp="1040">${iconLabel('sun', 'เย็นอาทิตย์อัสดง (17:20)')}</button>
-        <button class="primary-btn" data-slp="1230">${iconLabel('moon', 'คืนเข้าพรรษา (20:30)')}</button>
-        <button class="secondary-btn" id="ch5-save-now" style="grid-column:1 / -1">${iconLabel('save', 'บันทึกเกมตอนนี้')}</button>
-      </div>
-      `
+      buildSleepModalHtml(
+        'เลือกเวลาตื่น ชาร์จแบตไฟฉาย 100% หรือเซฟเกม (สภาพอากาศ & แสงสว่างเปลี่ยนตามช่วงเวลา):',
+        [
+          { attr: 'data-slp', value: 450, icon: 'sun', label: 'เช้าหมอกลงเชิงดอย (07:30)' },
+          { attr: 'data-slp', value: 750, icon: 'sun', label: 'กลางวันแดดใส (12:30)' },
+          { attr: 'data-slp', value: 1040, icon: 'sun', label: 'เย็นอาทิตย์อัสดง (17:20)' },
+          { attr: 'data-slp', value: 1230, icon: 'moon', label: 'คืนเข้าพรรษา (20:30)', primary: true },
+        ],
+        'ch5-save-now',
+        true
+      )
     );
     this.modalBody.querySelectorAll<HTMLElement>('[data-slp]').forEach((el) => {
       el.addEventListener('click', () => {
@@ -1812,28 +1818,30 @@ export class Chapter5Engine extends BaseChapterEngine {
     this.sound.playUIClick();
     this.openModal(
       'ตำนานและข้อปฏิบัติคืนเข้าพรรษา (ภาคเหนือ)',
-      CH5_RULES.map(
-        (r) =>
-          `<div class="rule-card"><div class="rule-title">${r.number} ${formatDialectText(r.title, 'lanna')}</div><div>${formatDialectText(r.desc, 'lanna')}</div></div>`
-      ).join('')
+      buildRulesModalHtml(
+        CH5_RULES.map((r) => ({
+          number: r.number,
+          title: formatDialectText(r.title, 'lanna'),
+          desc: formatDialectText(r.desc, 'lanna'),
+        }))
+      )
     );
   }
 
   private openNotebookModal(): void {
     this.sound.playUIClick();
-    const list =
-      this.state.clues.length === 0
-        ? '<p style="color:#9fa6b8">ยังไม่มีเบาะแส</p>'
-        : this.state.clues
-          .map(
-            (id) =>
-              `<div class="clue-item"><div class="clue-title">${formatDialectText(CH5_CLUES[id].title, 'lanna')}</div><div>${formatDialectText(CH5_CLUES[id].detail, 'lanna')}</div></div>`
-          )
-          .join('');
-    const album = buildPhotoAlbumHtml(this.state.photos);
     this.openModal(
       `สมุดสืบคืนเข้าพรรษา (${this.state.clues.length}/${Object.keys(CH5_CLUES).length})`,
-      `${list}<h4 style="color:#d0a65e;margin:16px 0 6px">อัลบั้มภาพถ่ายหลักฐาน (${this.state.photos.length})</h4>${album}`
+      buildNotebookModalHtml(
+        this.state.clues.map((id) => ({
+          title: formatDialectText(CH5_CLUES[id].title, 'lanna'),
+          detail: formatDialectText(CH5_CLUES[id].detail, 'lanna'),
+        })),
+        'ยังไม่มีเบาะแส',
+        '',
+        buildPhotoAlbumHtml(this.state.photos),
+        this.state.photos.length
+      )
     );
     hydratePhotoAlbumCanvases(this.modalBody);
   }
@@ -1842,15 +1850,15 @@ export class Chapter5Engine extends BaseChapterEngine {
     this.sound.playUIClick();
     this.openModal(
       'แผนผังเมืองเชียงใหม่ ดอยสุเทพ & วัดป่า (๓๒๔ ม.)',
-      `
-      <div class="map-floor"><strong>หอพัก มช. (-104) & กาดหมั้วคัวแลง (-84) & ท่ารถแดง (-70)</strong></div>
-      <div class="map-floor"><strong>ศาลาธรรม (-44) — จุดหลบภัยศักดิ์สิทธิ์ & พี่พลอย (-60)</strong></div>
-      <div class="map-floor"><strong>อ่างแก้ว & สะพานแดง (+6) — เส้นทางขบวนผีเสลี่ยงไร้หัวหลัง 19:30 น.</strong></div>
-      <div class="map-floor"><strong>ลุงหนาน (+38) • หอจดหมายเหตุล้านนา (+46) • ประตูโขง (+70)</strong></div>
-      <div class="map-floor"><strong>คุ้มหลวงเจ้านาง (+94) • วัดเชิงดอย (+117) • ต้นโพธิ์ (+128)</strong></div>
-      <div class="map-floor"><strong>${iconLabel('water', 'ทางเดินขึ้นเขาดอยสุเทพ: น้ำตกผาลาด (+148) • ศาลาป่าดอย (+154) • จุดชมวิวดอย (+168)')}</strong></div>
-      <div class="map-floor"><strong>${iconLabel('flame', 'เขตอภัยทานยอดดอย: วัดป่าผาธรรม (+180..+194) • ธาตุเจดีย์หินกลางป่า (+202)')}</strong></div>
-      `
+      buildMapModalHtml([
+        { title: 'หอพัก มช. (-104) & กาดหมั้วคัวแลง (-84) & ท่ารถแดง (-70)' },
+        { title: 'ศาลาธรรม (-44) — จุดหลบภัยศักดิ์สิทธิ์ & พี่พลอย (-60)' },
+        { title: 'อ่างแก้ว & สะพานแดง (+6) — เส้นทางขบวนผีเสลี่ยงไร้หัวหลัง 19:30 น.' },
+        { title: 'ลุงหนาน (+38) • หอจดหมายเหตุล้านนา (+46) • ประตูโขง (+70)' },
+        { title: 'คุ้มหลวงเจ้านาง (+94) • วัดเชิงดอย (+117) • ต้นโพธิ์ (+128)' },
+        { title: iconLabel('water', 'ทางเดินขึ้นเขาดอยสุเทพ: น้ำตกผาลาด (+148) • ศาลาป่าดอย (+154) • จุดชมวิวดอย (+168)') },
+        { title: iconLabel('flame', 'เขตอภัยทานยอดดอย: วัดป่าผาธรรม (+180..+194) • ธาตุเจดีย์หินกลางป่า (+202)') },
+      ])
     );
   }
 

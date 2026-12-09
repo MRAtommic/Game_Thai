@@ -28,7 +28,7 @@ export function renderSharedInventoryBar(opts: InventoryBarOptions): void {
   invBar.innerHTML = '';
 
   if (items.length === 0) {
-    invBar.innerHTML = '<span style="font-size:0.8rem;color:#8892a8;padding:6px 10px">กระเป๋าว่างเปล่า</span>';
+    invBar.innerHTML = '<span class="inv-empty-hint">กระเป๋าว่างเปล่า</span>';
     return;
   }
 
@@ -112,7 +112,7 @@ export function openInventoryOrganizerModal(opts: InventoryBarOptions): void {
       .join('');
 
     root.innerHTML = `
-      <p style="margin:0 0 10px;font-size:0.84rem;color:#d6d3d1">
+      <p class="modal-muted modal-lead">
         ลากการ์ดไอเทมขึ้น–ลงเพื่อจัดลำดับ <strong>${maxVisible} ชิ้นแรก</strong> จะถูกปักหมุดโชว์บนแถบลัดหน้าจอ (ทั้งเมาส์และนิ้วสัมผัส)
       </p>
       <div class="inv-org-list">${rowsHtml}</div>

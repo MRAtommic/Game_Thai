@@ -189,16 +189,17 @@ function classifyCharacter(speaker: string, role: string, portrait: string): Voi
   ) {
     kind = 'protagonist';
   } else if (
-    // 2. Supernatural female spirits / ghosts (must come before living characters, scoped cleanly to speaker)
-    /^(ผี|วิญญาณ|เงาหญิง|เงาข้างหน้าต่าง|สมุดบันทึกของพริม)/.test(s) ||
-    s.includes('เจ้านาง') ||
-    s.includes('ตะเคียน') ||
-    s.includes('กระสือ') ||
-    s.includes('ผีปอบ') ||
-    s.includes('นางรำ') ||
-    s.includes('แม่พริม') ||
-    s === 'พริม' ||
-    s.includes('ดาวประกาย')
+    // 2. Supernatural female spirits / ghosts (must come before living characters, scoped cleanly to speaker/spirit only)
+    !s.startsWith('สมุดข่อย') &&
+    (/^(ผี|วิญญาณ|เงาหญิง|เงาข้างหน้าต่าง|สมุดบันทึกของพริม)/.test(s) ||
+      s.includes('เจ้านาง') ||
+      s.includes('ตะเคียน') ||
+      s.includes('กระสือ') ||
+      s.includes('ผีปอบ') ||
+      s.includes('นางรำ') ||
+      s.includes('แม่พริม') ||
+      s === 'พริม' ||
+      s.includes('ดาวประกาย'))
   ) {
     kind = 'ghost';
   } else if (
@@ -236,6 +237,7 @@ function classifyCharacter(speaker: string, role: string, portrait: string): Voi
     s.includes('พี่พลอย') ||
     s.includes('อีคำ') ||
     s.includes('เด็กสาว') ||
+    s.includes('เพื่อนร่วมชั้น') ||
     speaker.toLowerCase().includes('สาวโรงสี')
   ) {
     kind = 'girl';

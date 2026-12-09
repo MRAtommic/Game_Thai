@@ -1,5 +1,5 @@
 import { SoundEngine } from '../audio/SoundEngine';
-import { speakDialogueLine, stopVoiceActing } from '../audio/VoiceActor';
+import { DialogueLine } from '../types';
 import { clearDialogueHistory } from '../ui/DialogueEnhancer';
 import { hudStat, iconLabel, setTouchButtonIcon } from '../ui/HudIcons';
 import { CH6_MAX_X, CH6_MIN_X, Ch6VillagerRenderState, Chapter6World } from '../world/Chapter6World';
@@ -270,13 +270,13 @@ export class Chapter6Engine extends BaseChapterEngine {
   private dogHowlCd = 0;
   private eyesFlared = false;
 
-  private dialogueActive = false;
-  private dialogueHasChoices = false;
-  private dialogueQueue: Ch6DialogueLine[] = [];
-  private dialogueDoneCb?: () => void;
   private act2Triggered = false;
   private phase2Triggered = false;
   private introSweepTimer = 0;
+
+  private get dialogueActive(): boolean {
+    return this.activeDialogue.length > 0;
+  }
 
   constructor(canvas: HTMLCanvasElement, sound: SoundEngine, onExitToMenu: () => void) {
     super(sound, onExitToMenu);
@@ -488,68 +488,37 @@ export class Chapter6Engine extends BaseChapterEngine {
     this.startDialogue([{ speaker, role, text }]);
   }
 
-  private renderCh6DialogueLine(line: Ch6DialogueLine): void {
-    this.dialogueSpeaker.textContent = line.speaker;
-    this.dialogueRole.textContent = line.role;
-    this.dialogueText.textContent = line.text;
-    this.dialogueChoices.innerHTML = '';
-
-    if (line.choices && line.choices.length > 0) {
-      this.dialogueHasChoices = true;
-      this.dialogueContinue.classList.add('hidden');
-      line.choices.forEach((ch) => {
-        const btn = document.createElement('button');
-        btn.className = 'choice-btn';
-        btn.textContent = `> ${ch.label}`;
-        btn.addEventListener('click', () => {
-          this.sound.playUIClick();
-          this.dialogueHasChoices = false;
-          this.dialogueChoices.innerHTML = '';
-          this.dialogueContinue.classList.remove('hidden');
-          this.dialogueQueue = [];
-          this.dialogueActive = false;
-          this.dialogueBox.classList.add('hidden');
-          stopVoiceActing();
-          ch.action();
-        });
-        this.dialogueChoices.appendChild(btn);
-      });
-    } else {
-      this.dialogueHasChoices = false;
-      this.dialogueContinue.classList.remove('hidden');
-    }
-
-    speakDialogueLine(line.speaker, line.role, line.text, 'narrator', this.sound.isMuted());
-  }
-
   private startDialogue(lines: Ch6DialogueLine[], onDone?: () => void): void {
     if (!lines.length) {
       onDone?.();
       return;
     }
-    this.dialogueQueue = lines.slice(1);
-    this.dialogueDoneCb = onDone;
-    this.dialogueActive = true;
-    this.dialogueBox.classList.remove('hidden');
-    this.renderCh6DialogueLine(lines[0]);
+    const mapped: DialogueLine[] = lines.map((line, i) => ({
+      speaker: line.speaker,
+      role: line.role,
+      text: line.text,
+      portrait: 'narrator',
+      choices: line.choices,
+      onFinish: i === lines.length - 1 ? onDone : undefined,
+    }));
+    this.startDialogueWithHooks(mapped, {
+      choicePrefix: '> ',
+      drawPortrait: (ctx) => {
+        ctx.fillStyle = '#182032';
+        ctx.fillRect(0, 0, 96, 96);
+        ctx.strokeStyle = '#c89e4c';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(20, 18, 56, 60);
+        ctx.fillStyle = '#e0a94c';
+        ctx.fillRect(28, 30, 40, 4);
+        ctx.fillRect(28, 42, 32, 3);
+        ctx.fillRect(28, 52, 36, 3);
+      },
+    });
   }
 
   private closeDialogue(): void {
-    if (this.dialogueHasChoices) return;
-    stopVoiceActing();
-    if (this.dialogueQueue.length > 0) {
-      const next = this.dialogueQueue.shift()!;
-      this.renderCh6DialogueLine(next);
-      return;
-    }
-    this.dialogueHasChoices = false;
-    this.dialogueChoices.innerHTML = '';
-    this.dialogueContinue.classList.remove('hidden');
-    this.dialogueActive = false;
-    this.dialogueBox.classList.add('hidden');
-    const cb = this.dialogueDoneCb;
-    this.dialogueDoneCb = undefined;
-    cb?.();
+    this.advanceDialogueBase();
   }
 
   private toggleFlashlight(): void {
@@ -574,12 +543,12 @@ export class Chapter6Engine extends BaseChapterEngine {
 
     const foundHtml =
       this.state.cluesFound.length === 0
-        ? '<p style="opacity:0.75">ยังไม่ได้ตรวจหลักฐานจากที่เกิดเหตุทั้ง 4 จุด</p>'
+        ? '<p class="modal-muted">ยังไม่ได้ตรวจหลักฐานจากที่เกิดเหตุทั้ง 4 จุด</p>'
         : this.state.cluesFound
             .map((id) => {
               const c = clueLabels[id];
               return c
-                ? `<div class="clue-item"><strong>${c.title}</strong><p style="margin:4px 0 0">${c.text}</p></div>`
+                ? `<div class="clue-item"><strong>${c.title}</strong><p class="clue-para">${c.text}</p></div>`
                 : '';
             })
             .join('');
@@ -588,23 +557,23 @@ export class Chapter6Engine extends BaseChapterEngine {
       const rel = getNpcRelation('ch6', v.id);
       const badge = formatRelationBadge(rel);
       const notes = rel.notes.length > 0 ? rel.notes.join(' • ') : 'ยังไม่ได้สอบปากคำ';
-      return `<div class="clue-item"><strong>${v.name}</strong> <span style="float:right;opacity:0.85">[${badge}]</span><p style="margin:4px 0 0;opacity:0.86">${notes}</p></div>`;
+      return `<div class="clue-item"><strong>${v.name}</strong> <span class="ch6-badge-right">[${badge}]</span><p class="clue-para modal-muted">${notes}</p></div>`;
     }).join('');
 
     this.openModal(
       'สมุดบันทึกสืบสวน — คดีผีปอบบ้านดง',
       `
-      <div class="clue-item" style="border-left:3px solid #d4af6a">
+      <div class="clue-item clue-item-accent">
         <strong>ปมเริ่มต้น: การหายตัวของไอ้จ้อย</strong>
-        <p style="margin:4px 0 0">${
+        <p class="clue-para">${
           this.state.foundJoiCloth
             ? 'พบผ้าขาวม้าเปื้อนเลือดและสมุดข่อยตำราผีปอบในเรือนหมอธรรมบุญ — ไอ้จ้อยถูกผีปอบเชื้อสายลากหายไปทางดงตะเคียนเมื่อสามคืนก่อน'
             : 'ขึ้นเรือนหมอธรรมบุญ (-58 ม.) เพื่อตรวจข้าวของที่เหลืออยู่ของไอ้จ้อยและอ่านตำราจับผีปอบ'
         }</p>
       </div>
-      <h4 style="margin:12px 0 6px;color:#e5c17b">หลักฐานนิติเวชที่เกิดเหตุ (${this.state.cluesFound.length}/4)</h4>
+      <h4 class="modal-heading-gold">หลักฐานนิติเวชที่เกิดเหตุ (${this.state.cluesFound.length}/4)</h4>
       ${foundHtml}
-      <h4 style="margin:12px 0 6px;color:#e5c17b">แฟ้มคำให้การชาวบ้านบ้านดง</h4>
+      <h4 class="modal-heading-gold">แฟ้มคำให้การชาวบ้านบ้านดง</h4>
       ${villagerHtml}
       `
     );
@@ -1055,12 +1024,12 @@ export class Chapter6Engine extends BaseChapterEngine {
     const btns = VILLAGERS.map((v) => {
       const rel = getNpcRelation('ch6', v.id);
       const badge = formatRelationBadge(rel);
-      const noteLine = rel.notes.length > 0 ? `<br><small style="opacity:0.82;">${rel.notes.join(' • ')}</small>` : '';
-      return `<button type="button" class="menu-start-btn ch6-accuse-btn" data-vid="${v.id}" style="margin:6px 0;width:100%;text-align:left;">ชี้ตัว: ${v.name} <span style="float:right;font-size:0.82rem;">[${badge}]</span>${noteLine}</button>`;
+      const noteLine = rel.notes.length > 0 ? `<br><small class="modal-muted">${rel.notes.join(' • ')}</small>` : '';
+      return `<button type="button" class="menu-start-btn ch6-accuse-btn" data-vid="${v.id}">ชี้ตัว: ${v.name} <span class="ch6-badge-right">[${badge}]</span>${noteLine}</button>`;
     }).join('');
     this.openModal(
       'พิธีชี้ตัวผู้ถูกผีปอบสิงกลางศาลา',
-      `<p style="margin-bottom:10px;">หลักฐานที่เกิดเหตุ: <strong>${this.state.cluesFound.length}/4</strong> • หากชี้ตัวถูกต้อง หมอธรรมบุญจะบริกรรมมนต์กดฤทธิ์ผีปอบให้อ่อนกำลังลงและช่วยชีวิตร่างสิงไว้ได้!</p>${btns}`
+      `<p class="modal-lead">หลักฐานที่เกิดเหตุ: <strong>${this.state.cluesFound.length}/4</strong> • หากชี้ตัวถูกต้อง หมอธรรมบุญจะบริกรรมมนต์กดฤทธิ์ผีปอบให้อ่อนกำลังลงและช่วยชีวิตร่างสิงไว้ได้!</p>${btns}`
     );
     document.querySelectorAll('.ch6-accuse-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1289,14 +1258,14 @@ export class Chapter6Engine extends BaseChapterEngine {
           });
           this.openModal(
             isTrueEnd ? 'True Ending — ปิดผนึกผีปอบและช่วยชีวิตบ้านดง 100%' : 'Normal Ending — ปราบผีปอบป่าช้าบ้านดงสำเร็จ',
-            `<div style="text-align:center;line-height:1.7;">
-              <p style="color:#e5c17b;font-size:1.06rem;">${
+            `<div class="modal-center-lead">
+              <p class="modal-ending-sub">${
                 isTrueEnd
                   ? `${host.forensic.savedEpilogue} และพรานเข้มช่วยไอ้จ้อยออกมาจากโรงเก็บศพได้ทันรุ่งสาง!`
                   : 'ผีปอบถูกสะกดลงหม้อดินเรียบร้อย แต่การสืบสวนหรือชี้ตัวยังมีจุดตกหล่น (ลองตรวจเรือนหมอธรรม เก็บหลักฐานอย่างน้อย 3/4 จุด และชี้ตัวให้ถูกเพื่อปลดล็อก True Ending)'
               }</p>
               ${rank.summaryHtml}
-              <div style="display:flex;gap:10px;justify-content:center;margin-top:16px;">
+              <div class="modal-actions" style="justify-content:center">
                 <button type="button" id="ch6-replay" class="menu-start-btn">เล่นใหม่ (สุ่มคนร้ายใหม่)</button>
                 <button type="button" id="ch6-exit" class="menu-link-btn">กลับหน้าหลัก</button>
               </div>
@@ -1570,7 +1539,7 @@ export class Chapter6Engine extends BaseChapterEngine {
               this.running = false;
               this.openModal(
                 'Bad Ending — เหยื่อรายต่อไปของบ้านดง',
-                `<div style="text-align:center;line-height:1.7;"><p>สติของพรานเข้มดับวูบลงกลางความมืดป่าช้า เสียงเคี้ยวดังก้องใต้แสงจันทร์... บ้านดงถูกกลืนกินไปอีกหนึ่งชีวิต</p><button id="ch6-retry" class="menu-start-btn" style="margin-top:12px;">เริ่มสืบสวนใหม่</button></div>`
+                `<div class="modal-center-lead"><p>สติของพรานเข้มดับวูบลงกลางความมืดป่าช้า เสียงเคี้ยวดังก้องใต้แสงจันทร์... บ้านดงถูกกลืนกินไปอีกหนึ่งชีวิต</p><button id="ch6-retry" class="menu-start-btn modal-btn-full">เริ่มสืบสวนใหม่</button></div>`
               );
               document.getElementById('ch6-retry')?.addEventListener('click', () => {
                 this.closeModal();

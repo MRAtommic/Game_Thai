@@ -17,6 +17,13 @@ import { renderSharedInventoryBar } from '../ui/InventoryBar';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
 import { buildPhotoAlbumHtml, hydratePhotoAlbumCanvases } from '../ui/PhotoEvidenceModal';
 import { BaseChapterEngine } from './BaseChapterEngine';
+import {
+  buildEndingModalHtml,
+  buildMapModalHtml,
+  buildNotebookModalHtml,
+  buildRulesModalHtml,
+  buildSleepModalHtml,
+} from './SharedModalBuilders';
 import { isDetectiveModeEnabled } from './SharedGameUtils';
 import {
   CH3_BLDG_MAX_X,
@@ -1108,8 +1115,8 @@ export class Chapter3Engine extends BaseChapterEngine {
     this.openModal(
       'คาบเรียนนาฏศิลป์ & ประวัติศาสตร์ — ครูสมชาย',
       `
-      <p style="margin-top:0">ครูสมชาย: "นักเรียนภีม! ลองตอบคำถามหน้ากระดานหน่อยซิ เครื่องดนตรีไทยชนิดใดเป็น 'เครื่องตีทำนองเอก' ที่ทำจากไม้ไผ่บงและใช้บรรเลงนำวงปี่พาทย์?"</p>
-      <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
+      <p class="modal-lead">ครูสมชาย: "นักเรียนภีม! ลองตอบคำถามหน้ากระดานหน่อยซิ เครื่องดนตรีไทยชนิดใดเป็น 'เครื่องตีทำนองเอก' ที่ทำจากไม้ไผ่บงและใช้บรรเลงนำวงปี่พาทย์?"</p>
+      <div class="modal-stack">
         <button class="primary-btn" data-ans="right">${iconLabel('music', 'ระนาดเอก')}</button>
         <button class="secondary-btn" data-ans="wrong">${iconLabel('music', 'จะเข้')}</button>
         <button class="secondary-btn" data-ans="wrong">${iconLabel('music', 'ปี่ชวา')}</button>
@@ -1391,8 +1398,8 @@ export class Chapter3Engine extends BaseChapterEngine {
     this.openModal(
       'ตู้เซฟนิรภัยมุมโต๊ะครูวิไล',
       `
-      <p style="text-align:center;color:#9fa6b8;margin-top:0">กรอกรหัส 3 หลักจากการสืบสวน: [<strong style="color:#d0a65e">${d1}</strong>] - [<strong style="color:#d0a65e">${d2}</strong>] - [<strong style="color:#d0a65e">${d3}</strong>]</p>
-      <div style="font-size:0.78rem;text-align:center;color:#94a3b8;margin-bottom:8px">วันหลังศาลตายาย • เลขตู้ล็อกเกอร์ชมรม • วันที่ตรวจคลินิกหน้าปากซอย</div>
+      <p class="modal-muted modal-center-lead">กรอกรหัส 3 หลักจากการสืบสวน: [<strong class="modal-gold-txt">${d1}</strong>] - [<strong class="modal-gold-txt">${d2}</strong>] - [<strong class="modal-gold-txt">${d3}</strong>]</p>
+      <div class="modal-muted modal-center-lead">วันหลังศาลตายาย • เลขตู้ล็อกเกอร์ชมรม • วันที่ตรวจคลินิกหน้าปากซอย</div>
       <div class="keypad-display" id="safe-disp">---</div>
       <div class="keypad-grid">
         ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 'C', 0, 'ตกลง'].map((k) => `<button class="keypad-btn" data-skp="${k}">${k}</button>`).join('')}
@@ -1473,12 +1480,12 @@ export class Chapter3Engine extends BaseChapterEngine {
       'บรรเลงระนาดเอก 6 จังหวะ (ทำตามคำท้ากลางดึก)',
       `
       <div class="mg-wrap">
-        <p class="mg-desc">กดตีลูกระนาดเรียงตามทำนองโบราณ <strong style="color:#d0a65e">โด → เร → มี → ซอล → มี → โด</strong></p>
+        <p class="mg-desc">กดตีลูกระนาดเรียงตามทำนองโบราณ <strong class="modal-gold-txt">โด → เร → มี → ซอล → มี → โด</strong></p>
         <div class="mg-stats">
           <span id="ranat-prog">ขั้นที่ 1/6: กดลูก "โด"</span>
           <span>ห้องดนตรีไทย</span>
         </div>
-        <div class="mg-ranat-row" style="grid-template-columns:repeat(4,1fr)">
+        <div class="mg-ranat-row mg-ranat-row-4">
           <button type="button" class="mg-key" data-rn="2">มี</button>
           <button type="button" class="mg-key" data-rn="0">โด</button>
           <button type="button" class="mg-key" data-rn="3">ซอล</button>
@@ -1628,18 +1635,16 @@ export class Chapter3Engine extends BaseChapterEngine {
     });
     this.openModal(
       d.title,
-      `
-      <h3 style="color:#f6d594;margin-top:0">${d.sub}</h3>
-      <p>${d.body}</p>
-      ${rank.summaryHtml}
-      <div style="margin-top:14px;padding:10px;background:rgba(255,255,255,0.05);border-radius:4px;font-size:0.86rem;color:#9fa6b8">
-        เบาะแสที่รวบรวมได้: <strong>${this.state.clues.length}/${Object.keys(CH3_CLUES).length}</strong> • วันที่: วันที่ ${this.state.day}
-      </div>
-      <div style="margin-top:16px;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">
-        <button id="ch3-restart" class="secondary-btn">เล่น Chapter 3 ใหม่</button>
-        <button id="ch3-menu" class="primary-btn">กลับหน้าหลักเลือกบท</button>
-      </div>
-      `
+      buildEndingModalHtml(
+        d.sub,
+        `<p>${d.body}</p>`,
+        rank.summaryHtml,
+        `เบาะแสที่รวบรวมได้: <strong>${this.state.clues.length}/${Object.keys(CH3_CLUES).length}</strong> • วันที่: วันที่ ${this.state.day}`,
+        [
+          { id: 'ch3-restart', label: 'เล่น Chapter 3 ใหม่' },
+          { id: 'ch3-menu', label: 'กลับหน้าหลักเลือกบท', primary: true },
+        ]
+      )
     );
     document.getElementById('ch3-restart')?.addEventListener('click', () => {
       this.endingModalActive = false;
@@ -1659,8 +1664,8 @@ export class Chapter3Engine extends BaseChapterEngine {
     this.openModal(
       'รถสองแถวนักเรียน — เดินทางด่วน',
       `
-      <p style="margin-top:0">เลือกจุดจอดรถสองแถว (ฟรีสำหรับนักเรียน):</p>
-      <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
+      <p class="modal-lead">เลือกจุดจอดรถสองแถว (ฟรีสำหรับนักเรียน):</p>
+      <div class="modal-stack">
         <button class="secondary-btn" data-bus="-110">${iconLabel('home', 'หน้าบ้านของภีม (-110 ม.)')}</button>
         <button class="secondary-btn" data-bus="-52">${iconLabel('compass', 'หน้าซุ้มประตูโรงเรียนมัธยมจันทรารัตน์ (-52 ม.)')}</button>
         <button class="secondary-btn" data-bus="50">${iconLabel('coin', 'หน้าโรงอาหาร &amp; สหกรณ์โรงเรียน (+50 ม.)')}</button>
@@ -1692,8 +1697,8 @@ export class Chapter3Engine extends BaseChapterEngine {
     this.openModal(
       `สหกรณ์โรงเรียน (เงินติดตัว: ${this.state.baht} ฿)`,
       `
-      <p style="margin-top:0">ป้าแม่ค้าสหกรณ์: "เอาอะไรดีลูกภีม เตรียมเสบียงไว้หน่อยไหม เย็นๆ เดี๋ยวป้าก็เก็บร้านแล้วนะ"</p>
-      <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
+      <p class="modal-lead">ป้าแม่ค้าสหกรณ์: "เอาอะไรดีลูกภีม เตรียมเสบียงไว้หน่อยไหม เย็นๆ เดี๋ยวป้าก็เก็บร้านแล้วนะ"</p>
+      <div class="modal-stack">
         ${canAskGossip ? `<button class="primary-btn" data-gossip="1">${iconLabel('search', 'กระซิบถามป้าเรื่องเหตุผิดปกติในโรงเรียน')}</button>` : ''}
         <button class="secondary-btn" data-buy="battery_pack" data-p="30">${iconLabel('battery', 'ถ่านไฟฉายพลังสูง (30 ฿) — ฟื้นแบต +85%')}</button>
         <button class="secondary-btn" data-buy="inhaler" data-p="25">${iconLabel('wind', 'ยาดมสมุนไพร (25 ฿) — ฟื้นสติ +35%')}</button>
@@ -1735,8 +1740,8 @@ export class Chapter3Engine extends BaseChapterEngine {
     this.openModal(
       `รถเข็นชายสี่หมี่เกี๊ยวหน้าโรงเรียน (เงินติดตัว: ${this.state.baht} ฿)`,
       `
-      <p style="margin-top:0">ลุงพ่อค้าชายสี่: "รับบะหมี่เกี๊ยวหมูแดงร้อนๆ สักชามไหมไอ้หนุ่ม เติมพลังก่อนเข้าเรียนหรือท้าพิสูจน์!"</p>
-      <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
+      <p class="modal-lead">ลุงพ่อค้าชายสี่: "รับบะหมี่เกี๊ยวหมูแดงร้อนๆ สักชามไหมไอ้หนุ่ม เติมพลังก่อนเข้าเรียนหรือท้าพิสูจน์!"</p>
+      <div class="modal-stack">
         <button class="primary-btn" data-bami="35">${iconLabel('flame', 'บะหมี่เกี๊ยวหมูแดงพิเศษ (35 ฿) — ฟื้นสติ +40% &amp; กำลังวิ่ง 100%')}</button>
       </div>
       `
@@ -1756,12 +1761,12 @@ export class Chapter3Engine extends BaseChapterEngine {
     this.openModal(
       'สนามบาสโรงเรียน — ชู้ตบาสคลายเครียด',
       `
-      <p style="margin-top:0">กดปล่อยบอลเมื่อเคอร์เซอร์วิ่งเข้าโซนสีทอง:</p>
-      <div class="mg-bar-track" style="margin:14px 0">
+      <p class="modal-lead">กดปล่อยบอลเมื่อเคอร์เซอร์วิ่งเข้าโซนสีทอง:</p>
+      <div class="mg-bar-track modal-canvas-gap">
         <div class="mg-bar-zone" style="left:38%;width:24%"></div>
         <div id="ch3-bb" class="mg-bar-cursor" style="left:0%"></div>
       </div>
-      <button id="ch3-bb-go" class="primary-btn" style="width:100%">${iconLabel('shotgun', 'ชู้ตบาส!')}</button>
+      <button id="ch3-bb-go" class="primary-btn modal-btn-full">${iconLabel('shotgun', 'ชู้ตบาส!')}</button>
       `
     );
     const cur = document.getElementById('ch3-bb')!;
@@ -1840,15 +1845,16 @@ export class Chapter3Engine extends BaseChapterEngine {
   private openSleepModal(): void {
     this.openModal(
       'ห้องนอนของภีม — พักผ่อน & รอเวลา',
-      `
-      <p style="margin-top:0">เลือกเวลาตื่น ชาร์จแบตไฟฉายมือถือเต็ม 100% หรือเซฟเกม:</p>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
-        <button class="secondary-btn" data-slp="460">${iconLabel('sun', 'เช้าไปเรียน (07:40)')}</button>
-        <button class="secondary-btn" data-slp="750">${iconLabel('sun', 'เที่ยงวัน (12:30)')}</button>
-        <button class="primary-btn" data-slp="1260">${iconLabel('moon', 'คืนท้าพิสูจน์ (21:00)')}</button>
-        <button class="secondary-btn" id="ch3-save-now">${iconLabel('save', 'บันทึกเกมตอนนี้')}</button>
-      </div>
-      `
+      buildSleepModalHtml(
+        'เลือกเวลาตื่น ชาร์จแบตไฟฉายมือถือเต็ม 100% หรือเซฟเกม:',
+        [
+          { attr: 'data-slp', value: 460, icon: 'sun', label: 'เช้าไปเรียน (07:40)' },
+          { attr: 'data-slp', value: 750, icon: 'sun', label: 'เที่ยงวัน (12:30)' },
+          { attr: 'data-slp', value: 1260, icon: 'moon', label: 'คืนท้าพิสูจน์ (21:00)', primary: true },
+        ],
+        'ch3-save-now',
+        true
+      )
     );
     this.modalBody.querySelectorAll<HTMLElement>('[data-slp]').forEach((el) => {
       el.addEventListener('click', () => {
@@ -1964,8 +1970,8 @@ export class Chapter3Engine extends BaseChapterEngine {
     this.openModal(
       'คลินิก & ร้านยาหน้าโรงเรียน',
       `
-      <p style="margin-top:0">พนักงานคลินิก: "หนูมาซื้อยาหรือขอค้นประวัติเวชระเบียนเก่าคะ? ถ้าเป็นแฟ้มเอกสารเมื่อสิบกว่าปีก่อนทางร้านคิดค่าค้นเอกสาร 15 บาทนะจ๊ะ"</p>
-      <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
+      <p class="modal-lead">พนักงานคลินิก: "หนูมาซื้อยาหรือขอค้นประวัติเวชระเบียนเก่าคะ? ถ้าเป็นแฟ้มเอกสารเมื่อสิบกว่าปีก่อนทางร้านคิดค่าค้นเอกสาร 15 บาทนะจ๊ะ"</p>
+      <div class="modal-stack">
         <button class="primary-btn" data-clinic="1">ขอค้นแฟ้มเวชระเบียนปี 2554 (ค่าธรรมเนียม 15 ฿)</button>
       </div>
       `
@@ -2026,8 +2032,8 @@ export class Chapter3Engine extends BaseChapterEngine {
     this.openModal(
       'ตู้ล็อกเกอร์ชมรมนาฏศิลป์ ชั้น 2',
       `
-      <p style="margin-top:0">ตู้เหล็กหมายเลข 2 ประตูแง้มอยู่เล็กน้อย ด้านในมืดสลัว:</p>
-      <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
+      <p class="modal-lead">ตู้เหล็กหมายเลข 2 ประตูแง้มอยู่เล็กน้อย ด้านในมืดสลัว:</p>
+      <div class="modal-stack">
         <button class="primary-btn" data-lk="search">${iconLabel('search', 'แง้มค้นซับในตู้ล็อกเกอร์หมายเลข 2')}</button>
         <button class="secondary-btn" data-lk="hide">${iconLabel('shield', 'เข้าไปแอบซ่อนตัวในตู้ล็อกเกอร์')}</button>
       </div>
@@ -2069,8 +2075,8 @@ export class Chapter3Engine extends BaseChapterEngine {
     this.openModal(
       `ร้านกาแฟโบราณ & นมสด (เงินติดตัว: ${this.state.baht} ฿)`,
       `
-      <p style="margin-top:0">แปะเจ้าของร้าน: "รับโอเลี้ยงเย็นๆ สักแก้วไหมไอ้หนุ่ม? เด็กโรงเรียนนี้แวะมาพักเหนื่อยร้านแปะประจำ"</p>
-      <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">
+      <p class="modal-lead">แปะเจ้าของร้าน: "รับโอเลี้ยงเย็นๆ สักแก้วไหมไอ้หนุ่ม? เด็กโรงเรียนนี้แวะมาพักเหนื่อยร้านแปะประจำ"</p>
+      <div class="modal-stack">
         <button class="primary-btn" data-cf="talk">${iconLabel('scroll', knowsTeachers ? 'ถามแปะเรื่อง "ครูวิไล" กับ "ครูสมชาย" สมัยปี 2554' : 'ชวนแปะคุยเรื่องเก่าๆ แถวโรงเรียน')}</button>
         <button class="secondary-btn" data-cf="buy">${iconLabel('water', 'ซื้อโอเลี้ยงสูตรโบราณ (20 ฿ — ฟื้นสติ +30% &amp; กำลังวิ่ง 100%)')}</button>
       </div>
@@ -2283,23 +2289,21 @@ export class Chapter3Engine extends BaseChapterEngine {
 
   private openRulesModal(): void {
     this.sound.playUIClick();
-    this.openModal(
-      'กฎเหล็กโรงเรียนมัธยมจันทรารัตน์',
-      CH3_RULES.map((r) => `<div class="rule-card"><div class="rule-title">${r.number} ${r.title}</div><div>${r.desc}</div></div>`).join('')
-    );
+    this.openModal('กฎเหล็กโรงเรียนมัธยมจันทรารัตน์', buildRulesModalHtml(CH3_RULES));
   }
 
   private openNotebookModal(): void {
     this.sound.playUIClick();
-    const list =
-      this.state.clues.length === 0
-        ? '<p style="color:#9fa6b8">ยังไม่มีเบาะแส</p>'
-        : this.state.clues.map((id) => `<div class="clue-item"><div class="clue-title">${CH3_CLUES[id].title}</div><div>${CH3_CLUES[id].detail}</div></div>`).join('');
     const photos = this.state.photos ?? [];
-    const album = buildPhotoAlbumHtml(photos);
     this.openModal(
       `สมุดสืบปมโรงเรียน (${this.state.clues.length}/${Object.keys(CH3_CLUES).length})`,
-      `${list}<h4 style="color:#d0a65e;margin:14px 0 6px">อัลบั้มภาพถ่ายหลักฐาน (${photos.length})</h4>${album}`
+      buildNotebookModalHtml(
+        this.state.clues.map((id) => CH3_CLUES[id]),
+        'ยังไม่มีเบาะแส',
+        '',
+        buildPhotoAlbumHtml(photos),
+        photos.length
+      )
     );
     hydratePhotoAlbumCanvases(this.modalBody);
   }
@@ -2308,13 +2312,16 @@ export class Chapter3Engine extends BaseChapterEngine {
     this.sound.playUIClick();
     this.openModal(
       'แผนผังโรงเรียนมัธยมจันทรารัตน์ & บ้านภีม',
-      `
-      <div class="map-floor"><strong>บ้านของภีม & ป้ายสองแถว (-124 .. -56)</strong><div style="font-size:0.84rem;color:#9fa6b8;margin-top:4px">บ้านภีม (-110) • จักรยาน (-104.5) • ป้ายสองแถว (-88)</div></div>
-      <div class="map-floor"><strong>ชั้น 0 — หน้าประตู อาคารเรียน โรงอาหาร ห้องน้ำ สนามบาส (-52 .. +124)</strong><div style="font-size:0.84rem;color:#9fa6b8;margin-top:4px">ประตู (-52) • ลุงมั่น (-44) • แก๊งไอ้ก้อง (-38.5) • บันไดขึ้นชั้น 1-3 (+33.2) • โรงอาหาร & สหกรณ์ (+50) • ห้องน้ำนักเรียนเข้าด้านในได้ (+67) • สนามบาส (+88) • ศาลตายาย (+112)</div></div>
-      <div class="map-floor"><strong>ชั้น 1: หอสมุด (+4) • ล็อกเกอร์ (+14/+28) • ห้องพักครู (+21.5)</strong></div>
-      <div class="map-floor"><strong>ชั้น 2: ห้องเรียน ม.5/2 (+4) • ล็อกเกอร์ (+14) • ห้องน้ำหลบภัย (+25)</strong></div>
-      <div class="map-floor"><strong>ชั้น 3: ห้องเก็บชุดหลบภัย (+8) • ห้องดนตรีไทยต้องคำสาป (+22)</strong></div>
-      `
+      buildMapModalHtml([
+        { title: 'บ้านของภีม & ป้ายสองแถว (-124 .. -56)', detail: 'บ้านภีม (-110) • จักรยาน (-104.5) • ป้ายสองแถว (-88)' },
+        {
+          title: 'ชั้น 0 — หน้าประตู อาคารเรียน โรงอาหาร ห้องน้ำ สนามบาส (-52 .. +124)',
+          detail: 'ประตู (-52) • ลุงมั่น (-44) • แก๊งไอ้ก้อง (-38.5) • บันไดขึ้นชั้น 1-3 (+33.2) • โรงอาหาร & สหกรณ์ (+50) • ห้องน้ำนักเรียนเข้าด้านในได้ (+67) • สนามบาส (+88) • ศาลตายาย (+112)',
+        },
+        { title: 'ชั้น 1: หอสมุด (+4) • ล็อกเกอร์ (+14/+28) • ห้องพักครู (+21.5)' },
+        { title: 'ชั้น 2: ห้องเรียน ม.5/2 (+4) • ล็อกเกอร์ (+14) • ห้องน้ำหลบภัย (+25)' },
+        { title: 'ชั้น 3: ห้องเก็บชุดหลบภัย (+8) • ห้องดนตรีไทยต้องคำสาป (+22)' },
+      ])
     );
   }
 

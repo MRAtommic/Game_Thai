@@ -195,6 +195,43 @@ try {
       const hasSubLarge = await page.evaluate(() => document.body.classList.contains('sub-large'));
       assert.equal(hasSubLarge, true, 'Subtitle large class must apply');
       await page.click('#settings-close');
+
+      // Advance any opening intro dialogue cleanly so gameplay hotkeys unlock
+      for (let step = 0; step < 6; step++) {
+        const dlgOpen = await page.locator('#dialogue-box:not(.hidden)').isVisible().catch(() => false);
+        if (!dlgOpen) break;
+        await page.keyboard.press('Space');
+        await page.waitForTimeout(180);
+      }
+
+      // Exercise interactive Rules [R], Notebook [N], and Map [M] modals in live gameplay
+      for (const [key, titleMatch] of [
+        ['KeyR', 'ข้อปฏิบัติ'],
+        ['KeyN', 'สมุดบันทึก'],
+        ['KeyM', 'แผนผัง'],
+      ]) {
+        await page.keyboard.press(key);
+        await page.waitForSelector('#modal-backdrop:not(.hidden)');
+        const titleTxt = await page.textContent('#modal-title');
+        assert.ok(titleTxt && titleTxt.includes(titleMatch), `Ch1 ${key} must open ${titleMatch} modal`);
+        await page.keyboard.press('Escape');
+        await page.waitForSelector('#modal-backdrop.hidden', { state: 'hidden' });
+      }
+
+      // Walk right toward Uncle Chai guard booth & trigger real NPC dialogue + history logging
+      await page.keyboard.down('KeyD');
+      await page.waitForTimeout(450);
+      await page.keyboard.up('KeyD');
+      const promptVisible = await page.locator('#interact-prompt:not(.hidden)').isVisible().catch(() => false);
+      if (promptVisible) {
+        await page.keyboard.press('KeyE');
+        const dlgVisible = await page.locator('#dialogue-box:not(.hidden)').isVisible().catch(() => false);
+        if (dlgVisible) {
+          await page.waitForTimeout(200);
+          await page.keyboard.press('Space');
+          await page.waitForTimeout(200);
+        }
+      }
     }
 
     // Verify Dialogue History modal via [H] hotkey
@@ -210,7 +247,7 @@ try {
     console.log(`E2E PASS: ${ch.id} booted, WebGL canvas active, HUD & history verified.`);
   }
 
-  // 3. Mobile landscape touch viewport verification on Chapter 2 (Isaan)
+  // 3. Mobile landscape touch viewport verification on Chapter 2 (Isaan) & Chapter 5 (Lanna + zoom control)
   const mobileCtx = await browser.newContext({
     viewport: { width: 844, height: 390 },
     hasTouch: true,
@@ -227,7 +264,7 @@ try {
   assert.ok(mobileSvgCount >= 2, 'Mobile touch buttons must render crisp SVG icons');
   console.log(`E2E PASS: mobile landscape Chapter 2 verified (SVG icons: ${mobileSvgCount}).`);
 
-  // Also verify Chapter 5 (Lanna / Northern map) on mobile landscape viewport
+  // Also verify Chapter 5 (Lanna / Northern map) on mobile landscape viewport + zoom control + touch sprint
   await mPage.click('#btn-settings');
   await mPage.waitForSelector('#set-main-menu-row:not(.hidden)');
   await mPage.click('#set-main-menu');
@@ -236,6 +273,16 @@ try {
   await mPage.waitForSelector('#mobile-controls:not(.hidden)', { timeout: 15000 });
   await mPage.waitForTimeout(800);
   await skipCutsceneIfActive(mPage);
+  await mPage.dispatchEvent('#touch-right', 'touchstart');
+  await mPage.waitForTimeout(350);
+  await mPage.dispatchEvent('#touch-right', 'touchend');
+  await mPage.click('#btn-settings');
+  await mPage.waitForSelector('#settings-overlay:not(.hidden)');
+  await mPage.click('#seg-zoom button >> nth=2');
+  await mPage.waitForTimeout(150);
+  await mPage.click('#settings-close');
+  const savedZoom = await mPage.evaluate(() => localStorage.getItem('reuan_chan_cam_zoom'));
+  assert.ok(savedZoom !== null, 'Mobile camera zoom setting must persist reuan_chan_cam_zoom');
   const ch5MobileCanvasOk = await mPage.evaluate(() => {
     const c = document.getElementById('game-canvas');
     const r = c ? c.getBoundingClientRect() : null;
@@ -243,7 +290,7 @@ try {
   });
   assert.equal(ch5MobileCanvasOk, true, 'Mobile landscape Chapter 5 canvas must be active and rendered');
   await mobileCtx.close();
-  console.log('E2E PASS: mobile landscape Chapter 5 verified.');
+  console.log('E2E PASS: mobile landscape Chapter 5 + zoom persistence verified.');
 
   assert.equal(pageErrors.length, 0, `Uncaught page errors:\n${pageErrors.join('\n')}`);
   assert.equal(failedUrls.length, 0, `HTTP asset errors:\n${failedUrls.join('\n')}`);

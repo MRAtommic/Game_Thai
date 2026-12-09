@@ -135,11 +135,11 @@ async def synth_one(job):
     out_path = os.path.join(voice_dir, job['hash'] + '.mp3')
     voice, rate, pitch = pick_params(job)
     async with sem:
-        for attempt in range(2):
+        for attempt in range(3):
             try:
-                await asyncio.sleep(1.3)
+                await asyncio.sleep(1.8)
                 comm = edge_tts.Communicate(job['spoken'], voice, rate=rate, pitch=pitch)
-                await asyncio.wait_for(comm.save(out_path), timeout=15.0)
+                await asyncio.wait_for(comm.save(out_path), timeout=30.0)
                 if os.path.exists(out_path) and os.path.getsize(out_path) >= 512:
                     done_count += 1
                     if done_count % 5 == 0 or done_count == len(jobs):
@@ -148,10 +148,10 @@ async def synth_one(job):
             except Exception as e:
                 if os.path.exists(out_path) and os.path.getsize(out_path) < 512:
                     os.remove(out_path)
-                if attempt == 1:
+                if attempt == 2:
                     print('FAIL', job['hash'], e, flush=True)
                     return None
-                await asyncio.sleep(4.0)
+                await asyncio.sleep(4.5)
         if os.path.exists(out_path) and os.path.getsize(out_path) < 512:
             os.remove(out_path)
         return None

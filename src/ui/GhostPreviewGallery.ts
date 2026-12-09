@@ -150,7 +150,7 @@ function openBestiaryModal(sound: SoundEngine): void {
   if (!modalBackdrop || !modalTitle || !modalBody) return;
 
   modalTitle.innerHTML = iconLabel('eye', 'สารานุกรมหน้าตาผีจริงจากในเกม (คลิกเพื่อซูมดูรายละเอียด)', 17);
-  modalBody.innerHTML = `<div class="ghost-preview-grid" id="ghost-preview-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));gap:10px"></div>`;
+  modalBody.innerHTML = `<div class="ghost-preview-grid ghost-preview-grid-3" id="ghost-preview-grid"></div>`;
   modalBackdrop.classList.remove('hidden');
 
   const grid = document.getElementById('ghost-preview-grid')!;
@@ -217,12 +217,12 @@ function openGhostInspector(entry: GhostEntry, sound: SoundEngine): void {
 
   modalTitle.textContent = `${entry.chapter} — ${entry.name}`;
   modalBody.innerHTML = `
-    <div style="display:flex;flex-direction:column;align-items:center;gap:10px">
-      <div style="background:radial-gradient(circle, rgba(127,29,29,0.28), rgba(4,6,12,0.95));border:1px solid rgba(248,113,113,0.35);border-radius:10px;padding:12px">
-        <canvas id="ghost-zoom-canvas" width="260" height="320" style="display:block"></canvas>
+    <div class="ghost-zoom-wrap">
+      <div class="ghost-zoom-stage">
+        <canvas id="ghost-zoom-canvas" width="260" height="320"></canvas>
       </div>
-      <p style="margin:0;text-align:center;color:#e2e8f0;font-size:0.9rem">${entry.note}</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
+      <p class="ghost-zoom-note">${entry.note}</p>
+      <div class="ghost-zoom-actions">
         <button id="ghost-test-scare" type="button" class="primary-btn">${iconLabel('volume', 'ทดลองฟังเสียงผี')}</button>
         <button id="ghost-step-frame" type="button" class="secondary-btn">${iconLabel('film', 'เปลี่ยนเฟรมถัดไป')}</button>
       </div>

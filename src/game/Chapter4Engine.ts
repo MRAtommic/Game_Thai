@@ -11,6 +11,11 @@ import { HorrorMiniGameKind } from '../ui/HorrorMiniGames';
 import { renderSharedInventoryBar } from '../ui/InventoryBar';
 import { bindCameraZoomControls } from '../ui/mobileZoom';
 import { BaseChapterEngine } from './BaseChapterEngine';
+import {
+  buildEndingModalHtml,
+  buildMapModalHtml,
+  buildNotebookModalHtml,
+} from './SharedModalBuilders';
 import { isDetectiveModeEnabled } from './SharedGameUtils';
 import { CH4_ROOM_META, Ch4RoomId } from '../world/AyutthayaInteriorRooms';
 import { AyutthayaMood, AyutthayaWorld, CH4_MAX_X, CH4_MIN_X } from '../world/AyutthayaWorld';
@@ -1479,8 +1484,26 @@ export class Chapter4Engine extends BaseChapterEngine {
       });
       this.modalBody.innerHTML =
         ending === 'bad'
-          ? `<p>เจ้ามั่นล้มลงท่ามกลางเพลิงจลาจลและฝูงผีห่าอโยธยา...</p>${rank.summaryHtml}<div style="margin-top:14px;display:flex;gap:10px;justify-content:flex-end"><button id="ch4-retry" class="primary-btn">ลุกขึ้นสู้ใหม่ (จุดเซฟล่าสุด)</button><button id="ch4-menu" class="secondary-btn">กลับหน้าแรก</button></div>`
-          : `<p>${ending === 'true' ? 'เจ้ามั่นปราบขุนโจรเสือคำ ดับเพลิงเผาเมืองทั้ง ๔ จุด ช่วยชาวบ้านไว้ได้ ' + rescued + ' ชีวิต และนำไต้ไฟกับน้ำพระพุทธมนต์ชำระล้างหลุมศพใหญ่จนเชื้อห่ามอดดับ คืนความสงบสู่กรุงอโยธยา!' : 'เจ้ามั่นนำชาวบ้านผู้รอดชีวิต ' + rescued + ' คนฝ่าเพลิงจลาจลลงเรือสำเภาอพยพพ้นภัยโรคห่าได้สำเร็จ!'}</p>${rank.summaryHtml}<p style="color:#d6b984;margin-top:8px">• ชาวบ้านที่รอดปลอดภัย: ${rescued} คน • ไฟที่ดับ: ${fires}/4 จุด • เบาะแส: ${this.state.clues.length}/${Object.keys(CH4_CLUES).length}</p><div style="margin-top:14px;display:flex;gap:10px;justify-content:flex-end"><button id="ch4-replay" class="secondary-btn">เล่นบทที่ ๔ ใหม่</button><button id="ch4-menu" class="primary-btn">กลับหน้าแรก</button></div>`;
+          ? buildEndingModalHtml(
+              'กรุงศรีฯ พ่ายต่อเงามืด',
+              '<p>เจ้ามั่นล้มลงท่ามกลางเพลิงจลาจลและฝูงผีห่าอโยธยา...</p>',
+              rank.summaryHtml,
+              `ชาวบ้านที่รอดปลอดภัย: ${rescued} คน • ไฟที่ดับ: ${fires}/4 จุด`,
+              [
+                { id: 'ch4-retry', label: 'ลุกขึ้นสู้ใหม่ (จุดเซฟล่าสุด)', primary: true },
+                { id: 'ch4-menu', label: 'กลับหน้าแรก' },
+              ]
+            )
+          : buildEndingModalHtml(
+              ending === 'true' ? 'วีรชนผู้ชำระล้างกรุงศรีอยุธยา' : 'รอดชีวิตลงนาวาอพยพพ้นภัยห่า',
+              `<p>${ending === 'true' ? 'เจ้ามั่นปราบขุนโจรเสือคำ ดับเพลิงเผาเมืองทั้ง ๔ จุด ช่วยชาวบ้านไว้ได้ ' + rescued + ' ชีวิต และนำไต้ไฟกับน้ำพระพุทธมนต์ชำระล้างหลุมศพใหญ่จนเชื้อห่ามอดดับ คืนความสงบสู่กรุงอโยธยา!' : 'เจ้ามั่นนำชาวบ้านผู้รอดชีวิต ' + rescued + ' คนฝ่าเพลิงจลาจลลงเรือสำเภาอพยพพ้นภัยโรคห่าได้สำเร็จ!'}</p>`,
+              rank.summaryHtml,
+              `ชาวบ้านที่รอดปลอดภัย: ${rescued} คน • ไฟที่ดับ: ${fires}/4 จุด • เบาะแส: ${this.state.clues.length}/${Object.keys(CH4_CLUES).length}`,
+              [
+                { id: 'ch4-replay', label: 'เล่นบทที่ ๔ ใหม่' },
+                { id: 'ch4-menu', label: 'กลับหน้าแรก', primary: true },
+              ]
+            );
       this.modalBackdrop.classList.remove('hidden');
       document.getElementById('ch4-retry')?.addEventListener('click', () => {
         this.state.flags.endingReached = null;
@@ -1918,31 +1941,34 @@ export class Chapter4Engine extends BaseChapterEngine {
   }
 
   private openNotebookModal(): void {
-    this.modalOpen = true;
-    this.modalTitle.textContent = `บันทึกเหตุการณ์อโยธยา (${this.state.clues.length}/${CH4_CLUES.length})`;
     const items = this.state.clues.map((cid) => CH4_CLUES.find((c) => c.id === cid)).filter(Boolean);
-    this.modalBody.innerHTML = items.length
-      ? items.map((c) => `<div class="clue-item"><strong>${c!.title}</strong><p>${c!.detail}</p></div>`).join('')
-      : '<p>ยังไม่มีบันทึกเหตุการณ์ ออกเดินสำรวจตลาดท่าเรือ โรงตีดาบ และวัดมหาธาตุ</p>';
-    this.modalBackdrop.classList.remove('hidden');
+    this.openModal(
+      `บันทึกเหตุการณ์อโยธยา (${this.state.clues.length}/${CH4_CLUES.length})`,
+      buildNotebookModalHtml(
+        items.map((c) => ({ title: c!.title, detail: c!.detail })),
+        'ยังไม่มีบันทึกเหตุการณ์ ออกเดินสำรวจตลาดท่าเรือ โรงตีดาบ และวัดมหาธาตุ'
+      )
+    );
   }
 
   private openMapModal(): void {
-    this.modalOpen = true;
-    this.modalTitle.textContent = 'แผนที่ราชอาณาจักรอโยธยา (๓๘๐ เมตร)';
-    this.modalBody.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;font-size:0.88rem">
-      <div>${iconLabel('compass', `ตำแหน่งปัจจุบัน: <strong>${Math.round(this.state.x)} ม.</strong> (${this.state.isRowing ? 'กำลังพายเรือในคลอง' : 'อยู่บนบก'})`)}</div>
-      <div>${iconLabel('boat', '<strong>-174 ถึง -135 ม. ท่าเรือสำเภา &amp; ตลาดน้ำอโยธยา</strong> — แพค้าขายและเรือประทุน')}</div>
-      <div>${iconLabel('hammer', '<strong>-82 ม. ชุมชนนาข้าว &amp; โรงตีดาบลุงสิน</strong> — ตีดาบเหล็กน้ำพี้ หน้าไม้ &amp; เติมยา')}</div>
-      <div>${iconLabel('home', '<strong>-38 ม. เรือนหมู่ขุนนางพระยาวิชัย</strong> — คฤหาสน์เรือนไทยในกำแพง')}</div>
-      <div>${iconLabel('shield', '<strong>+10 ถึง +35 ม. ประตูชัยกำแพงพระนคร &amp; กองช้างศึก</strong> — ค่ายทหารขุนราม')}</div>
-      <div>${iconLabel('charm', '<strong>+66 ม. พระบรมมหาราชวังอโยธยา</strong> — พระที่นั่งสรรเพชญ์ อุทยานสระบัว &amp; สุพรรณหงส์')}</div>
-      <div>${iconLabel('flame', '<strong>+102 ถึง +136 ม. วัดพระศรีสรรเพชญ์ &amp; วัดไชยฯ ๕ ยอด</strong> — เขตอภัยทานปลอดภัย')}</div>
-      <div>${iconLabel('alert', '<strong>+160 ม. ป่าช้าหลุมศพใหญ่ (หลังประตูผี) • +171.5 ม. โรงทานหมอหลวง &amp; +178 ม. กองสำเภาอพยพ</strong>')}</div>
-      <button type="button" class="primary-btn" id="map-open-mg" style="margin-top:6px">${iconLabel('sword', 'เปิดเล่นมินิเกมกรุงศรีอยุธยา (3 เกม) [J]')}</button>
-    </div>`;
+    this.openModal(
+      'แผนที่ราชอาณาจักรอโยธยา (๓๘๐ เมตร)',
+      buildMapModalHtml(
+        [
+          { title: iconLabel('compass', `ตำแหน่งปัจจุบัน: <strong>${Math.round(this.state.x)} ม.</strong> (${this.state.isRowing ? 'กำลังพายเรือในคลอง' : 'อยู่บนบก'})`), current: true },
+          { title: iconLabel('boat', '-174 ถึง -135 ม. ท่าเรือสำเภา &amp; ตลาดน้ำอโยธยา'), detail: 'แพค้าขายและเรือประทุน' },
+          { title: iconLabel('hammer', '-82 ม. ชุมชนนาข้าว &amp; โรงตีดาบลุงสิน'), detail: 'ตีดาบเหล็กน้ำพี้ หน้าไม้ &amp; เติมยา' },
+          { title: iconLabel('home', '-38 ม. เรือนหมู่ขุนนางพระยาวิชัย'), detail: 'คฤหาสน์เรือนไทยในกำแพง' },
+          { title: iconLabel('shield', '+10 ถึง +35 ม. ประตูชัยกำแพงพระนคร &amp; กองช้างศึก'), detail: 'ค่ายทหารขุนราม' },
+          { title: iconLabel('charm', '+66 ม. พระบรมมหาราชวังอโยธยา'), detail: 'พระที่นั่งสรรเพชญ์ อุทยานสระบัว &amp; สุพรรณหงส์' },
+          { title: iconLabel('flame', '+102 ถึง +136 ม. วัดพระศรีสรรเพชญ์ &amp; วัดไชยฯ ๕ ยอด'), detail: 'เขตอภัยทานปลอดภัย' },
+          { title: iconLabel('alert', '+160 ม. ป่าช้าหลุมศพใหญ่ (หลังประตูผี) • +171.5 ม. โรงทานหมอหลวง &amp; +178 ม. กองสำเภาอพยพ') },
+        ],
+        `<button type="button" class="primary-btn modal-btn-full" id="map-open-mg">${iconLabel('sword', 'เปิดเล่นมินิเกมกรุงศรีอยุธยา (3 เกม) [J]')}</button>`
+      )
+    );
     document.getElementById('map-open-mg')?.addEventListener('click', () => this.openMiniGameHub());
-    this.modalBackdrop.classList.remove('hidden');
   }
 
   private closeModal(): void {

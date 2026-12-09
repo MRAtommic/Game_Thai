@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PostBloomRenderer } from './PostBloom';
 import { HorizontalBandCuller } from './FixedLightPool';
-import { apply2DBillboardMotion, attachWebGLContextGuards, disposeObject3DTree } from './WorldPolish';
+import { apply2DBillboardMotion, attachWebGLContextGuards, disposeObject3DTree, setBillboardFacingUV } from './WorldPolish';
 import { FloorIndex, RoomId, TimePeriod, WeatherType } from '../types';
 import { getQualityPreset } from '../ui/SettingsMenu';
 import { buildRealisticCar, buildRealisticMotorcycle } from './VehicleModels';
@@ -597,21 +597,7 @@ export class DormWorld {
   }
 
   private setMeshFacing(mesh: THREE.Mesh, facing: 1 | -1): void {
-    if (mesh.userData.lastFacing === facing) return;
-    mesh.userData.lastFacing = facing;
-    const uv = mesh.geometry.attributes.uv as THREE.BufferAttribute;
-    if (facing === 1) {
-      uv.setXY(0, 0, 1);
-      uv.setXY(1, 1, 1);
-      uv.setXY(2, 0, 0);
-      uv.setXY(3, 1, 0);
-    } else {
-      uv.setXY(0, 1, 1);
-      uv.setXY(1, 0, 1);
-      uv.setXY(2, 1, 0);
-      uv.setXY(3, 0, 0);
-    }
-    uv.needsUpdate = true;
+    setBillboardFacingUV(mesh, facing);
   }
 
   private makeLitCharacter(

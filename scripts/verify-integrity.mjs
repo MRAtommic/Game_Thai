@@ -9,6 +9,8 @@ const errors = [];
 const filesToCheck = [
   'src/main.ts',
   'src/game/BaseChapterEngine.ts',
+  'src/game/Chapter1MiniGames.ts',
+  'src/game/SharedModalBuilders.ts',
   'src/game/GameEngine.ts',
   'src/game/Chapter2Engine.ts',
   'src/game/Chapter3Engine.ts',
@@ -78,10 +80,16 @@ for (const rel of worldFiles) {
   if (!src.includes('disposeObject3DTree')) {
     errors.push(`[WEBGL] ${rel} must call disposeObject3DTree on cleanup`);
   }
+  if (!src.includes('FixedLightPool') && !src.includes('extPoolLights')) {
+    errors.push(`[WEBGL] ${rel} must pool PointLights for mobile GPU compatibility`);
+  }
+  if (/playerMesh\.scale\.x\s*=\s*-?facing|playerMesh\.scale\.x\s*=.*-1/.test(src)) {
+    errors.push(`[WEBGL] ${rel} must flip playerMesh via UV instead of negative scale.x`);
+  }
 }
 
 // 2c. Enforce cohesive antique horror UI palette & zero interval-based minigames in chapter engines
-const NEON_UI_RE = /#(38bdf8|fde047|facc15|4ade80|f97316|f87171)\b/i;
+const NEON_UI_RE = /#(38bdf8|fde047|facc15|4ade80|f97316|f87171|fbbf24)\b/i;
 for (const ent of fs.readdirSync(path.join(root, 'src/game'))) {
   if (!ent.endsWith('.ts')) continue;
   const rel = path.join('src/game', ent);
@@ -91,6 +99,14 @@ for (const ent of fs.readdirSync(path.join(root, 'src/game'))) {
   }
   if (/\bsetInterval\s*\(/.test(src)) {
     errors.push(`[PERF] ${rel} must use requestAnimationFrame/dt instead of setInterval`);
+  }
+}
+for (const ent of fs.readdirSync(path.join(root, 'src/ui'))) {
+  if (!ent.endsWith('.ts') || ent === 'CutscenePlayer.ts') continue;
+  const rel = path.join('src/ui', ent);
+  const src = fs.readFileSync(path.join(root, rel), 'utf8');
+  if (NEON_UI_RE.test(src)) {
+    errors.push(`[UI-PALETTE] ${rel} contains disallowed neon Tailwind color`);
   }
 }
 const styleCss = fs.readFileSync(path.join(root, 'src/style.css'), 'utf8');
