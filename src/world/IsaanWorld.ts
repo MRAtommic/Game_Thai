@@ -1653,8 +1653,12 @@ export class IsaanWorld {
     // Ground Underneath Living Space: Large Bamboo Bed + Hammock + Dragon Jars + Flower Bush!
     this.addBox(this.scene, 3.0, 0.14, 1.5, '#8c6239', -2.2, 0.56, -2.05); // spacious bamboo bed (แคร่ใหญ่)
     [-3.4, -2.2, -1.0].forEach((lx) => this.addBox(this.scene, 0.12, 0.55, 1.35, '#5c3c20', lx, 0.28, -2.05));
-    // Woven Pha Khao Ma hammock slung between stilts (เปลญวนใต้ถุน!)
-    this.addBox(this.scene, 2.4, 0.1, 0.72, '#dc2626', 1.8, 0.88, -2.15).rotation.z = 0.08;
+    // Woven Pha Khao Ma hammock slung cleanly with dual cords up to the veranda beams!
+    this.addBox(this.scene, 2.2, 0.1, 0.68, '#dc2626', 1.8, 0.88, -2.15).rotation.z = 0.04;
+    const hRopeL = this.addBox(this.scene, 0.04, 1.25, 0.04, '#d6cbb5', 0.68, 1.48, -2.15);
+    hRopeL.rotation.z = -0.22;
+    const hRopeR = this.addBox(this.scene, 0.04, 1.22, 0.04, '#d6cbb5', 2.92, 1.5, -2.15);
+    hRopeR.rotation.z = 0.22;
     // Sticky-rice kratib, somtam clay mortar + woven tray & warm tungsten under-stilt lamp on main house bamboo daybed!
     this.addBox(this.scene, 0.38, 0.1, 0.38, '#dc2626', -3.15, 0.68, -2.05); // woven reed mat & khit pillow
     const mainKratib = new THREE.Mesh(
@@ -1728,11 +1732,17 @@ export class IsaanWorld {
     this.placedThornsMesh.visible = false;
     this.scene.add(this.placedThornsMesh);
 
-    // Grand Wide Wooden Staircase at right edge (+5.8) with handrails!
+    // Grand Wide Wooden Staircase at right edge (+5.8) grounded to y = 0 with dual stringers & handrail posts!
     for (let s = 0; s < 6; s++) {
-      this.addBox(this.scene, 0.36, 0.12, 1.15, '#593722', 5.5 + (5 - s) * 0.28, 0.32 + s * 0.35, -0.62);
+      this.addBox(this.scene, 0.36, 0.11, 1.18, '#593722', 5.52 + (5 - s) * 0.28, 0.09 + s * 0.36, -0.62);
     }
-    this.addBox(this.scene, 1.9, 0.08, 0.08, '#78350f', 6.1, 1.55, -0.08).rotation.z = -0.68;
+    [-1.16, -0.08].forEach((sz) => {
+      const str = this.addBox(this.scene, 2.65, 0.12, 0.1, '#3b2416', 6.26, 1.0, sz);
+      str.rotation.z = -0.82;
+    });
+    this.addBox(this.scene, 2.6, 0.08, 0.08, '#78350f', 6.26, 1.62, -0.08).rotation.z = -0.82;
+    this.addBox(this.scene, 0.08, 0.82, 0.08, '#4f311c', 7.04, 0.41, -0.08);
+    this.addBox(this.scene, 0.08, 0.72, 0.08, '#4f311c', 5.48, 2.28, -0.08);
 
     const houseLight = new THREE.PointLight('#ffbe6b', 5.6, 18, 1.0);
     houseLight.position.set(0, 3.2, 1.9);

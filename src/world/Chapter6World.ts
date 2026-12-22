@@ -653,12 +653,17 @@ export class Chapter6World {
       this.scene.add(counter);
 
       if (sIdx === 0) {
-        // Stall 1: Butcher (เขียงหมู) - chopping block & hanging meat slabs
+        // Stall 1: Butcher (เขียงหมู) - chopping block, steel hanging rail & hooked meat slab
         const block = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 0.2, 12), crateMat);
         block.position.set(sx - 0.6, 0.96, -2.4);
+        const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 3.6, 6), poleMat);
+        rail.rotation.z = Math.PI / 2;
+        rail.position.set(sx, 2.52, -2.2);
+        const hook = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.28, 6), poleMat);
+        hook.position.set(sx + 0.8, 2.38, -2.2);
         const meat = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.48, 0.14), new THREE.MeshStandardMaterial({ color: '#991b1b', roughness: 0.45 }));
-        meat.position.set(sx + 0.8, 2.05, -2.2);
-        this.scene.add(block, meat);
+        meat.position.set(sx + 0.8, 2.04, -2.2);
+        this.scene.add(block, rail, hook, meat);
       } else if (sIdx === 1) {
         // Stall 2: Grocery (ร้านชำ) - snack jars, crate & wooden bench
         const crate = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.52, 0.55), crateMat);

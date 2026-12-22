@@ -977,8 +977,9 @@ export function makeAyutthayaHorse(
       helmetGold: options.riderHelmetGold,
       hasSpear: options.riderHelmetGold,
       headbandCol: options.riderHelmetGold ? undefined : '#a16207',
+      seatedRowing: true,
     });
-    rider.position.set(0.04, 0.96, 0);
+    rider.position.set(0.04, 0.72, 0);
     rider.rotation.y = Math.PI / 2; // faces +X along horse travel direction!
     g.add(rider);
   }
@@ -997,9 +998,9 @@ export function buildAyutthayaFoliage(scene: THREE.Object3D): void {
 
   // Distant Ayutthaya Kingdom skyline of temple spires & emerald forests (-186 .. +186)
   for (let hx = -186; hx <= 186; hx += 9) {
-    const mound = new THREE.Mesh(new THREE.DodecahedronGeometry(3.4 + (Math.abs(hx) % 3) * 0.7, 0), horizonMat);
-    mound.scale.set(1.65, 0.82, 0.95);
-    mound.position.set(hx, 1.4, -11.5);
+    const mound = new THREE.Mesh(new THREE.DodecahedronGeometry(3.5 + (Math.abs(hx) % 3) * 0.7, 0), horizonMat);
+    mound.scale.set(1.75, 1.04, 0.95);
+    mound.position.set(hx, 0.65, -11.5);
     scene.add(mound);
     if (Math.abs(hx) % 27 === 0) {
       const chedi = new THREE.Mesh(new THREE.ConeGeometry(1.15, 5.2, 8), distantPrangMat);
@@ -1012,7 +1013,7 @@ export function buildAyutthayaFoliage(scene: THREE.Object3D): void {
   const bodhiXs = [-176, -152, -126, -104, -74, -56, -24, 4, 34, 46, 86, 108, 134, 154, 174];
   bodhiXs.forEach((bx, idx) => {
     const grp = new THREE.Group();
-    grp.position.set(bx, 0, idx % 2 === 0 ? -5.2 : -4.4);
+    grp.position.set(bx, 0, idx % 2 === 0 ? -6.2 : -5.6);
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.52, 3.8, 8), trunkMat);
     trunk.position.y = 1.9;
     grp.add(trunk);

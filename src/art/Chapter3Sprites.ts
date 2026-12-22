@@ -308,7 +308,7 @@ export function drawCh3CharacterCanvas(
   ctx.fill();
   if (kind === 'student_girl' || kind === 'teacher_wilai' || kind === 'mom_ch3') {
     ctx.beginPath();
-    ctx.arc(46, 34 + bob, 8, 0, Math.PI * 2);
+    ctx.arc(64, 14 + bob, 6.5, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.fillStyle = '#111827';
