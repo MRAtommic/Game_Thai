@@ -2706,7 +2706,7 @@ export class Chapter3Engine extends BaseChapterEngine {
         : null;
       if (nearest) {
         this.interactPrompt.classList.remove('hidden');
-        this.interactLabel.textContent = nearest.getLabel ? nearest.getLabel() : nearest.label;
+        this.setInteractPromptLabel(nearest.getLabel ? nearest.getLabel() : nearest.label);
       } else {
         this.interactPrompt.classList.add('hidden');
       }

@@ -491,20 +491,44 @@ export class Chapter6World {
       step.position.set(-1.6, 0.22 + s * 0.3, 2.75 - s * 0.24);
       grp.add(step);
     }
+    // Porch railing along the deck edge clear of the staircase landing
+    const railTop = new THREE.Mesh(new THREE.BoxGeometry(3.45, 0.08, 0.08), darkWood);
+    railTop.position.set(0.82, 2.28, 2.28);
+    grp.add(railTop);
+    [-0.85, 0.0, 0.85, 1.7, 2.48].forEach((rx) => {
+      const baluster = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.62, 0.07), darkWood);
+      baluster.position.set(rx, 1.98, 2.28);
+      grp.add(baluster);
+    });
 
-    // Main cabin + framed glowing windows
+    // Main cabin + wooden entrance door + framed glowing windows
     const cabin = new THREE.Mesh(new THREE.BoxGeometry(4.8, 2.3, 3.0), wood);
     cabin.position.set(0, 2.8, -0.1);
     cabin.castShadow = true;
     cabin.receiveShadow = true;
     grp.add(cabin);
 
+    // Cabin door aligned straight behind the wooden staircase landing
+    const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.98, 1.82, 0.09), darkWood);
+    doorFrame.position.set(-1.6, 2.6, 1.41);
+    const doorPanel = new THREE.Mesh(
+      new THREE.BoxGeometry(0.82, 1.7, 0.06),
+      new THREE.MeshStandardMaterial({ color: '#3b1f10', roughness: 0.86 })
+    );
+    doorPanel.position.set(-1.6, 2.57, 1.44);
+    const doorHandle = new THREE.Mesh(
+      new THREE.SphereGeometry(0.035, 8, 8),
+      new THREE.MeshStandardMaterial({ color: '#d4af37', metalness: 0.7, roughness: 0.3 })
+    );
+    doorHandle.position.set(-1.3, 2.55, 1.49);
+    grp.add(doorFrame, doorPanel, doorHandle);
+
     const winMat = new THREE.MeshBasicMaterial({ color: '#fde68a' });
-    [-1.25, 1.25].forEach((wx) => {
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(1.02, 1.02, 0.08), darkWood);
-      frame.position.set(wx, 2.85, 1.41);
-      const win = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.84), winMat);
-      win.position.set(wx, 2.85, 1.46);
+    [0.15, 1.5].forEach((wx) => {
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.96, 0.08), darkWood);
+      frame.position.set(wx, 2.88, 1.41);
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.78), winMat);
+      win.position.set(wx, 2.88, 1.46);
       grp.add(frame, win);
     });
 
@@ -515,10 +539,20 @@ export class Chapter6World {
     roof.castShadow = true;
     grp.add(roof);
 
-    // Warm paper lantern hanging under eaves
+    // Warm paper lantern physically hung by a dark wire cord & cap from the roof eaves
+    const lanternCord = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.014, 0.014, 1.72, 6),
+      new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.9 })
+    );
+    lanternCord.position.set(0, 3.06, 1.95);
+    const lanternCap = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.055, 0.09, 0.07, 8),
+      new THREE.MeshStandardMaterial({ color: '#271a12', roughness: 0.7, metalness: 0.35 })
+    );
+    lanternCap.position.set(0, 2.22, 1.95);
     const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 10), new THREE.MeshBasicMaterial({ color: lanternColor }));
     lantern.position.set(0, 2.05, 1.95);
-    grp.add(lantern);
+    grp.add(lanternCord, lanternCap, lantern);
 
     this.extLightPool.addSource({
       x,

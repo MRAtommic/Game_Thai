@@ -2057,6 +2057,40 @@ export function buildTrafficAndParkedVehicles(scene: THREE.Scene): MovingVehicle
         };
       }
 
+      const matOrigState = new WeakMap<THREE.Material, { opacity: number; transparent: boolean; depthWrite: boolean }>();
+
+      function applyVehicleOcclusionFade(group: THREE.Object3D, alpha: number): void {
+        group.traverse((child) => {
+          if (!(child instanceof THREE.Mesh)) return;
+          const mats = Array.isArray(child.material) ? child.material : [child.material];
+          for (const mat of mats) {
+            if (!mat || !('opacity' in mat)) continue;
+            let orig = matOrigState.get(mat);
+            if (!orig) {
+              orig = { opacity: mat.opacity, transparent: mat.transparent, depthWrite: mat.depthWrite };
+              matOrigState.set(mat, orig);
+            }
+            if (alpha >= 0.99) {
+              mat.opacity = orig.opacity;
+              mat.transparent = orig.transparent;
+              mat.depthWrite = orig.depthWrite;
+            } else {
+              mat.transparent = true;
+              mat.opacity = Math.min(orig.opacity, alpha);
+              mat.depthWrite = false;
+            }
+          }
+        });
+      }
+
+      function computeTrafficOcclusionAlpha(vehicleX: number, playerX: number | undefined, halfSpan: number): number {
+        if (playerX === undefined) return 1;
+        const dist = Math.abs(vehicleX - playerX);
+        if (dist >= halfSpan) return 1;
+        const t = THREE.MathUtils.clamp((dist - halfSpan * 0.45) / (halfSpan * 0.55), 0, 1);
+        return THREE.MathUtils.lerp(0.22, 1, t);
+      }
+
       /** Updates all moving vehicles, Songthaew, Rot Hae, Temple Fair & Rural actors smoothly reacting to current VillageMood! */
       export function animateIsaanWorldLife(
         dt: number,
@@ -2069,7 +2103,8 @@ export function buildTrafficAndParkedVehicles(scene: THREE.Scene): MovingVehicle
         songthaew: SongthaewController,
         vehicles: MovingVehicle[],
         fair: TempleFairController,
-        rural: RuralActorsController
+        rural: RuralActorsController,
+        playerX?: number
       ): void {
         const isFestive = mood === 'festive';
         const isLockdown = mood === 'lockdown';
@@ -2088,6 +2123,8 @@ export function buildTrafficAndParkedVehicles(scene: THREE.Scene): MovingVehicle
           rotHae.group.position.x = rotHae.x;
           rotHae.group.scale.x = rotHae.dir;
           rotHae.banner.scale.x = rotHae.dir;
+          const rotAlpha = computeTrafficOcclusionAlpha(rotHae.x, playerX, 5.2);
+          applyVehicleOcclusionFade(rotHae.group, rotAlpha);
           rotHae.wheels.forEach((w) => (w.rotation.z -= 5.8 * dt));
           const beatIdx = Math.floor(clock * 4.4);
           const partyCols = ['#f43f5e', '#22d3ee', '#facc15', '#a855f7', '#4ade80'];
@@ -2097,6 +2134,7 @@ export function buildTrafficAndParkedVehicles(scene: THREE.Scene): MovingVehicle
           });
           rotHae.dancers.forEach((d) => {
             d.group.position.x = rotHae.x + d.offsetX * rotHae.dir;
+            applyVehicleOcclusionFade(d.group, computeTrafficOcclusionAlpha(d.group.position.x, playerX, 4.2));
             d.group.position.y = Math.abs(Math.sin(clock * 6.2 + d.phase)) * 0.06;
             d.group.rotation.z = Math.sin(clock * 3.8 + d.phase) * 0.03;
             d.group.rotation.y = rotHae.dir * (Math.PI / 2) + Math.sin(clock * 2.8 + d.phase) * 0.22;
@@ -2145,6 +2183,7 @@ export function buildTrafficAndParkedVehicles(scene: THREE.Scene): MovingVehicle
           songthaew.group.scale.x = songthaew.dir;
           songthaew.banner.scale.x = songthaew.dir;
           songthaew.headlight.intensity = isDay ? 0.5 : 4.2;
+          applyVehicleOcclusionFade(songthaew.group, computeTrafficOcclusionAlpha(songthaew.x, playerX, 4.8));
         } else {
           songthaew.headlight.intensity = 0;
         }
@@ -2167,6 +2206,9 @@ export function buildTrafficAndParkedVehicles(scene: THREE.Scene): MovingVehicle
           v.group.position.x = v.x;
           v.wheels.forEach((w) => (w.rotation.z -= v.speed * 2.6 * dt));
           if (v.headlight) v.headlight.intensity = isDay ? 0.35 : 3.4;
+          if (v.laneZ >= 3.2) {
+            applyVehicleOcclusionFade(v.group, computeTrafficOcclusionAlpha(v.x, playerX, 4.2));
+          }
         });
 
         rural.saleng.group.visible = isFestive;

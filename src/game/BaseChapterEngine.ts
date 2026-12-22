@@ -5,7 +5,7 @@ import { DialogueLine } from '../types';
 import { CutscenePlayer } from '../ui/CutscenePlayer';
 import { setTouchButtonIcon } from '../ui/HudIcons';
 import { HorrorMiniGameKind, runHorrorMiniGameSession } from '../ui/HorrorMiniGames';
-import { showSharedToast } from './SharedGameUtils';
+import { isTouchControlViewport, formatInteractLabelForDevice, showSharedToast } from './SharedGameUtils';
 
 export interface DialogueRenderHooks {
   dialect?: 'isaan' | 'lanna';
@@ -159,6 +159,10 @@ export abstract class BaseChapterEngine {
     showSharedToast(this.toastContainer, msg, horror, durationMs);
   }
 
+  protected setInteractPromptLabel(label: string): void {
+    this.interactLabel.textContent = formatInteractLabelForDevice(label);
+  }
+
   protected startDialogueWithHooks(lines: DialogueLine[], hooks: DialogueRenderHooks): void {
     this.activeDialogue = lines;
     this.dialogueIndex = 0;
@@ -211,6 +215,9 @@ export abstract class BaseChapterEngine {
         this.dialogueChoices.appendChild(btn);
       });
     } else {
+      this.dialogueContinue.textContent = isTouchControlViewport()
+        ? 'แตะเพื่อไปต่อ'
+        : 'แตะหรือกด [E / Space] เพื่อไปต่อ (เลือกตอบกด 1-4)';
       this.dialogueContinue.classList.remove('hidden');
     }
   }

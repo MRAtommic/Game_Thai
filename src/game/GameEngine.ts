@@ -4156,13 +4156,13 @@ export class GameEngine extends BaseChapterEngine {
           : undefined;
       if (nearest) {
         this.interactPrompt.classList.remove('hidden');
-        this.interactLabel.textContent = nearest.getLabel ? nearest.getLabel() : nearest.label;
+        this.setInteractPromptLabel(nearest.getLabel ? nearest.getLabel() : nearest.label);
       } else if (nearHideSpot && canMove) {
         this.interactPrompt.classList.remove('hidden');
-        this.interactLabel.textContent = this.isHidden ? 'กด [E] ออกจากที่ซ่อน' : `กด [E] แอบหลัง${nearHideSpot.label}`;
+        this.setInteractPromptLabel(this.isHidden ? 'กด [E] ออกจากที่ซ่อน' : `กด [E] แอบหลัง${nearHideSpot.label}`);
       } else if ((nearMansionStairUp || nearMansionStairDown) && canMove) {
         this.interactPrompt.classList.remove('hidden');
-        this.interactLabel.textContent = nearMansionStairUp && nearMansionStairDown ? 'กด [W] ขึ้น / [S] ลงบันได' : nearMansionStairUp ? 'กด [W] ขึ้นบันไดชั้นบน' : 'กด [S] ลงบันไดชั้นล่าง';
+        this.setInteractPromptLabel(nearMansionStairUp && nearMansionStairDown ? 'กด [W] ขึ้น / [S] ลงบันได' : nearMansionStairUp ? 'กด [W] ขึ้นบันไดชั้นบน' : 'กด [S] ลงบันไดชั้นล่าง');
       } else if (nearStairs && canMove) {
         this.interactPrompt.classList.remove('hidden');
         const dirText =
@@ -4171,7 +4171,7 @@ export class GameEngine extends BaseChapterEngine {
             : this.state.floor === 3
               ? 'กด [S] ลงชั้น 2'
               : 'กด [W] ขึ้น / [S] ลงบันได';
-        this.interactLabel.textContent = dirText;
+        this.setInteractPromptLabel(dirText);
       } else {
         this.interactPrompt.classList.add('hidden');
       }

@@ -1674,7 +1674,7 @@ export class Chapter4Engine extends BaseChapterEngine {
     const near = !paused ? this.getNearestAction() : null;
     if (near) {
       this.interactPrompt.classList.remove('hidden');
-      this.interactLabel.textContent = near.label;
+      this.setInteractPromptLabel(near.label);
     } else {
       this.interactPrompt.classList.add('hidden');
     }

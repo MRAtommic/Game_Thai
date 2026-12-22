@@ -80,15 +80,15 @@ export function buildAyutthayaLandmarks(scene: THREE.Object3D): AyutthayaLandmar
   [-168, -128, -84, -36, 18, 72, 134, 178].forEach((px, idx) => {
     addPartBox(scene, 3.6, 0.14, 2.1, woodMid, px, 0.08, 3.6);
     [-1.4, 1.4].forEach((ox) => addPartBox(scene, 0.16, 1.25, 0.16, woodDark, px + ox, 0.42, 4.48));
-    addPartBox(scene, 0.1, 1.55, 0.1, woodDark, px - 2.05, 0.78, 2.7);
+    addPartBox(scene, 0.1, 0.96, 0.1, woodDark, px + 1.62, 0.42, 4.48);
     const pierSign = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.65, 0.44),
+      new THREE.PlaneGeometry(1.42, 0.38),
       new THREE.MeshBasicMaterial({
-        map: makeAyutthayaSignTex('#451a03', '#eab308', '#fef08a', idx === 7 ? 'ท่าเรืออพยพ' : 'ท่าน้ำลงเรือ [E]'),
+        map: makeAyutthayaSignTex('#451a03', '#eab308', '#fef08a', idx === 7 ? 'ท่าเรืออพยพ' : 'ท่าน้ำลงเรือ'),
         side: THREE.DoubleSide,
       })
     );
-    pierSign.position.set(px - 2.05, 1.38, 2.76);
+    pierSign.position.set(px + 1.62, 0.64, 4.56);
     scene.add(pierSign);
   });
 

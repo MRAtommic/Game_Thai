@@ -16,6 +16,19 @@ export function isTouchControlViewport(): boolean {
   return 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth <= 900;
 }
 
+/** Strip PC keyboard shortcut badges (e.g. [E], [B], [W]/[S]) on touch viewports so prompts stay clean. */
+export function formatInteractLabelForDevice(label: string): string {
+  if (!isTouchControlViewport()) return label;
+  return label
+    .replace(/กด\s*\[W\]\s*ขึ้น\s*\/\s*\[S\]\s*ลงบันได/g, 'ใช้ปุ่มขึ้น / ลงบันได')
+    .replace(/กด\s*\[W\]\s*/g, 'ใช้ปุ่มขึ้น ')
+    .replace(/กด\s*\[S\]\s*/g, 'ใช้ปุ่มลง ')
+    .replace(/กด\s*\[[A-Z0-9\s/]+\]\s*/gi, '')
+    .replace(/\s*\[[A-Z0-9\s/]+\]/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 export function showSharedToast(container: HTMLElement, msg: string, horror = false, durationMs = 4000): void {
   const clean = stripAllUiEmoji(msg);
   if (!clean) return;

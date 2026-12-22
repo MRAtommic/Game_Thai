@@ -1612,7 +1612,7 @@ export class Chapter6Engine extends BaseChapterEngine {
       const nearest = this.getNearestAction();
       if (nearest) {
         this.interactPrompt.classList.remove('hidden');
-        this.interactLabel.textContent = nearest.label;
+        this.setInteractPromptLabel(nearest.label);
       } else {
         this.interactPrompt.classList.add('hidden');
       }

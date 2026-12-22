@@ -2031,7 +2031,7 @@ export class Chapter5Engine extends BaseChapterEngine {
     const near = canMove ? this.getNearestInteractable() : null;
     if (near) {
       this.interactPrompt.classList.remove('hidden');
-      this.interactLabel.textContent = near.getLabel ? near.getLabel() : (near.label ?? 'สำรวจ');
+      this.setInteractPromptLabel(near.getLabel ? near.getLabel() : (near.label ?? 'สำรวจ'));
     } else {
       this.interactPrompt.classList.add('hidden');
     }

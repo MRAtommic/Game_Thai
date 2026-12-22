@@ -1349,20 +1349,31 @@ export class IsaanWorld {
       this.addBox(this.scene, 0.06, 0.85, 0.06, '#a16207', coopX + s * 0.22, 1.02, -2.04);
     }
     this.addThaiGableRoof(this.scene, coopX, 1.48, -2.45, 1.85, 1.15, 0.55, '#6b4f2e');
-    const chickRamp = this.addBox(this.scene, 0.36, 0.06, 0.82, '#8c6239', coopX, 0.28, -1.72);
-    chickRamp.rotation.x = 0.58;
+    const chickRamp = this.addBox(this.scene, 0.36, 0.06, 0.82, '#8c6239', coopX, 0.34, -1.7);
+    chickRamp.rotation.x = 0.56;
     const coopLamp = new THREE.PointLight('#ffbe6b', 2.8, 9, 1.2);
     coopLamp.position.set(coopX, 2.0, -1.2);
     this.scene.add(coopLamp);
 
-    // Farmer tossing feed beside chicken coop + pecking chickens
+    // Farmer tossing feed beside chicken coop + grounded pecking chickens with legs/beak/comb
     this.addBox(this.scene, 0.34, 0.68, 0.24, '#92400e', 11.2, 0.9, -1.25);
-    this.addBox(this.scene, 0.3, 0.55, 0.22, '#3b2416', 11.2, 0.28, -1.25);
+    this.addBox(this.scene, 0.12, 0.52, 0.14, '#3b2416', 11.11, 0.26, -1.25);
+    this.addBox(this.scene, 0.12, 0.52, 0.14, '#3b2416', 11.29, 0.26, -1.25);
     this.addBox(this.scene, 0.26, 0.26, 0.24, '#cf9970', 11.2, 1.38, -1.25);
     [9.45, 10.05, 10.65].forEach((cx, idx) => {
       const chk = new THREE.Group();
-      this.addBox(chk, 0.26, 0.18, 0.16, idx === 0 ? '#b45309' : '#f8fafc', 0, 0.22, 0);
-      this.addBox(chk, 0.1, 0.12, 0.1, '#ef4444', 0.14 * (idx % 2 === 0 ? 1 : -1), 0.32, 0);
+      const dir = idx % 2 === 0 ? 1 : -1;
+      const bodyCol = idx === 0 ? '#b45309' : '#f8fafc';
+      // Legs & feet grounded at y = 0
+      this.addBox(chk, 0.03, 0.13, 0.03, '#ea580c', -0.05, 0.065, -0.03);
+      this.addBox(chk, 0.03, 0.13, 0.03, '#ea580c', 0.05, 0.065, 0.03);
+      // Plump body + tail + wing
+      this.addBox(chk, 0.26, 0.18, 0.16, bodyCol, 0, 0.2, 0);
+      this.addBox(chk, 0.12, 0.11, 0.12, idx === 0 ? '#78350f' : '#e2e8f0', -0.14 * dir, 0.27, 0);
+      // Head, red comb & orange beak
+      this.addBox(chk, 0.11, 0.12, 0.1, bodyCol, 0.14 * dir, 0.31, 0);
+      this.addBox(chk, 0.08, 0.05, 0.04, '#dc2626', 0.14 * dir, 0.39, 0);
+      this.addBox(chk, 0.06, 0.035, 0.04, '#f59e0b', 0.21 * dir, 0.3, 0);
       chk.position.set(cx, 0, -1.08 - (idx % 2) * 0.2);
       this.scene.add(chk);
       this.chickens.push(chk);
@@ -1370,13 +1381,21 @@ export class IsaanWorld {
 
     // 3) Fisherman standing ON TOP OF Wooden Pier casting a Fishing Net with Haul Line & Catching Fish! (x = 20.5 .. 22.3)
     const pierDeckY = 0.5;
-    this.addBox(this.scene, 0.34, 0.7, 0.24, '#0f766e', 20.5, pierDeckY + 0.9, -2.55);
-    this.addBox(this.scene, 0.3, 0.55, 0.22, '#1e293b', 20.5, pierDeckY + 0.28, -2.55);
-    this.addBox(this.scene, 0.26, 0.26, 0.24, '#cf9970', 20.5, pierDeckY + 1.38, -2.55);
-    this.addBox(this.scene, 0.36, 0.08, 0.08, '#cf9970', 20.72, pierDeckY + 1.0, -2.52).rotation.z = -0.25; // outstretched holding arm
-    const fHat = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.2, 8), new THREE.MeshStandardMaterial({ color: '#a16207' }));
-    fHat.position.set(20.5, pierDeckY + 1.58, -2.55);
+    // Separate trouser legs & sandal feet squarely grounded on pierDeckY
+    this.addBox(this.scene, 0.12, 0.5, 0.14, '#1e293b', 20.41, pierDeckY + 0.28, -2.55);
+    this.addBox(this.scene, 0.12, 0.5, 0.14, '#1e293b', 20.59, pierDeckY + 0.28, -2.55);
+    this.addBox(this.scene, 0.14, 0.05, 0.2, '#5c341e', 20.41, pierDeckY + 0.025, -2.52);
+    this.addBox(this.scene, 0.14, 0.05, 0.2, '#5c341e', 20.59, pierDeckY + 0.025, -2.52);
+    this.addBox(this.scene, 0.34, 0.64, 0.24, '#0f766e', 20.5, pierDeckY + 0.85, -2.55);
+    this.addBox(this.scene, 0.26, 0.26, 0.24, '#cf9970', 20.5, pierDeckY + 1.32, -2.55);
+    const arm = this.addBox(this.scene, 0.42, 0.085, 0.085, '#cf9970', 20.72, pierDeckY + 0.98, -2.53);
+    arm.rotation.z = -0.14; // angled squarely onto the haul rope endpoint
+    const fHat = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.22, 10), new THREE.MeshStandardMaterial({ color: '#a16207', roughness: 0.88 }));
+    fHat.position.set(20.5, pierDeckY + 1.52, -2.55);
     this.scene.add(fHat);
+    const fHatBand = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.24, 0.05, 10), new THREE.MeshStandardMaterial({ color: '#78350f', roughness: 0.9 }));
+    fHatBand.position.set(20.5, pierDeckY + 1.44, -2.55);
+    this.scene.add(fHatBand);
     // Wicker Thai fish basket (ข้องใส่ปลา) beside fisherman on pier
     const basket = new THREE.Mesh(
       new THREE.CylinderGeometry(0.16, 0.22, 0.32, 10),
@@ -1394,8 +1413,8 @@ export class IsaanWorld {
     this.scene.add(this.castNetMesh);
 
     const ropeGeo = new THREE.BufferGeometry().setFromPoints([
-      new THREE.Vector3(20.85, pierDeckY + 0.96, -2.52),
-      new THREE.Vector3(21.45, 1.0, -2.68),
+      new THREE.Vector3(20.92, pierDeckY + 0.95, -2.53),
+      new THREE.Vector3(21.5, 1.0, -2.68),
       new THREE.Vector3(22.1, 0.9, -2.85),
     ]);
     this.netRopeLine = new THREE.Line(ropeGeo, new THREE.LineBasicMaterial({ color: '#fef3c7' }));
@@ -3022,7 +3041,8 @@ export class IsaanWorld {
       this.songthaewCtrl,
       this.trafficVehicles,
       this.templeFairCtrl,
-      this.ruralActorsCtrl
+      this.ruralActorsCtrl,
+      isInside ? undefined : playerX
     );
 
     const extMult = isInside ? 0 : (isDay ? 0.18 : 1.0) * (mood === 'lockdown' ? 0.55 : 1.0);
