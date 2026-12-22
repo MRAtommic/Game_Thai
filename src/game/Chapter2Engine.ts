@@ -2337,20 +2337,40 @@ export class Chapter2Engine extends BaseChapterEngine {
       dialect: 'isaan',
       choicePrefix: '',
       drawPortrait: (ctx, line) => {
-        const kindMap: Record<string, Parameters<typeof drawCh2CharacterCanvas>[0]> = {
-          player: 'noom',
-          vendor: 'mom',
-          prim: 'sister',
-          uncle: 'monk',
-          tom: 'butcher',
-        };
-        const k = kindMap[line.portrait];
+        const sp = line.speaker;
+        const isDoc =
+          sp.includes('สมุดข่อย') ||
+          sp.includes('จารึก') ||
+          sp.includes('เสียงกระซิบ') ||
+          sp.includes('รุ่งเช้า') ||
+          sp.includes('เงาหญิงชุดเขียว');
+        let k: Parameters<typeof drawCh2CharacterCanvas>[0] | undefined;
+        if (!isDoc) {
+          if (sp.includes('กระสือ')) k = 'krasue';
+          else if (sp.includes('ยายสาย')) k = 'yai_sai';
+          else if (sp.includes('ตาชม') || sp.includes('ลุงทิด') || sp.includes('ชาวบ้านเลี้ยงไก่')) k = 'herbal_vendor';
+          else if (sp.includes('ป้าบัว')) k = 'fish_vendor';
+          else if (sp.includes('เฮียตี๋')) k = 'butcher';
+          else if (sp.includes('แม่คำ') || sp.includes('หมออนามัย') || sp.includes('แม่ลำไย')) k = 'mom';
+          else if (sp.includes('น้องแก้ว')) k = 'sister';
+          else if (sp.includes('หลวงพี่')) k = 'monk';
+          else if (sp.includes('หนุ่ม')) k = 'noom';
+          else {
+            const kindMap: Record<string, Parameters<typeof drawCh2CharacterCanvas>[0]> = {
+              player: 'noom',
+              vendor: 'mom',
+              prim: 'sister',
+              uncle: 'monk',
+              tom: 'butcher',
+            };
+            k = kindMap[line.portrait];
+          }
+        }
         if (k) {
-          const sp = drawCh2CharacterCanvas(k, 0);
-          ctx.drawImage(sp, 16, 4, 96, 120, 0, 0, 96, 96);
+          const spCanvas = drawCh2CharacterCanvas(k, 0);
+          ctx.drawImage(spCanvas, 16, 4, 96, 120, 0, 0, 96, 96);
         } else {
-          ctx.fillStyle = '#182236';
-          ctx.fillRect(0, 0, 96, 96);
+          this.drawDocumentPortrait(ctx);
         }
       },
     });

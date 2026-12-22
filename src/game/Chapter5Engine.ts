@@ -158,7 +158,7 @@ export class Chapter5Engine extends BaseChapterEngine {
           speaker: 'กล้อง',
           role: 'นศ.ปี 1 วิจิตรศิลป์ มช.',
           portrait: 'player',
-          text: 'ลมเชิงดอยค่ำนี้เย็นยะเยือกแปลกๆ แฮะ... ไหนปี้พลอยว่าจะนัดส่งไฟล์ภาพงานคืนเข้าพรรษาก่อนเที่ยงคืน กว่าจะปั่นกล้องไล่เก็บฮูปกาดหมั้ว ศาลาธรรม แล้วก็อ่างแก้วจนครบก็มืดพอดี',
+          text: 'ลมเชิงดอยเย็นนี้หนาวเยือกแปลกๆ แฮะ... ไหนปี้พลอยว่าจะนัดส่งไฟล์ภาพงานคืนเข้าพรรษาก่อนเที่ยงคืน กว่าจะปั่นจักรยานแบกกล้องไล่เก็บฮูปกาดหมั้ว ศาลาธรรม แล้วก็อ่างแก้วจนครบก็มืดพอดี',
         },
         {
           speaker: 'กล้อง (เหลียวหันไปมองเงาแนวสนข้างอ่างแก้ว)',
@@ -1792,18 +1792,23 @@ export class Chapter5Engine extends BaseChapterEngine {
       dialect: 'lanna',
       choicePrefix: '> ',
       drawPortrait: (ctx, line) => {
+        const sp = line.speaker;
+        if (sp.includes('เสียงก้อง') || sp.includes('เสียงแผ่วเบา')) {
+          this.drawDocumentPortrait(ctx);
+          return;
+        }
         const kindMap: Record<DialogueLine['portrait'], Ch5CharacterKind> = {
           player: 'nuea',
           vendor: 'mae_ka_kad',
-          uncle: line.speaker.includes('พระครูบา') ? 'monk_lanna' : 'nan_guard',
+          uncle: sp.includes('พระครูบา') || sp.includes('หลวงตา') ? 'monk_lanna' : 'nan_guard',
           tom: 'nan_guard',
           worker: 'nan_guard',
-          prim: line.speaker.includes('เจ้านาง') ? 'jao_nang' : 'senior_ploy',
+          prim: sp.includes('เจ้านาง') ? 'jao_nang' : 'senior_ploy',
           narrator: 'palanquin_ghost',
         };
-        const sp = drawCh5CharacterCanvas(kindMap[line.portrait], 0);
+        const spCanvas = drawCh5CharacterCanvas(kindMap[line.portrait], 0);
         // Frame expressive upper-body bust inside 96x96 portrait without vertical squash
-        ctx.drawImage(sp, 0, 0, sp.width, Math.round(sp.width * 1.05), 0, 0, 96, 96);
+        ctx.drawImage(spCanvas, 0, 0, spCanvas.width, Math.round(spCanvas.width * 1.05), 0, 0, 96, 96);
       },
     });
   }

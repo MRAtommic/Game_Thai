@@ -505,15 +505,18 @@ export function makeAyutthayaBoat(
   });
 
   // Upward-curving Siamese Sampan prow & stern with gilded bow post (โขนเรือ)
+  // Wide base faces INWARD into the hull; narrow tapered tip curves OUTWARD & UP!
   [-1, 1].forEach((endDir) => {
-    const prowDeck = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.49, length * 0.28, 6), plankWood);
-    prowDeck.rotation.z = endDir * (Math.PI / 2 - 0.12);
-    prowDeck.rotation.x = Math.PI / 4;
-    prowDeck.scale.set(0.62, 1, 1.05);
-    prowDeck.position.set(endDir * (length * 0.46), 0.28, 0);
-    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.07, 0.36, 6), trimWood);
-    tip.position.set(endDir * (length * 0.56), 0.48, 0);
-    tip.rotation.z = -endDir * 0.35;
+    const prowDeck = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.11, 0.46, length * 0.28, 8),
+      plankWood
+    );
+    prowDeck.rotation.z = -endDir * (Math.PI / 2 - 0.22);
+    prowDeck.scale.set(0.46, 1, 1.06);
+    prowDeck.position.set(endDir * (length * 0.45), 0.28, 0);
+    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.065, 0.42, 6), trimWood);
+    tip.position.set(endDir * (length * 0.59), 0.52, 0);
+    tip.rotation.z = -endDir * 0.36;
     g.add(prowDeck, tip);
   });
 

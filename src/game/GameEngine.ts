@@ -194,7 +194,7 @@ export class GameEngine extends BaseChapterEngine {
           speaker: 'ต้น',
           role: 'นักศึกษาปี 2',
           portrait: 'player',
-          text: 'ซอยลึกเอาเรื่องแฮะ... แต่หอนี้ค่าเช่าถูกกว่าที่อื่นเกือบครึ่ง เดินเข้าม. ก็แป๊บเดียว',
+          text: 'ซอยลึกเอาเรื่องแฮะ... แต่หอนี้ค่าเช่าถูกกว่าที่อื่นเกือบครึ่ง เดินเข้า ม. ก็แป๊บเดียว',
         },
         {
           speaker: 'ต้น',
@@ -3345,20 +3345,41 @@ export class GameEngine extends BaseChapterEngine {
     this.startDialogueWithHooks(lines, {
       choicePrefix: '> ',
       drawPortrait: (ctx, line) => {
-        if (line.portrait !== 'narrator') {
-          const spriteCanvas = drawCharacterCanvas(line.portrait as CharacterKind, 0);
+        const sp = line.speaker;
+        const isDoc =
+          sp.includes('บอร์ด') ||
+          sp.includes('กระดาษ') ||
+          sp.includes('แฟ้ม') ||
+          sp.includes('โต๊ะทำงาน') ||
+          sp.includes('สมุดบันทึก') ||
+          sp.includes('ใบเสร็จ') ||
+          sp.includes('เครื่องอัดเสียง') ||
+          sp.includes('เสียงประตู') ||
+          sp.includes('คลิปเสียง');
+        let kind: CharacterKind | null = null;
+        if (!isDoc) {
+          if (sp.includes('ดาบวิชัย') || sp.includes('วิชัย')) kind = 'police';
+          else if (sp.includes('พี่เบิร์ด') || sp.includes('วินมอไซค์')) kind = 'win_moto';
+          else if (sp.includes('ช่างตง')) kind = 'electrician';
+          else if (sp.includes('หัวหน้ากลุ่มเด็กช่าง')) kind = 'gang_maroon';
+          else if (sp.includes('พนักงาน 24-Seven')) kind = 'clerk';
+          else if (sp.includes('รถเมล์')) kind = 'office_lady';
+          else if (sp.includes('ป้าสมร')) kind = 'laundry_lady';
+          else if (sp.includes('เฮียหมู')) kind = 'noodle_chef';
+          else if (sp.includes('พี่สมชาย')) kind = 'worker';
+          else if (sp.includes('ป้ากิม')) kind = 'vendor';
+          else if (sp.includes('ลุงชัย')) kind = 'uncle';
+          else if (sp.includes('พี่ต้อม')) kind = 'tom';
+          else if (sp.includes('เงาข้างหน้าต่าง') || sp.includes('พริม')) kind = 'prim';
+          else if (sp.includes('ต้น')) kind = 'player';
+          else if (line.portrait !== 'narrator') kind = line.portrait as CharacterKind;
+        }
+        if (kind) {
+          const spriteCanvas = drawCharacterCanvas(kind, 0);
           ctx.imageSmoothingEnabled = true;
-          ctx.drawImage(spriteCanvas, 16, 4, 64, 88);
+          ctx.drawImage(spriteCanvas, 16, 4, 96, 120, 0, 0, 96, 96);
         } else {
-          ctx.fillStyle = '#182032';
-          ctx.fillRect(0, 0, 96, 96);
-          ctx.strokeStyle = '#c89e4c';
-          ctx.lineWidth = 2;
-          ctx.strokeRect(20, 18, 56, 60);
-          ctx.fillStyle = '#e0a94c';
-          ctx.fillRect(28, 30, 40, 4);
-          ctx.fillRect(28, 42, 32, 3);
-          ctx.fillRect(28, 52, 36, 3);
+          this.drawDocumentPortrait(ctx);
         }
       },
     });

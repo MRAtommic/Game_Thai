@@ -264,6 +264,19 @@ export abstract class BaseChapterEngine {
     setTouchButtonIcon(this.touchPhoto, 'camera', undefined, false);
   }
 
+  protected drawDocumentPortrait(ctx: CanvasRenderingContext2D): void {
+    ctx.fillStyle = '#141923';
+    ctx.fillRect(0, 0, 96, 96);
+    ctx.strokeStyle = '#c89e4c';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(20, 18, 56, 60);
+    ctx.fillStyle = '#e0a94c';
+    ctx.fillRect(28, 30, 40, 4);
+    ctx.fillRect(28, 42, 32, 3);
+    ctx.fillRect(28, 52, 36, 3);
+    ctx.fillRect(28, 62, 24, 3);
+  }
+
   protected cleanupEngineBase(): void {
     this.running = false;
     cancelAnimationFrame(this.rafId);

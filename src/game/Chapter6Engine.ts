@@ -562,13 +562,7 @@ export class Chapter6Engine extends BaseChapterEngine {
           }
           ctx.drawImage(spr, 32, 16, 80, 80, 4, 4, 88, 88);
         } else {
-          ctx.strokeStyle = '#c89e4c';
-          ctx.lineWidth = 2;
-          ctx.strokeRect(20, 18, 56, 60);
-          ctx.fillStyle = '#e0a94c';
-          ctx.fillRect(28, 30, 40, 4);
-          ctx.fillRect(28, 42, 32, 3);
-          ctx.fillRect(28, 52, 36, 3);
+          this.drawDocumentPortrait(ctx);
         }
       },
     });

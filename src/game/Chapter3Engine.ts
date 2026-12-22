@@ -2274,17 +2274,41 @@ export class Chapter3Engine extends BaseChapterEngine {
     this.startDialogueWithHooks(lines, {
       choicePrefix: '',
       drawPortrait: (ctx, line) => {
-        const kindMap = {
-          player: 'peem',
-          vendor: 'mom_ch3',
-          uncle: 'janitor_man',
-          tom: 'kong_bully',
-          prim: 'dancer_ghost',
-          worker: 'teacher_somchai',
-          narrator: 'teacher_wilai',
-        } as const;
-        const sp = drawCh3CharacterCanvas(kindMap[line.portrait], 0);
-        ctx.drawImage(sp, 16, 4, 96, 120, 0, 0, 96, 96);
+        const sp = line.speaker;
+        const isDoc =
+          sp.includes('แฟ้มลงเวลา') ||
+          sp.includes('สมุดเวชระเบียน') ||
+          sp.includes('บอร์ดร้องเรียน') ||
+          sp.includes('เสียงผู้หญิงในเทป') ||
+          sp.includes('เสียงผู้ชายในเทป');
+        if (isDoc) {
+          this.drawDocumentPortrait(ctx);
+          return;
+        }
+        let kind: Parameters<typeof drawCh3CharacterCanvas>[0];
+        if (sp.includes('เพื่อนร่วมชั้น')) kind = 'student_girl';
+        else if (sp.includes('ป้าแม่ค้าสหกรณ์') || sp.includes('พยาบาล')) kind = 'vendor_coop';
+        else if (sp.includes('ครูวิไล')) kind = 'teacher_wilai';
+        else if (sp.includes('ครูสมชาย')) kind = 'teacher_somchai';
+        else if (sp.includes('ลุงมั่น') || sp.includes('แปะร้านกาแฟ')) kind = 'janitor_man';
+        else if (sp.includes('ไอ้ก้อง')) kind = 'kong_bully';
+        else if (sp.includes('แม่ของภีม')) kind = 'mom_ch3';
+        else if (sp.includes('ดาวประกาย') || sp.includes('นางรำ')) kind = 'dancer_ghost';
+        else if (sp.includes('ภีม')) kind = 'peem';
+        else {
+          const kindMap = {
+            player: 'peem',
+            vendor: 'mom_ch3',
+            uncle: 'janitor_man',
+            tom: 'kong_bully',
+            prim: 'dancer_ghost',
+            worker: 'teacher_somchai',
+            narrator: 'teacher_wilai',
+          } as const;
+          kind = kindMap[line.portrait];
+        }
+        const spCanvas = drawCh3CharacterCanvas(kind, 0);
+        ctx.drawImage(spCanvas, 16, 4, 96, 120, 0, 0, 96, 96);
       },
     });
   }

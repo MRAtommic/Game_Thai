@@ -1929,8 +1929,29 @@ export class Chapter4Engine extends BaseChapterEngine {
     this.startDialogueWithHooks(lines, {
       choicePrefix: '> ',
       drawPortrait: (ctx, line) => {
-        const pKind: Ch4CharacterKind = line.portrait === 'player' ? 'man' : line.portrait === 'vendor' ? 'phudsorn' : line.portrait === 'uncle' ? 'smith' : 'narrator';
-        drawCh4CharacterCanvas(ctx, pKind, 0, 96, 96);
+        const sp = line.speaker;
+        if (sp.includes('เสียงระฆัง') || sp.includes('หอกลอง') || sp.includes('สมุดข่อย')) {
+          this.drawDocumentPortrait(ctx);
+          return;
+        }
+        let pKind: Ch4CharacterKind;
+        if (sp.includes('ขุนราม')) pKind = 'khun_ram';
+        else if (sp.includes('หลวงตาคง') || sp.includes('หลวงตา')) pKind = 'monk_khong';
+        else if (sp.includes('พระยาวิชัย')) pKind = 'noble';
+        else if (sp.includes('ลุงสิน')) pKind = 'smith';
+        else if (sp.includes('แม่พุดซ้อน') || sp.includes('พุดซ้อน')) pKind = 'phudsorn';
+        else if (sp.includes('เสือคำ')) pKind = 'suea_kham';
+        else if (sp.includes('โจร')) pKind = 'bandit';
+        else if (sp.includes('ผีห่า')) pKind = 'phee_ha';
+        else if (sp.includes('กล้า')) pKind = 'child_kla';
+        else if (sp.includes('มั่น')) pKind = 'man';
+        else pKind = line.portrait === 'player' ? 'man' : line.portrait === 'vendor' ? 'phudsorn' : line.portrait === 'uncle' ? 'smith' : 'narrator';
+        const off = document.createElement('canvas');
+        off.width = 96;
+        off.height = 128;
+        const octx = off.getContext('2d')!;
+        drawCh4CharacterCanvas(octx, pKind, 0, 96, 128);
+        ctx.drawImage(off, 14, 2, 68, 86, 0, 0, 96, 96);
       },
     });
   }
