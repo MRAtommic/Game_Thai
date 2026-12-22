@@ -155,7 +155,16 @@ export function buildAyutthayaInnerCity(
 ): AyutthayaInnerHandles {
   const goldMat = new THREE.MeshStandardMaterial({ color: '#eab308', metalness: 0.72, roughness: 0.2 });
   const whiteStuccoMat = new THREE.MeshStandardMaterial({ color: '#f3ede0', roughness: 0.68 });
-  const terracottaWallMat = new THREE.MeshStandardMaterial({ color: '#9c3a28', roughness: 0.78 });
+  const terracottaWallMat = new THREE.MeshStandardMaterial({
+    map: makeAyutthayaBrickTex(14, 2),
+    color: '#d99a8c',
+    roughness: 0.82,
+  });
+  const palaceBrickWallMat = new THREE.MeshStandardMaterial({
+    map: makeAyutthayaBrickTex(22, 2),
+    color: '#df9d8f',
+    roughness: 0.82,
+  });
   const redTileMat = new THREE.MeshStandardMaterial({ map: makeAyutthayaRoofTex('#991b1b', '#c23622', '#15803d'), roughness: 0.62 });
   const bastionRoofMat = new THREE.MeshStandardMaterial({ map: makeAyutthayaRoofTex('#7c2d12', '#9a3412', '#ca8a04'), roughness: 0.68 });
   const fineWallBrickMat = new THREE.MeshStandardMaterial({ map: makeAyutthayaBrickTex(44, 2), roughness: 0.84 });
@@ -270,17 +279,26 @@ export function buildAyutthayaInnerCity(
   // =========================================================================
   // 3) Grand Royal Palace of Ayutthaya, Terracotta Enclosure & Lotus Garden (+42 .. +90)
   // =========================================================================
-  // Ornamental Crimson-Terracotta Courtyard Enclosure Wall with Lotus Sema Caps (inspired by Phra Borom Maha Ratchawang!)
-  addPartBox(scene, 48, 2.25, 0.45, terracottaWallMat, 65.5, 1.12, -5.85);
-  addPartBox(scene, 48, 0.2, 0.56, whiteStuccoMat, 65.5, 2.26, -5.85);
+  // Ornamental Brick Courtyard Enclosure Wall with Limestone Base & Lotus Sema Caps (inspired by Phra Borom Maha Ratchawang!)
+  addPartBox(scene, 48, 0.3, 0.62, whiteStuccoMat, 65.5, 0.15, -5.85);
+  addPartBox(scene, 48, 2.05, 0.48, palaceBrickWallMat, 65.5, 1.28, -5.85);
+  addPartBox(scene, 48, 0.2, 0.58, whiteStuccoMat, 65.5, 2.34, -5.85);
   for (let kx = 43; kx <= 88; kx += 1.25) {
-    addPartBox(scene, 0.56, 0.45, 0.34, terracottaWallMat, kx, 2.55, -5.85);
+    addPartBox(scene, 0.56, 0.45, 0.34, terracottaWallMat, kx, 2.63, -5.85);
     const kTip = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.32, 8), terracottaWallMat);
     kTip.rotation.x = Math.PI / 2;
-    kTip.position.set(kx, 2.78, -5.85);
+    kTip.position.set(kx, 2.86, -5.85);
     scene.add(kTip);
   }
-  [41.5, 89.5].forEach((px) => addPartBox(scene, 0.95, 3.6, 1.25, terracottaWallMat, px, 1.8, -2.5));
+  // Sculpted brick corner gate piers aligned cleanly with enclosure wall (never protruding onto dirt road!)
+  [41.5, 89.5].forEach((px) => {
+    addPartBox(scene, 1.28, 0.36, 1.28, whiteStuccoMat, px, 0.18, -5.85);
+    addPartBox(scene, 1.05, 3.25, 1.05, brickMat, px, 1.98, -5.85);
+    addPartBox(scene, 1.26, 0.22, 1.26, whiteStuccoMat, px, 3.68, -5.85);
+    const finial = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.62, 6), whiteStuccoMat);
+    finial.position.set(px, 4.08, -5.85);
+    scene.add(finial);
+  });
 
   // Heroic Royal Audience Throne Hall (พระที่นั่งสรรเพชญมหาปราสาท x = +66, z = -3.8)
   const palX = 66;

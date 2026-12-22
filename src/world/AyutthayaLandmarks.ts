@@ -14,6 +14,7 @@ import {
   makeRoyalSwanBarge,
 } from './AyutthayaArchitecture';
 import { AyutthayaInnerHandles, buildAyutthayaInnerCity } from './AyutthayaInnerCity';
+import { buildSculptedJunkShip } from './AyutthayaJunkShip';
 
 export interface AyutthayaTrafficHorse extends AyutthayaHorseHandle {
   x: number;
@@ -33,49 +34,7 @@ export interface AyutthayaLandmarkHandles extends AyutthayaInnerHandles {
 }
 
 function buildJunkShip(x: number, z: number, labelTitle: string, isEvac = false): THREE.Group {
-  const g = new THREE.Group();
-  g.position.set(x, 0, z);
-  const hullMat = new THREE.MeshStandardMaterial({ color: isEvac ? '#5c2d16' : '#4a2511', roughness: 0.85 });
-  const cabinMat = new THREE.MeshStandardMaterial({ color: '#7c3f1d', roughness: 0.8 });
-  const mastMat = new THREE.MeshStandardMaterial({ color: '#3f2210', roughness: 0.9 });
-  const sailMat = new THREE.MeshStandardMaterial({ color: '#efe2c6', roughness: 0.92 });
-
-  addPartBox(g, 9.2, 1.35, 2.5, hullMat, 0, 0.42, 0);
-  addPartBox(g, 2.8, 1.45, 2.3, cabinMat, -3.0, 1.5, 0);
-  addPartBox(g, 3.0, 0.14, 2.55, mastMat, -3.0, 2.26, 0);
-  const bow = new THREE.Mesh(new THREE.ConeGeometry(1.3, 2.8, 4), hullMat);
-  bow.rotation.z = -Math.PI / 2;
-  bow.rotation.x = Math.PI / 4;
-  bow.scale.set(0.75, 1, 1.05);
-  bow.position.set(5.4, 0.82, 0);
-  g.add(bow);
-
-  [-0.8, 2.1].forEach((mx, mi) => {
-    const h = mi === 0 ? 7.4 : 6.0;
-    addPartBox(g, 0.16, h, 0.16, mastMat, mx, h / 2 + 0.5, 0);
-    // Authentic fanned bamboo-battened Chinese junk sails!
-    for (let seg = 0; seg < 4; seg++) {
-      const fanAng = (seg - 1.5) * 0.14;
-      const battenW = (mi === 0 ? 2.55 : 2.05) * (1 - seg * 0.08);
-      const sailPanel = addPartBox(g, battenW, h * 0.13, 0.06, sailMat, mx + Math.sin(fanAng) * 0.32, h * (0.34 + seg * 0.14) + 0.5, 0);
-      sailPanel.rotation.z = fanAng * 0.45;
-      addPartBox(g, battenW + 0.15, 0.04, 0.1, mastMat, mx + Math.sin(fanAng) * 0.32, h * (0.34 + seg * 0.14) + 0.43, 0);
-    }
-  });
-
-  [-3.8, 0.5, 4.2].forEach((lx) => {
-    const l = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), new THREE.MeshBasicMaterial({ color: '#ef4444' }));
-    l.position.set(lx, 2.45, -1.1);
-    g.add(l);
-  });
-
-  const sign = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.5, 0.76),
-    new THREE.MeshBasicMaterial({ map: makeAyutthayaSignTex('#451a03', '#eab308', '#fef08a', labelTitle), side: THREE.DoubleSide })
-  );
-  sign.position.set(0, 1.25, -1.32);
-  g.add(sign);
-  return g;
+  return buildSculptedJunkShip(x, z, labelTitle, isEvac);
 }
 
 /**
