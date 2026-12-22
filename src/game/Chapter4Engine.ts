@@ -213,6 +213,9 @@ export class Chapter4Engine extends BaseChapterEngine {
 
     const fSpan = this.btnFlashlight.querySelector('span');
     if (fSpan) fSpan.textContent = this.state.torchOn ? 'คบไฟ: เปิด' : 'คบไฟ';
+    this.btnFlashlight.classList.toggle('active', this.state.torchOn);
+    const kicker = document.querySelector('#hud-top .status-kicker');
+    if (kicker) kicker.textContent = 'พลังชีวิต';
 
     const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth <= 900;
     this.mobileControls.classList.toggle('hidden', !isTouch);
@@ -433,6 +436,7 @@ export class Chapter4Engine extends BaseChapterEngine {
     this.state.torchOn = !this.state.torchOn;
     const s = this.btnFlashlight.querySelector('span');
     if (s) s.textContent = this.state.torchOn ? 'คบไฟ: เปิด' : 'คบไฟ';
+    this.btnFlashlight.classList.toggle('active', this.state.torchOn);
     setTouchButtonIcon(this.touchFlashlight, 'torch', undefined, this.state.torchOn);
     this.sound.playUIClick();
   }

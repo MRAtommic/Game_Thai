@@ -1034,7 +1034,7 @@ export function buildAyutthayaFoliage(scene: THREE.Object3D): void {
   const palmXs = [-182, -158, -138, -114, -92, -64, -38, -14, 18, 52, 88, 122, 148, 176];
   palmXs.forEach((px, idx) => {
     const grp = new THREE.Group();
-    grp.position.set(px, 0, idx % 2 === 0 ? -1.45 : 2.35);
+    grp.position.set(px, 0, idx % 2 === 0 ? -1.45 : -2.65);
     const h = 4.4 + (idx % 3) * 0.65;
     const tilt = idx % 2 === 0 ? 0.08 : -0.07;
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.19, h, 7), trunkMat);

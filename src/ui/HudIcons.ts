@@ -46,7 +46,7 @@ function buildAttrs(size = 16): string {
 }
 
 const SVG_PATHS: Record<HudIconKey, string> = {
-  flashlight: '<path d="M18 6 6 18"/><path d="m15 3 6 6-3 3-6-6 3-3Z"/><path d="m6 18-3 3"/><path d="M9 12 4 7"/>',
+  flashlight: '<path d="M10 3h4v3l2 3v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V9l2-3V3Z"/><line x1="8" y1="9" x2="16" y2="9"/><circle cx="12" cy="14" r="1.2"/>',
   camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"/><circle cx="12" cy="13" r="3"/>',
   bike: '<circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="M15 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/>',
   sprint: '<path d="M13 4v4l3 2 3-1"/><path d="M9 12l2-3 2 2-2 4-4 3"/><path d="m14 14 2 6"/><circle cx="14" cy="4" r="1.5"/>',

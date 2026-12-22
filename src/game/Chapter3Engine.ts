@@ -246,6 +246,7 @@ export class Chapter3Engine extends BaseChapterEngine {
       'ผีนางรำกำลังร่ายรำลอยไล่ล่า! รีบกด [Shift / วิ่ง] หนีเข้าซ่อนในตู้ล็อกเกอร์ หรือใต้โต๊ะเรียน [E]!';
 
     const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth <= 900;
+    this.btnFlashlight.classList.toggle('active', this.state.flashlightOn);
     if (isTouch) {
       this.mobileControls.classList.remove('hidden');
       this.touchFlashlight.classList.remove('hidden');
@@ -2568,8 +2569,8 @@ export class Chapter3Engine extends BaseChapterEngine {
       if (moving) {
         if (mx !== 0) this.facing = mx > 0 ? 1 : -1;
         const speed = this.ridingBike && this.state.floor === 0 ? 10.6 : wantSprint ? 7.4 : 4.6;
-        let minX = this.currentRoom !== 'outside' ? -6.6 : this.state.floor === 0 ? CH3_MIN_X : CH3_BLDG_MIN_X;
-        const maxX = this.currentRoom !== 'outside' ? 6.6 : this.state.floor === 0 ? CH3_MAX_X : CH3_BLDG_MAX_X;
+        let minX = this.currentRoom !== 'outside' ? -5.45 : this.state.floor === 0 ? CH3_MIN_X : CH3_BLDG_MIN_X;
+        const maxX = this.currentRoom !== 'outside' ? 5.45 : this.state.floor === 0 ? CH3_MAX_X : CH3_BLDG_MAX_X;
         let nextX = this.state.x + mx * speed * dt;
         // Night gate blocks straight entry at -52 unless you climbed through side gate!
         if (this.currentRoom === 'outside' && this.state.floor === 0 && isNight && !this.state.flags.sneakedNightSchool) {

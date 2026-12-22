@@ -237,7 +237,7 @@ export function buildDormDistrictExtension(
   winBike.position.set(-23.05, 0, -0.78);
   winBike.rotation.y = 0.14;
   exteriorGroup.add(winBike);
-  const winMotoMesh = makeNpc('win_moto', -21.5, 0, -0.58, -1);
+  const winMotoMesh = makeNpc('win_moto', -21.5, 0, -0.58, 1);
 
   // ================= 4. FAR-WEST SOI 9: POLICE KIOSK (-104.5) & CANAL BRIDGE (-118.5) =================
   // Road west from -96 .. -114.8 & -122.2 .. -134

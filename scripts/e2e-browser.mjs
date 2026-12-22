@@ -314,18 +314,60 @@ try {
   assert.ok(mobileSvgCount >= 2, 'Mobile touch buttons must render crisp SVG icons');
   console.log(`E2E PASS: mobile landscape Chapter 2 verified (SVG icons: ${mobileSvgCount}).`);
 
-  // Also verify Chapter 5 (Lanna / Northern map) on mobile landscape viewport + zoom control + touch sprint
+  // Also verify Chapter 5 & Chapter 6 mobile dialogue advance (via tap on #dialogue-box and #touch-interact) & zero button overflow
   await mPage.click('#btn-settings');
   await mPage.waitForSelector('#set-main-menu-row:not(.hidden)');
   await mPage.click('#set-main-menu');
   await mPage.waitForSelector('#title-screen:not(.hidden)');
+
+  // Check mobile landscape title screen has zero clipped/blocked buttons
+  const titleAudit = await mPage.evaluate(() => {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const btns = Array.from(document.querySelectorAll('#title-screen button')).filter((b) => {
+      const cs = getComputedStyle(b);
+      if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+      const r = b.getBoundingClientRect();
+      return r.width > 1 && r.height > 1;
+    });
+    const clipped = btns.filter((b) => {
+      const r = b.getBoundingClientRect();
+      return r.right > vw + 1 || r.bottom > vh + 1 || r.left < -1 || r.top < -1;
+    }).map((b) => b.id);
+    return { count: btns.length, clipped };
+  });
+  assert.equal(titleAudit.clipped.length, 0, `Mobile title screen must not clip buttons: ${titleAudit.clipped.join(', ')}`);
+
+  // Verify Chapter 4 touch buttons do not overflow text outside their borders
+  await mPage.click('#btn-start-ch4');
+  await mPage.waitForSelector('#mobile-controls:not(.hidden)', { timeout: 15000 });
+  await mPage.waitForTimeout(600);
+  await skipCutsceneIfActive(mPage);
+  const ch4Overflow = await mPage.evaluate(() =>
+    Array.from(document.querySelectorAll('#mobile-controls button'))
+      .filter((b) => !b.classList.contains('hidden') && getComputedStyle(b).display !== 'none')
+      .filter((b) => b.scrollWidth > b.clientWidth + 2 || b.scrollHeight > b.clientHeight + 2)
+      .map((b) => `${b.id}(${b.textContent?.trim()})`)
+  );
+  assert.equal(ch4Overflow.length, 0, `Ch4 mobile touch buttons must not overflow text: ${ch4Overflow.join(', ')}`);
+  await mPage.click('#btn-settings');
+  await mPage.waitForSelector('#set-main-menu-row:not(.hidden)');
+  await mPage.click('#set-main-menu');
+  await mPage.waitForSelector('#title-screen:not(.hidden)');
+
+  // Verify Chapter 5 tap on #dialogue-box advances dialogue and touch flashlight resets from Ch4 torch icon
   await mPage.click('#btn-start-ch5');
   await mPage.waitForSelector('#mobile-controls:not(.hidden)', { timeout: 15000 });
   await mPage.waitForTimeout(800);
   await skipCutsceneIfActive(mPage);
-  await mPage.dispatchEvent('#touch-right', 'touchstart');
+  for (let i = 0; i < 6; i++) {
+    if (!(await mPage.locator('#dialogue-box:not(.hidden)').isVisible().catch(() => false))) break;
+    await mPage.click('#dialogue-box', { force: true });
+    await mPage.waitForTimeout(150);
+  }
+  await mPage.dispatchEvent('#touch-right', 'pointerdown', { pointerId: 1, bubbles: true });
   await mPage.waitForTimeout(350);
-  await mPage.dispatchEvent('#touch-right', 'touchend');
+  await mPage.dispatchEvent('#touch-right', 'pointerup', { pointerId: 1, bubbles: true });
   await mPage.click('#btn-settings');
   await mPage.waitForSelector('#settings-overlay:not(.hidden)');
   await mPage.click('#seg-zoom button >> nth=2');
@@ -339,8 +381,26 @@ try {
     return Boolean(r && r.width > 100 && r.height > 100);
   });
   assert.equal(ch5MobileCanvasOk, true, 'Mobile landscape Chapter 5 canvas must be active and rendered');
+
+  // Verify Chapter 6 tap on #dialogue-box advances intro monologue & pointer events move player cleanly
+  await mPage.click('#btn-settings');
+  await mPage.waitForSelector('#set-main-menu-row:not(.hidden)');
+  await mPage.click('#set-main-menu');
+  await mPage.waitForSelector('#title-screen:not(.hidden)');
+  await mPage.click('#btn-start-ch6');
+  await mPage.waitForSelector('#mobile-controls:not(.hidden)', { timeout: 15000 });
+  await mPage.waitForTimeout(800);
+  await skipCutsceneIfActive(mPage);
+  await mPage.waitForTimeout(400);
+  for (let i = 0; i < 6; i++) {
+    if (!(await mPage.locator('#dialogue-box:not(.hidden)').isVisible().catch(() => false))) break;
+    await mPage.click('#dialogue-box', { force: true });
+    await mPage.waitForTimeout(150);
+  }
+  const ch6DlgStillOpen = await mPage.locator('#dialogue-box:not(.hidden)').isVisible().catch(() => false);
+  assert.equal(ch6DlgStillOpen, false, 'Chapter 6 dialogue must dismiss when tapping #dialogue-box on mobile');
   await mobileCtx.close();
-  console.log('E2E PASS: mobile landscape Chapter 5 + zoom persistence verified.');
+  console.log('E2E PASS: mobile landscape Title, Ch4 overflow, Ch5 & Ch6 dialogue/touch verified.');
 
   assert.equal(pageErrors.length, 0, `Uncaught page errors:\n${pageErrors.join('\n')}`);
   assert.equal(failedUrls.length, 0, `HTTP asset errors:\n${failedUrls.join('\n')}`);

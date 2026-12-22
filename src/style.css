@@ -1361,7 +1361,8 @@ body,
   }
   .icon-btn {
     padding: 6px 7px;
-    min-height: 32px;
+    min-width: 44px;
+    min-height: 44px;
   }
   .icon-btn span {
     display: none;
@@ -1388,26 +1389,30 @@ body,
     border-radius: 14px;
   }
   .touch-util {
-    width: 42px;
-    height: 42px;
-    font-size: 1.05rem;
+    min-width: 44px;
+    width: auto;
+    height: 44px;
+    padding: 0 9px;
+    font-size: 0.78rem;
+    white-space: nowrap;
     border-radius: 12px;
   }
   .touch-act {
     height: 52px;
-    min-width: 68px;
+    min-width: 72px;
     font-size: 0.88rem;
     border-radius: 14px;
   }
   .touch-small {
-    height: 38px;
-    padding: 0 10px;
+    min-height: 44px;
+    height: 44px;
+    padding: 0 11px;
     font-size: 0.76rem;
     border-radius: 11px;
   }
   .touch-shoot {
-    height: 42px;
-    min-width: 64px;
+    height: 44px;
+    min-width: 66px;
     font-size: 0.82rem;
     border-radius: 12px;
   }
@@ -1418,8 +1423,8 @@ body,
     max-width: calc(100vw - 320px);
   }
   .inv-slot {
-    min-width: 42px;
-    height: 42px;
+    min-width: 44px;
+    height: 44px;
     padding: 2px;
   }
   .inv-icon,
@@ -1436,10 +1441,17 @@ body,
     font-size: 0.78rem;
   }
   #dialogue-box {
-    bottom: max(6px, env(safe-area-inset-bottom));
-    width: min(640px, 92vw);
+    bottom: max(8px, env(safe-area-inset-bottom));
+    width: min(640px, 94vw);
     max-height: 58dvh;
     padding: 9px 12px;
+    z-index: 55;
+  }
+  body:has(#dialogue-box:not(.hidden)) #mobile-controls,
+  body:has(#dialogue-box:not(.hidden)) #inventory-bar,
+  body:has(#dialogue-box:not(.hidden)) #interact-prompt {
+    opacity: 0;
+    pointer-events: none;
   }
   .dialogue-portrait-wrap {
     width: 50px;
@@ -1455,6 +1467,7 @@ body,
   .choice-btn {
     padding: 7px 10px;
     font-size: 0.82rem;
+    min-height: 40px;
   }
   .dialogue-hint {
     margin-top: 4px;
@@ -1463,9 +1476,81 @@ body,
   #modal-card {
     max-height: 90dvh;
   }
+  .modal-close-btn,
+  .settings-close-btn {
+    min-width: 40px;
+    min-height: 40px;
+  }
   #title-screen {
-    align-items: flex-start;
-    padding: 12px 16px;
+    align-items: center;
+    padding: 10px 16px;
+  }
+  .title-layout {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    max-width: 100%;
+    margin: 0;
+  }
+  .title-right {
+    display: none;
+  }
+  .title-eyebrow {
+    font-size: 0.62rem;
+    margin-bottom: 2px;
+  }
+  .title-main {
+    font-size: 1.55rem;
+    line-height: 1.05;
+  }
+  .title-sub {
+    font-size: 0.62rem;
+    margin: 2px 0 8px;
+  }
+  .chapter-menu {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    border-top: none;
+  }
+  .chapter-row {
+    padding: 6px 8px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 4px;
+    gap: 6px;
+  }
+  .chapter-row-info {
+    gap: 6px;
+    min-width: 0;
+  }
+  .chapter-num {
+    font-size: 0.78rem;
+    min-width: 18px;
+  }
+  .chapter-row-title {
+    font-size: 0.82rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .chapter-row-sub {
+    font-size: 0.64rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .menu-start-btn {
+    min-height: 36px;
+    padding: 4px 10px;
+    font-size: 0.74rem;
+    white-space: nowrap;
+  }
+  .title-footer-links {
+    margin-top: 8px;
+    gap: 14px;
+  }
+  .menu-link-btn {
+    min-height: 34px;
+    font-size: 0.72rem;
   }
   .title-tag {
     margin-bottom: 6px;

@@ -258,6 +258,10 @@ export abstract class BaseChapterEngine {
       this.touchSprint.classList.add('hidden');
       setTouchButtonIcon(this.touchSprint, 'sprint', 'วิ่ง', false);
     }
+    this.btnFlashlight?.classList.remove('active');
+    setTouchButtonIcon(this.touchFlashlight, 'flashlight', undefined, false);
+    setTouchButtonIcon(this.touchBike, 'bike', undefined, false);
+    setTouchButtonIcon(this.touchPhoto, 'camera', undefined, false);
   }
 
   protected cleanupEngineBase(): void {
@@ -268,6 +272,10 @@ export abstract class BaseChapterEngine {
     this.cutscene.stop();
     stopVoiceActing();
     this.sound.stopChapterAudio();
+    this.btnFlashlight?.classList.remove('active');
+    const kicker = document.querySelector('#hud-top .status-kicker');
+    if (kicker) kicker.textContent = 'สภาพจิตใจ';
+    this.resetTouchControlsVisibility();
     this.ac.abort();
   }
 }

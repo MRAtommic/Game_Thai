@@ -196,9 +196,12 @@ export class Chapter5Engine extends BaseChapterEngine {
     this.touchBow.classList.add('hidden');
     this.touchShoot.classList.add('hidden');
     this.touchFlashlight.classList.toggle('hidden', !isTouch);
+    setTouchButtonIcon(this.touchFlashlight, 'flashlight', undefined, this.state.flashlightOn);
     this.touchPhoto.classList.toggle('hidden', !isTouch);
+    setTouchButtonIcon(this.touchPhoto, 'camera', undefined, false);
     this.touchSprint.classList.toggle('hidden', !isTouch);
     this.touchBike.classList.toggle('hidden', !(isTouch && this.state.inventory.includes('bicycle')));
+    setTouchButtonIcon(this.touchBike, 'bike', undefined, this.ridingBike);
   }
 
   private enterGameView(): void {
@@ -369,6 +372,10 @@ export class Chapter5Engine extends BaseChapterEngine {
     window.addEventListener('pointerup', () => { this.isSprintingTouch = false; }, sig);
 
     this.dialogueContinue.addEventListener('click', () => this.advanceDialogue(), sig);
+    this.dialogueBox.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('.choice-btn')) return;
+      this.advanceDialogue();
+    }, sig);
     this.modalClose.addEventListener('click', () => this.closeModal(), sig);
     this.btnFlashlight.addEventListener('click', () => this.toggleFlashlight(), sig);
     this.btnRules.addEventListener('click', () => this.openRulesModal(), sig);

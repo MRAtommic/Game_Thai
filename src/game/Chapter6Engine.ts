@@ -1,4 +1,5 @@
 import { SoundEngine } from '../audio/SoundEngine';
+import { Ch6CharKind, drawCh6CharacterCanvas } from '../art/Chapter6Sprites';
 import { DialogueLine } from '../types';
 import { clearDialogueHistory } from '../ui/DialogueEnhancer';
 import { hudStat, iconLabel, setTouchButtonIcon } from '../ui/HudIcons';
@@ -346,11 +347,13 @@ export class Chapter6Engine extends BaseChapterEngine {
     const isTouch = isTouchControlViewport();
     const tShoot = document.getElementById('touch-shoot');
     if (tShoot) {
-      setTouchButtonIcon(tShoot, 'shotgun', 'ยิง [G]');
+      setTouchButtonIcon(tShoot, 'shotgun', isTouch ? 'ยิง' : 'ยิง [G]');
       tShoot.classList.toggle('hidden', !isTouch);
     }
     document.getElementById('mobile-controls')?.classList.toggle('hidden', !isTouch);
     document.getElementById('touch-flashlight')?.classList.toggle('hidden', !isTouch);
+    setTouchButtonIcon(this.touchFlashlight, 'flashlight', undefined, this.state.flashlightOn);
+    this.btnFlashlight.classList.toggle('active', this.state.flashlightOn);
     document.getElementById('touch-sprint')?.classList.add('hidden');
     document.getElementById('touch-photo')?.classList.add('hidden');
     document.getElementById('touch-bike')?.classList.add('hidden');
@@ -480,14 +483,41 @@ export class Chapter6Engine extends BaseChapterEngine {
     this.btnNotebook?.addEventListener('click', () => this.openNotebookModal(), sig);
     this.modalClose.addEventListener('click', () => this.closeModal(), sig);
     this.dialogueContinue.addEventListener('click', () => this.closeDialogue(), sig);
-    document.getElementById('btn-exit-game')?.addEventListener('click', () => this.onExitToMenu(), sig);
+    this.dialogueBox.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('.choice-btn')) return;
+      this.closeDialogue();
+    }, sig);
     document.getElementById('touch-shoot')?.addEventListener('click', () => this.shootShotgun(), sig);
     document.getElementById('touch-flashlight')?.addEventListener('click', () => this.toggleFlashlight(), sig);
-    document.getElementById('touch-interact')?.addEventListener('click', () => this.tryInteract(), sig);
-    document.getElementById('touch-left')?.addEventListener('touchstart', () => (this.touchMoveDir = -1), sig);
-    document.getElementById('touch-left')?.addEventListener('touchend', () => (this.touchMoveDir = 0), sig);
-    document.getElementById('touch-right')?.addEventListener('touchstart', () => (this.touchMoveDir = 1), sig);
-    document.getElementById('touch-right')?.addEventListener('touchend', () => (this.touchMoveDir = 0), sig);
+    document.getElementById('touch-interact')?.addEventListener('click', () => {
+      this.sound.init();
+      if (this.dialogueActive) this.closeDialogue();
+      else this.tryInteract();
+    }, sig);
+    const bindHold = (el: HTMLElement | null, dir: -1 | 1) => {
+      if (!el) return;
+      let activePointerId: number | null = null;
+      const start = (ev: PointerEvent) => {
+        ev.preventDefault();
+        this.sound.init();
+        activePointerId = ev.pointerId;
+        this.touchMoveDir = dir;
+        el.classList.add('pressed');
+        try { el.setPointerCapture(ev.pointerId); } catch {}
+      };
+      const end = (ev: PointerEvent) => {
+        if (activePointerId !== null && ev.pointerId !== activePointerId) return;
+        ev.preventDefault();
+        activePointerId = null;
+        if (this.touchMoveDir === dir) this.touchMoveDir = 0;
+        el.classList.remove('pressed');
+      };
+      el.addEventListener('pointerdown', start as EventListener, sig);
+      el.addEventListener('pointerup', end as EventListener, sig);
+      el.addEventListener('pointercancel', end as EventListener, sig);
+    };
+    bindHold(this.touchLeft, -1);
+    bindHold(this.touchRight, 1);
   }
 
   private showDialogue(speaker: string, role: string, text: string): void {
@@ -507,18 +537,39 @@ export class Chapter6Engine extends BaseChapterEngine {
       choices: line.choices,
       onFinish: i === lines.length - 1 ? onDone : undefined,
     }));
+    const portraitCache = new Map<Ch6CharKind, HTMLCanvasElement>();
+    const pickKind = (speaker: string): Ch6CharKind | null => {
+      if (speaker.includes('พรานเข้ม')) return 'hunter';
+      if (speaker.includes('หมอธรรม')) return 'mor_tham';
+      if (speaker.includes('ป้าสาย')) return 'villager_a';
+      if (speaker.includes('ลุงมิ่ง')) return 'villager_b';
+      if (speaker.includes('น้าชม')) return 'villager_c';
+      if (speaker.includes('ยายแม้น')) return 'villager_d';
+      if (speaker.includes('ปอบ')) return 'phee_pop';
+      return null;
+    };
     this.startDialogueWithHooks(mapped, {
       choicePrefix: '> ',
-      drawPortrait: (ctx) => {
+      drawPortrait: (ctx, line) => {
         ctx.fillStyle = '#182032';
         ctx.fillRect(0, 0, 96, 96);
-        ctx.strokeStyle = '#c89e4c';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(20, 18, 56, 60);
-        ctx.fillStyle = '#e0a94c';
-        ctx.fillRect(28, 30, 40, 4);
-        ctx.fillRect(28, 42, 32, 3);
-        ctx.fillRect(28, 52, 36, 3);
+        const kind = pickKind(line.speaker);
+        if (kind) {
+          let spr = portraitCache.get(kind);
+          if (!spr) {
+            spr = drawCh6CharacterCanvas(kind, 0);
+            portraitCache.set(kind, spr);
+          }
+          ctx.drawImage(spr, 32, 16, 80, 80, 4, 4, 88, 88);
+        } else {
+          ctx.strokeStyle = '#c89e4c';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(20, 18, 56, 60);
+          ctx.fillStyle = '#e0a94c';
+          ctx.fillRect(28, 30, 40, 4);
+          ctx.fillRect(28, 42, 32, 3);
+          ctx.fillRect(28, 52, 36, 3);
+        }
       },
     });
   }
@@ -531,6 +582,9 @@ export class Chapter6Engine extends BaseChapterEngine {
     this.sound.playSwitchClick();
     this.state.flashlightOn = !this.state.flashlightOn;
     this.btnFlashlight.classList.toggle('active', this.state.flashlightOn);
+    setTouchButtonIcon(this.touchFlashlight, 'flashlight', undefined, this.state.flashlightOn);
+    this.lastActionSig = '';
+    this.renderActionBar();
   }
 
   private getHostInfo(): VillagerInfo {
@@ -1364,14 +1418,15 @@ export class Chapter6Engine extends BaseChapterEngine {
   private lastActionSig = '';
   private renderActionBar(): void {
     if (!this.invBar) return;
-    const sig = `${this.state.shotgunMag}_${this.state.shotgunReserve}_${this.state.holyCharms}_${this.state.flashlightOn}`;
+    const isTouch = isTouchControlViewport();
+    const sig = `${this.state.shotgunMag}_${this.state.shotgunReserve}_${this.state.holyCharms}_${this.state.flashlightOn}_${isTouch}`;
     if (sig === this.lastActionSig) return;
     this.lastActionSig = sig;
     this.invBar.innerHTML = `
-      <button type="button" class="inv-slot inv-slot-row" id="ch6-slot-shoot">${iconLabel('shotgun', `ลูกซอง ${this.state.shotgunMag}/6 [G]`)}</button>
-      <button type="button" class="inv-slot inv-slot-row" id="ch6-slot-reload">${iconLabel('reload', `รีโหลด (${this.state.shotgunReserve}) [R]`)}</button>
-      <button type="button" class="inv-slot inv-slot-row" id="ch6-slot-charm">${iconLabel('charm', `ข้าวสารเสก (${this.state.holyCharms}) [Q]`)}</button>
-      <button type="button" class="inv-slot inv-slot-row ${this.state.flashlightOn ? 'active' : ''}" id="ch6-slot-torch">${iconLabel('flashlight', 'ไฟฉาย [F]')}</button>
+      <button type="button" class="inv-slot inv-slot-row" id="ch6-slot-shoot">${iconLabel('shotgun', isTouch ? `ลูกซอง ${this.state.shotgunMag}/6` : `ลูกซอง ${this.state.shotgunMag}/6 [G]`)}</button>
+      <button type="button" class="inv-slot inv-slot-row" id="ch6-slot-reload">${iconLabel('reload', isTouch ? `รีโหลด (${this.state.shotgunReserve})` : `รีโหลด (${this.state.shotgunReserve}) [R]`)}</button>
+      <button type="button" class="inv-slot inv-slot-row" id="ch6-slot-charm">${iconLabel('charm', isTouch ? `ข้าวสาร (${this.state.holyCharms})` : `ข้าวสารเสก (${this.state.holyCharms}) [Q]`)}</button>
+      <button type="button" class="inv-slot inv-slot-row ${this.state.flashlightOn ? 'active' : ''}" id="ch6-slot-torch">${iconLabel('flashlight', isTouch ? 'ไฟฉาย' : 'ไฟฉาย [F]')}</button>
     `;
     document.getElementById('ch6-slot-shoot')?.addEventListener('click', () => this.shootShotgun());
     document.getElementById('ch6-slot-reload')?.addEventListener('click', () => this.reloadShotgun());
@@ -1608,9 +1663,16 @@ export class Chapter6Engine extends BaseChapterEngine {
         this.facing,
         false,
         this.state.flashlightOn,
-        19 * 60 + 30,
-        [],
-        true,
+        this.state.gameMinutes,
+        VILLAGERS.map((v) => ({
+          id: v.id,
+          x: v.x,
+          facing: v.facing,
+          visible: true,
+          moving: false,
+          eyesRed: false,
+        })),
+        false,
         24,
         false,
         false,

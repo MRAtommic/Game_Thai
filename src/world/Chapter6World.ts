@@ -5,7 +5,7 @@ import { mountOptionalGlbModel } from './ModelAssetLoader';
 import { build25DBananaClump, build25DStreetTree } from './NatureModels';
 import { FixedLightPool, HorizontalBandCuller, createRadialGlowTexture, createVerticalSkyTexture } from './FixedLightPool';
 import { PostBloomRenderer } from './PostBloom';
-import { attachWebGLContextGuards, disposeObject3DTree } from './WorldPolish';
+import { attachWebGLContextGuards, disposeObject3DTree, setBillboardFacingUV } from './WorldPolish';
 
 export const CH6_MIN_X = -120;
 export const CH6_MAX_X = 120;
@@ -895,7 +895,7 @@ export class Chapter6World {
     this.playerMesh = this.makeSpriteMesh(this.frames.get('hunter')![0], 1.45, 2.18);
     this.playerMesh.receiveShadow = false;
     this.playerMesh.frustumCulled = false;
-    this.playerMesh.position.set(-6, 1.09, 0.65);
+    this.playerMesh.position.set(-6, 0.94, 0.65);
     this.playerShadow = this.makeContactShadow(0.62);
     this.scene.add(this.playerMesh, this.playerShadow);
 
@@ -925,11 +925,13 @@ export class Chapter6World {
     this.scene.add(this.muzzleLight);
 
     this.morThamMesh = this.makeSpriteMesh(this.frames.get('mor_tham')![0], 1.42, 2.15);
-    this.morThamMesh.position.set(-52, 1.08, -0.7);
+    this.morThamMesh.position.set(-52, 0.93, -0.7);
     this.scene.add(this.morThamMesh);
 
     (['villager_a', 'villager_b', 'villager_c', 'villager_d'] as const).forEach((vk) => {
       const vm = this.makeSpriteMesh(this.frames.get(vk)![0], 1.4, 2.12);
+      vm.visible = false;
+      vm.position.set(-200, 0.91, -0.65);
       this.villagerMeshes.set(vk, vm);
       this.scene.add(vm);
     });
@@ -998,12 +1000,13 @@ export class Chapter6World {
     );
     this.scene.add(this.fireflies);
 
-    // Foreground Parallax Silhouettes + Organic Ground Clutter across full 240m map
-    const fgMat = new THREE.MeshStandardMaterial({ color: '#070b0a', roughness: 0.98 });
+    // Low organic grass tufts along outer road verge (never tall black spikes blocking the player!)
+    const fgMat = new THREE.MeshStandardMaterial({ color: '#14261c', roughness: 0.96 });
     for (let fx = -118; fx <= 118; fx += 6.5) {
-      const blade = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.35 + (Math.abs(fx * 5) % 2) * 0.55, 4), fgMat);
-      blade.position.set(fx + Math.sin(fx * 2.1) * 1.4, 0.65, 3.45 + (Math.abs(fx * 3) % 0.9));
-      blade.rotation.z = Math.sin(fx * 1.7) * 0.22;
+      const gh = 0.24 + (Math.abs(fx * 5) % 2) * 0.14;
+      const blade = new THREE.Mesh(new THREE.ConeGeometry(0.14, gh, 4), fgMat);
+      blade.position.set(fx + Math.sin(fx * 2.1) * 1.4, gh * 0.5, 2.75 + (Math.abs(fx * 3) % 0.55));
+      blade.rotation.z = Math.sin(fx * 1.7) * 0.25;
       this.scene.add(blade);
     }
     const rockMat = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.92 });
@@ -1172,8 +1175,9 @@ export class Chapter6World {
     pMat.map = this.frames.get('hunter')![pf];
     pMat.opacity = isHiding ? 0.55 : 1.0;
     const breath = moving ? 1 : 1 + Math.sin(this.animClock * 2.5) * 0.014;
-    this.playerMesh.position.set(worldX, isHiding ? 0.84 : 1.09, 0.65);
-    this.playerMesh.scale.set(facing, (isHiding ? 0.76 : 1.0) * breath, 1);
+    this.playerMesh.position.set(worldX, isHiding ? 0.72 : 0.94, 0.65);
+    this.playerMesh.scale.set(1, (isHiding ? 0.76 : 1.0) * breath, 1);
+    setBillboardFacingUV(this.playerMesh, facing);
     if (this.shootFxTimer <= 0) {
       this.playerMesh.rotation.z = moving ? -facing * 0.055 : 0;
     }
@@ -1181,10 +1185,10 @@ export class Chapter6World {
 
     const recoil = this.shootFxTimer > 0 ? -facing * 0.14 : 0;
     this.shotgunGroup.visible = !isHiding;
-    this.shotgunGroup.position.set(worldX + facing * 0.25 + recoil, 1.15, 0.78);
+    this.shotgunGroup.position.set(worldX + facing * 0.25 + recoil, 1.0, 0.78);
     this.shotgunGroup.scale.x = facing;
     this.shotgunGroup.rotation.z = this.shootFxTimer > 0 ? facing * 0.2 : 0;
-    this.morThamMesh.scale.x = playerX >= -52 ? 1 : -1;
+    setBillboardFacingUV(this.morThamMesh, playerX >= -52 ? 1 : -1);
 
     if (this.shootFxTimer > 0) {
       this.shootFxTimer = Math.max(0, this.shootFxTimer - dt);
@@ -1250,8 +1254,8 @@ export class Chapter6World {
       if (vm.visible) {
         const vf = v.moving ? Math.floor(this.animClock * 6) % 4 : 0;
         (vm.material as THREE.MeshStandardMaterial).map = this.frames.get(v.id)![vf];
-        vm.position.set(v.x, 1.06, -0.65);
-        vm.scale.x = v.facing;
+        vm.position.set(v.x, 0.91, -0.65);
+        setBillboardFacingUV(vm, v.facing);
         if (v.eyesRed) redVillagerPos = { x: v.x };
       }
     });
@@ -1271,7 +1275,8 @@ export class Chapter6World {
       pm.emissive.set(pheePopStunned ? '#991b1b' : '#2a0404');
       const crouchY = pheePopAiState === 'telegraph' ? 0.78 : pheePopAiState === 'pounce' ? 1.24 : 0.98;
       this.pheePopMesh.position.set(pheePopX, crouchY, 0.55);
-      this.pheePopMesh.scale.set(playerX >= pheePopX ? 1 : -1, pheePopAiState === 'telegraph' ? 0.8 : 1.0, 1);
+      this.pheePopMesh.scale.set(1, pheePopAiState === 'telegraph' ? 0.8 : 1.0, 1);
+      setBillboardFacingUV(this.pheePopMesh, playerX >= pheePopX ? 1 : -1);
       this.pheePopShadow.position.set(pheePopX, 0.025, 0.55);
       this.pheePopLight.position.set(pheePopX, 1.15, 0.7);
       this.pheePopLight.intensity = pheePopAiState === 'telegraph' ? 8.5 : 5.4 + Math.sin(this.animClock * 14) * 1.6;

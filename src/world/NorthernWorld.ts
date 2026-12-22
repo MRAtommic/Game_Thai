@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PostBloomRenderer } from './PostBloom';
 import { FixedLightPool, HorizontalBandCuller, PooledLightSource } from './FixedLightPool';
-import { apply2DBillboardMotion, disposeObject3DTree } from './WorldPolish';
+import { apply2DBillboardMotion, disposeObject3DTree, setBillboardFacingUV } from './WorldPolish';
 import { Ch5CharacterKind, createCh5BikeRiderTexture, createCh5CharacterTexture } from '../art/Chapter5Sprites';
 import { Ch5RoomId } from '../data/chapter5Data';
 import { TimePeriod, WeatherType } from '../types';
@@ -446,7 +446,7 @@ export class NorthernWorld {
     this.playerDepthMat = pBuild.depthMat;
     this.playerMesh.receiveShadow = false;
     this.playerMesh.frustumCulled = false;
-    this.playerMesh.position.set(-104, 1.24, 0.45);
+    this.playerMesh.position.set(-104, 1.24, 0.05);
 
     this.playerShadow = new THREE.Mesh(
       new THREE.CircleGeometry(0.46, 16),
@@ -454,7 +454,7 @@ export class NorthernWorld {
     );
     this.playerShadow.rotation.x = -Math.PI / 2;
     this.playerShadow.scale.set(1.25, 0.68, 1);
-    this.playerShadow.position.set(-104, 0.025, 0.45);
+    this.playerShadow.position.set(-104, 0.025, 0.05);
 
     // Realistic feathered volumetric beam plane + handheld warm lens halo (ZERO plastic cone edges)
     this.flashlightBeam = new THREE.Mesh(
@@ -851,14 +851,14 @@ export class NorthernWorld {
       uv.setXY(3, 0, 0);
     }
     uv.needsUpdate = true;
-    this.playerMesh.position.set(playerX, (riding ? 1.32 : 1.24) + surfaceY, 0.45);
+    this.playerMesh.position.set(playerX, (riding ? 1.32 : 1.24) + surfaceY, 0.05);
     apply2DBillboardMotion(this.playerMesh, dt, this.animClock, moving, facing, 1.0, riding);
     this.playerShadow.visible = true;
-    this.playerShadow.position.set(playerX, 0.025 + surfaceY, 0.45);
+    this.playerShadow.position.set(playerX, 0.025 + surfaceY, 0.05);
     this.playerShadow.scale.set(riding ? 1.75 : 1.25, 0.68, 1);
 
     this.npcMeshes.forEach(({ mesh }) => {
-      mesh.scale.x = playerX >= mesh.position.x ? 1 : -1;
+      setBillboardFacingUV(mesh, playerX >= mesh.position.x ? 1 : -1);
     });
 
     // Update living strolling students & market villagers (Ang Kaew clears out eerily after night curfew!)
@@ -885,7 +885,7 @@ export class NorthernWorld {
         w.depthMat.map = wTex;
       }
       const wy = this.surfaceHeightAt(w.x);
-      w.mesh.scale.x = w.dir;
+      setBillboardFacingUV(w.mesh, w.dir);
       w.mesh.position.set(w.x, 1.19 + wy, w.z);
     });
 

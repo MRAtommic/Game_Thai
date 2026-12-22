@@ -187,9 +187,14 @@ export function buildSchoolRooms(
   addBox(house, 1.1, 0.65, 0.14, '#0f172a', -2.8, 1.02, -1.24);
   addBox(house, 1.65, 0.78, 0.75, '#92400e', 1.4, 0.39, -1.12);
   addBox(house, 0.52, 0.36, 0.06, '#38bdf8', 1.4, 0.96, -1.22);
-  addBox(house, 2.5, 0.55, 1.5, '#1e40af', 4.3, 0.28, -0.75);
-  addBox(house, 2.5, 0.14, 1.5, '#f1f5f9', 4.3, 0.6, -0.75);
-  addBox(house, 0.72, 0.18, 0.45, '#fde047', 4.9, 0.74, -0.75);
+  addBox(house, 2.5, 0.36, 1.5, '#1e40af', 4.3, 0.32, -0.75);
+  addBox(house, 2.42, 0.16, 1.44, '#f1f5f9', 4.3, 0.58, -0.75);
+  addBox(house, 0.12, 1.02, 1.54, '#5c3a22', 5.52, 0.51, -0.75);
+  addBox(house, 0.1, 0.62, 1.54, '#5c3a22', 3.04, 0.31, -0.75);
+  [[3.15, -1.4], [5.4, -1.4], [3.15, -0.1], [5.4, -0.1]].forEach(([lx, lz]) => {
+    addBox(house, 0.1, 0.18, 0.1, '#3b2416', lx, 0.09, lz);
+  });
+  addBox(house, 0.68, 0.16, 0.55, '#fde047', 5.0, 0.72, -0.75);
   // Mom stands cleanly on open living-room floor beside TV console so her full legs & shoes are completely visible!
   makeNpc(house, 'mom_ch3', -1.2, 0, -0.15, -1);
 

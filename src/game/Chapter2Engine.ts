@@ -344,9 +344,10 @@ export class Chapter2Engine extends BaseChapterEngine {
     const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth <= 900;
     const touchShootBtn = document.getElementById('touch-shoot');
     if (touchShootBtn) {
-      setTouchButtonIcon(touchShootBtn, 'shotgun', 'ยิง [G]');
+      setTouchButtonIcon(touchShootBtn, 'shotgun', isTouch ? 'ยิง' : 'ยิง [G]');
       touchShootBtn.classList.toggle('hidden', !isTouch);
     }
+    this.btnFlashlight.classList.toggle('active', this.state.flashlightOn);
     if (isTouch) {
       this.mobileControls.classList.remove('hidden');
       this.touchFlashlight.classList.remove('hidden'); // ไฟฉายแสดงตลอดในโหมดสัมผัส

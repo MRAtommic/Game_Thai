@@ -393,7 +393,7 @@ export class DormWorld {
     });
 
     this.uncleMesh = this.makeLitCharacter(this.charFrames.uncle[0], 1.5, 2.25);
-    this.uncleMesh.position.set(-8.4, 0.94, 0.18);
+    this.uncleMesh.position.set(-8.4, 0.94, 0.56);
     this.uncleShadow = this.makeFloorShadow(shadowTex, 0.56);
     this.uncleShadow.position.set(-8.4, 0.018, 0.18);
     this.exteriorGroup.add(this.uncleMesh, this.uncleShadow);
@@ -1608,14 +1608,14 @@ export class DormWorld {
     shedLight.position.set(-17.5, 2.5, 0.9);
     this.scene.add(shedLight);
 
-    // Realistic Parked Sedan + Realistic Parked Scooter cleanly centered clear of BOTH sedan & concrete Dorm curb
+    // Realistic Parked Sedan + Realistic Parked Scooter cleanly behind walkway so NPCs never clip car
     const shedSedan = buildRealisticCar({ bodyColor: '#2b3b4e', roofColor: '#233142', variant: 'sedan', facing: 1 }).group;
     shedSedan.scale.multiplyScalar(0.78);
-    shedSedan.position.set(-18.5, 0, -0.72);
+    shedSedan.position.set(-18.5, 0, -1.18);
     this.scene.add(shedSedan);
 
     const shedBike = buildRealisticMotorcycle({ bodyColor: '#8c2222', withRider: false, facing: -1 }).group;
-    shedBike.position.set(-16.25, 0, -0.58);
+    shedBike.position.set(-16.25, 0, -0.92);
     shedBike.rotation.y = 0.08;
     this.scene.add(shedBike);
 

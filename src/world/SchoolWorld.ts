@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PostBloomRenderer } from './PostBloom';
 import { FixedLightPool } from './FixedLightPool';
-import { apply2DBillboardMotion, attachWebGLContextGuards, disposeObject3DTree } from './WorldPolish';
+import { apply2DBillboardMotion, attachWebGLContextGuards, disposeObject3DTree, setBillboardFacingUV } from './WorldPolish';
 import { getQualityPreset } from '../ui/SettingsMenu';
 import {
   Ch3CharKind,
@@ -952,7 +952,7 @@ export class SchoolWorld {
     if (ghostVisible) {
       const gy = (isInside ? 0 : ghostFloor * CH3_FLOOR_H) + 1.22 + Math.sin(this.animClock * (ghostChasing ? 7.5 : 3.2)) * 0.14;
       this.ghostMesh.position.set(ghostX, gy, 0.15);
-      this.ghostMesh.scale.x = px >= ghostX ? 1 : -1;
+      setBillboardFacingUV(this.ghostMesh, px >= ghostX ? 1 : -1);
       const mat = this.ghostMesh.material as THREE.MeshStandardMaterial;
       const gFrame = Math.floor(this.animClock * (ghostChasing ? 7 : 2.8)) % 2;
       mat.map = ghostChasing ? this.charFrames.dancer_chase[gFrame] : this.charFrames.dancer_ghost[gFrame];
@@ -983,15 +983,16 @@ export class SchoolWorld {
     this.updateSkyAndRain(dt, gameMinutes, weather);
 
     const targetX = isInside
-      ? THREE.MathUtils.clamp(px, -3.5, 3.5)
+      ? THREE.MathUtils.clamp(px, -0.8, 0.8)
       : pFloor === 0
         ? THREE.MathUtils.clamp(px, -118, 118)
         : THREE.MathUtils.clamp(px, -7, 30);
     const targetY = (isInside ? 0 : pFloor * CH3_FLOOR_H) + 2.15;
     const camAlpha = 1 - Math.exp(-8.5 * Math.min(dt, 0.05));
+    const roomCamZ = isInside ? Math.min(this.targetCamZ, 7.2) : this.targetCamZ;
     this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, targetX, camAlpha);
     this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, targetY, camAlpha);
-    this.camera.position.z = THREE.MathUtils.lerp(this.camera.position.z, this.targetCamZ, camAlpha);
+    this.camera.position.z = THREE.MathUtils.lerp(this.camera.position.z, roomCamZ, camAlpha);
     this.camera.lookAt(this.camera.position.x, this.camera.position.y - 0.15, 0);
 
     // Track Sky Backdrop, Celestial Disc, Clouds & Dynamic High-Res Sun/Moon Shadow Camera with Camera!

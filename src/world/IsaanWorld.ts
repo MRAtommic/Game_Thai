@@ -1011,10 +1011,14 @@ export class IsaanWorld {
     for (let bx = -2.4; bx <= 1.6; bx += 0.5) {
       this.addBox(this.scene, 0.06, 0.5, 0.06, '#78350f', x + bx, 1.98, z + 1.2);
     }
-    // Wooden stairs descending smoothly from veranda right edge (+2.1)
+    // Wooden stairs descending smoothly to ground (y = 0) with dual sloped stringers!
     for (let s = 0; s < 5; s++) {
-      this.addBox(this.scene, 0.28, 0.1, 0.8, '#6b4226', x + 2.05 + (4 - s) * 0.22, 0.22 + s * 0.32, z + 0.88);
+      this.addBox(this.scene, 0.3, 0.09, 0.84, '#6b4226', x + 2.05 + (4 - s) * 0.24, 0.09 + s * 0.34, z + 0.88);
     }
+    [-0.4, 0.4].forEach((sz) => {
+      const stringer = this.addBox(this.scene, 1.85, 0.1, 0.08, '#4a2b17', x + 2.52, 0.84, z + 0.88 + sz);
+      stringer.rotation.z = -0.92;
+    });
 
     // Upper teak house walls with recessed horizontal clapboard siding (strictly behind door/window plane!)
     this.addBox(this.scene, 5.1, 2.05, 1.65, '#422a1b', x, 2.78, z - 0.12);
@@ -1036,8 +1040,12 @@ export class IsaanWorld {
     this.addBox(this.scene, 1.95, 0.1, 1.05, '#8c6239', x - 1.2, 0.48, z - 0.1);
     [-2.0, -0.4].forEach((lx) => this.addBox(this.scene, 0.09, 0.45, 0.95, '#593722', x + lx, 0.24, z - 0.1));
     this.addBox(this.scene, 0.36, 0.12, 0.42, '#dc2626', x - 1.8, 0.58, z - 0.1); // red khit pillow
-    // 2) Slung woven Pha Khao Ma hammock (เปลญวน) on right stilt bay
-    this.addBox(this.scene, 1.8, 0.08, 0.52, '#b91c1c', x + 1.15, 0.72, z - 0.15).rotation.z = 0.08;
+    // 2) Slung woven Pha Khao Ma hammock (เปลญวน) tied cleanly with cords to both teak stilts
+    this.addBox(this.scene, 1.65, 0.08, 0.52, '#b91c1c', x + 1.2, 0.72, z - 0.15).rotation.z = 0.06;
+    const ropeL = this.addBox(this.scene, 0.55, 0.03, 0.03, '#d6cbb5', x + 0.2, 0.92, z - 0.15);
+    ropeL.rotation.z = -0.58;
+    const ropeR = this.addBox(this.scene, 0.55, 0.03, 0.03, '#d6cbb5', x + 2.18, 0.98, z - 0.15);
+    ropeR.rotation.z = 0.58;
     // 3) Glazed ceramic Thai water jar (ตุ่มน้ำ) + wooden firewood stack
     const jar = new THREE.Mesh(
       new THREE.CylinderGeometry(0.28, 0.2, 0.62, 12),
