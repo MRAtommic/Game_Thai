@@ -92,7 +92,7 @@ export class Dorm3DWorld {
     this.renderer.shadowMap.enabled = qp.shadows;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.34;
+    this.renderer.toneMappingExposure = 1.12;
 
     this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.16, 0.3, 0.95, 'ch1');
     this.cleanupContextGuards = attachWebGLContextGuards(canvas, () => {
@@ -101,7 +101,7 @@ export class Dorm3DWorld {
     });
     window.addEventListener('reuan-quality-changed', this.applyGraphicsQuality);
 
-    this.hemiLight = new THREE.HemisphereLight('#8eaad9', '#3e4656', 0.86);
+    this.hemiLight = new THREE.HemisphereLight('#7894c4', '#262c38', 0.58);
     this.scene.add(this.hemiLight);
 
     this.sunMoonLight = new THREE.DirectionalLight('#9ab4ff', 0.55);
@@ -481,7 +481,13 @@ export class Dorm3DWorld {
       this.playerRig.firstPersonArm.rotateY(-0.07);
     }
 
-    // 4. Flashlight SpotLight, Soft Close Bounce Fill & 3P Volumetric Cone
+    // 4. Flashlight SpotLight, Realistic Indoor/Outdoor Eye-Adaptation Fill & 3P Volumetric Cone
+    const isInsideDorm =
+      (playerFloor >= 1 && playerFloor <= 3) ||
+      (playerFloor === 0 && playerPos.x >= -14.2 && playerPos.x <= 14.2 && playerPos.z <= 2.6);
+    const isInsideRoom = playerFloor >= 1 && playerFloor <= 3 && playerPos.z <= 0.25;
+    const isDarkIndoor = isInsideDorm && (breakerTripped || playerFloor === 3);
+
     this.camera.getWorldDirection(this.tmpDir);
     if (flashlightOn) {
       if (isFirstPerson) {
@@ -492,10 +498,11 @@ export class Dorm3DWorld {
       this.tmpVecB.copy(this.camera.position).addScaledVector(this.tmpDir, 12);
       this.flashlight.position.copy(this.tmpVecA);
       this.flashlightTarget.position.copy(this.tmpVecB);
-      this.flashlight.intensity = 22.0;
-      this.flashlightFill.color.set('#ffe8c2');
+      this.flashlight.intensity = 24.0;
+      this.flashlightFill.color.set('#ffe6bc');
+      this.flashlightFill.distance = 6.5;
       this.flashlightFill.position.copy(this.tmpVecA).addScaledVector(this.tmpDir, 0.75);
-      this.flashlightFill.intensity = 1.85;
+      this.flashlightFill.intensity = 1.45;
       // Show subtle volumetric cone only in 3P so it never clips 1P near-plane corner
       this.flashlightBeam.visible = !isFirstPerson;
       if (!isFirstPerson) {
@@ -504,10 +511,12 @@ export class Dorm3DWorld {
       }
     } else {
       this.flashlight.intensity = 0;
-      // Soft natural eye-adaptation fill around player so corridors/stairs/rooms stay readable
-      this.flashlightFill.color.set('#b8cce8');
+      // Realistic dim eye-adaptation: outdoors relies on streetlights, dark dorm/blackout stays genuinely dark!
+      this.flashlightFill.color.set('#8ea8cc');
+      this.flashlightFill.distance = isDarkIndoor ? 3.2 : 4.5;
       this.flashlightFill.position.set(playerPos.x, playerPos.y + 1.55, playerPos.z);
-      this.flashlightFill.intensity = 1.45;
+      const targetFill = isDarkIndoor ? 0.16 : isInsideDorm ? 0.28 : 0.24;
+      this.flashlightFill.intensity = THREE.MathUtils.lerp(this.flashlightFill.intensity, targetFill, 1 - Math.exp(-5 * dt));
       this.flashlightBeam.visible = false;
     }
 
@@ -543,10 +552,18 @@ export class Dorm3DWorld {
     this.exterior.spiritCandleLight.intensity = 1.25 + Math.sin(this.animClock * 6.5) * 0.22;
     animateDorm3DLife(this.life, this.district, dt, this.animClock, gameMinutes);
 
-    // 7. Time of Day Sky Dome, Moon, Fog & LightPool
+    // 7. Time of Day Sky Dome, Moon, Fog & Physically-Grounded Indoor/Outdoor Lighting
     this.skyDomeMesh.position.set(playerPos.x, 0, playerPos.z);
     this.moonGroup.position.set(playerPos.x - 46, 66, playerPos.z - 105);
-    const dayScale = this.updateTimeLighting(gameMinutes, weather, playerFloor);
+    const dayScale = this.updateTimeLighting(
+      dt,
+      gameMinutes,
+      weather,
+      playerFloor,
+      isInsideDorm,
+      isInsideRoom,
+      breakerTripped
+    );
     this.moonGroup.visible = dayScale < 0.72;
     this.skyDomeMat.color.set('#ffffff').lerp(this.tmpColor.set('#9ec2e8'), dayScale * 0.65);
     this.lightPool.update(playerPos, playerFloor, this.animClock, breakerTripped, dayScale);
@@ -559,56 +576,97 @@ export class Dorm3DWorld {
     else this.renderer.render(this.scene, this.camera);
   }
 
-  private updateTimeLighting(gameMinutes: number, weather: WeatherType, playerFloor: number): number {
+  private updateTimeLighting(
+    dt: number,
+    gameMinutes: number,
+    weather: WeatherType,
+    playerFloor: number,
+    isInsideDorm: boolean,
+    isInsideRoom: boolean,
+    breakerTripped: boolean
+  ): number {
     const h = gameMinutes / 60;
     let dayScale = 0;
-    let hemiInt = 0.38;
-    let sunInt = 0.24;
+    let hemiInt = 0.54;
+    let sunInt = 0.36;
 
     if (h >= 5.5 && h < 7.5) {
       const t = (h - 5.5) / 2;
       dayScale = t * 0.6;
-      this.skyColor.set('#141c30').lerp(this.tmpColor.set('#5a5372'), t);
-      hemiInt = THREE.MathUtils.lerp(0.8, 1.02, t);
-      sunInt = THREE.MathUtils.lerp(0.55, 0.88, t);
-      this.sunColor.set('#96aee3').lerp(this.tmpColor.set('#ffb885'), t);
+      this.skyColor.set('#141e36').lerp(this.tmpColor.set('#5a5374'), t);
+      hemiInt = THREE.MathUtils.lerp(0.88, 1.08, t);
+      sunInt = THREE.MathUtils.lerp(0.62, 0.92, t);
+      this.sunColor.set('#9ab4e8').lerp(this.tmpColor.set('#ffbe8a'), t);
     } else if (h >= 7.5 && h < 15.5) {
       dayScale = 1.0;
-      this.skyColor.set('#5a799c');
-      hemiInt = 1.18;
-      sunInt = 1.25;
+      this.skyColor.set('#5b7ba0');
+      hemiInt = 1.22;
+      sunInt = 1.28;
       this.sunColor.set('#fff5e0');
     } else if (h >= 15.5 && h < 18.5) {
       const t = (h - 15.5) / 3;
       dayScale = 1 - t;
-      this.skyColor.set('#685763').lerp(this.tmpColor.set('#141d33'), t);
-      hemiInt = THREE.MathUtils.lerp(1.08, 0.82, t);
-      sunInt = THREE.MathUtils.lerp(1.08, 0.58, t);
-      this.sunColor.set('#ffa66b').lerp(this.tmpColor.set('#94aee3'), t);
+      this.skyColor.set('#665462').lerp(this.tmpColor.set('#141e34'), t);
+      hemiInt = THREE.MathUtils.lerp(1.08, 0.88, t);
+      sunInt = THREE.MathUtils.lerp(1.05, 0.62, t);
+      this.sunColor.set('#ffa66c').lerp(this.tmpColor.set('#9ab4e8'), t);
     } else {
       dayScale = 0;
-      this.skyColor.set('#11192c');
-      hemiInt = 0.78;
-      sunInt = 0.55;
-      this.sunColor.set('#9ab8f0');
+      this.skyColor.set('#121c32');
+      hemiInt = 0.88;
+      sunInt = 0.62;
+      this.sunColor.set('#9ab6eb');
     }
 
     if (weather === 'rain' || weather === 'storm') {
-      this.skyColor.multiplyScalar(weather === 'storm' ? 0.76 : 0.86);
+      this.skyColor.multiplyScalar(weather === 'storm' ? 0.78 : 0.88);
       hemiInt *= 0.92;
-      sunInt *= 0.82;
+      sunInt *= 0.84;
     }
 
-    // Floor 3 keeps eerie horror fog, while corridors & outdoors remain clearly visible
-    const fogTarget = playerFloor === 3 ? 0.032 : playerFloor >= 1 ? 0.015 : dayScale > 0.35 ? 0.0065 : 0.0095;
+    // Physically grounded indoor attenuation: outdoors stays clearly lit by streetlamps & sky,
+    // while inside the dorm roofs/walls block sky light for realistic horror darkness!
+    let targetHemi = hemiInt;
+    let targetSun = sunInt;
+    if (isInsideDorm) {
+      if (breakerTripped) {
+        // Real blackout inside the dorm — flashlight [F] is genuinely needed!
+        targetHemi = 0.08 + dayScale * 0.08;
+        targetSun = 0.03 + dayScale * 0.05;
+      } else if (playerFloor === 3) {
+        // Forbidden Floor 3: dim, oppressive, relying on dying flickering tubes
+        targetHemi = 0.14 + dayScale * 0.1;
+        targetSun = 0.06 + dayScale * 0.06;
+      } else {
+        // Floors 1-2: realistic moody corridor/room shadows driven by ceiling tubes
+        targetHemi = isInsideRoom ? 0.2 + dayScale * 0.14 : 0.28 + dayScale * 0.18;
+        targetSun = isInsideRoom ? 0.06 + dayScale * 0.08 : 0.14 + dayScale * 0.14;
+      }
+    }
+
+    const blend = 1 - Math.exp(-4.5 * dt);
+    this.hemiLight.intensity = THREE.MathUtils.lerp(this.hemiLight.intensity, targetHemi, blend);
+    this.sunMoonLight.intensity = THREE.MathUtils.lerp(this.sunMoonLight.intensity, targetSun, blend);
+    this.sunMoonLight.color.copy(this.sunColor);
+
+    const fogTarget =
+      isInsideDorm && breakerTripped
+        ? 0.048
+        : playerFloor === 3
+          ? 0.036
+          : isInsideDorm
+            ? 0.02
+            : dayScale > 0.35
+              ? 0.0065
+              : 0.01;
     const fog = this.scene.fog as THREE.FogExp2;
     fog.color.copy(this.skyColor);
+    if (isInsideDorm) {
+      fog.color.multiplyScalar(breakerTripped || playerFloor === 3 ? 0.42 : 0.68);
+    }
     fog.density = THREE.MathUtils.lerp(fog.density, fogTarget, 0.08);
 
     if (this.scene.background instanceof THREE.Color) this.scene.background.copy(this.skyColor);
-    this.hemiLight.intensity = hemiInt;
-    this.sunMoonLight.intensity = sunInt;
-    this.sunMoonLight.color.copy(this.sunColor);
     return dayScale;
   }
 

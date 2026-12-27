@@ -90,7 +90,7 @@ export function buildDorm3DExterior(
   });
   // Side-alley shophouse return walls (-31.2 and -23.0) with upper windows & festoon string lights
   [-31.2, -23.0].forEach((wx, wIdx) => {
-    const swall = new THREE.Mesh(new THREE.BoxGeometry(0.25, 4.4, 20.0), extWallMat);
+    const swall = new THREE.Mesh(new THREE.BoxGeometry(0.25, 4.4, 20.0), shopStuccoMat);
     swall.position.set(wx, 2.2, -2.5);
     grp.add(swall);
     collider.addBox(`alley_wall_${wx}`, wx, 2.2, -2.5, 0.3, 4.4, 20.0, true, true);

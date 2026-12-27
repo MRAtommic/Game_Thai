@@ -93,17 +93,29 @@ export class Dorm3DLightPool {
       const n = this.nodes[i];
       const offByBreaker = breakerTripped && n.corridorBreakerAffected;
 
-      let intensity = n.baseIntensity * 1.3;
+      let intensity = n.baseIntensity * (n.floor === 0 ? 1.65 : n.floor === 3 ? 0.62 : 0.98);
       if (offByBreaker) {
         intensity = 0;
       } else {
         if (n.floor === 0 && dayScale > 0) {
           intensity *= THREE.MathUtils.lerp(1.0, 0.2, dayScale);
         }
-        // Subtle eerie fluorescent pulse on floor 3 only (gentle, never strobing)
+        // Realistic aging fluorescent ballast micro-flicker on select Floor 1/2 corridor tubes
+        if ((n.floor === 1 || n.floor === 2) && n.corridorBreakerAffected && n.flickerSeed > 4.0) {
+          const cycle = (clockSec + n.flickerSeed * 1.7) % 9.5;
+          if (cycle < 0.14 || (cycle > 0.24 && cycle < 0.32)) {
+            intensity *= 0.35;
+          }
+        }
+        // Dying irregular fluorescent flicker on Forbidden Floor 3 (genuine horror suspense)
         if (n.floor === 3) {
-          const wave = Math.sin(clockSec * 3.7 + n.flickerSeed) * 0.16 + Math.sin(clockSec * 11.3 + n.flickerSeed) * 0.08;
-          intensity *= Math.max(0.45, 1 + wave);
+          const cycle3 = (clockSec * 1.15 + n.flickerSeed * 1.3) % 6.2;
+          const stutter =
+            cycle3 < 0.12 || (cycle3 > 0.2 && cycle3 < 0.34) || (cycle3 > 3.1 && cycle3 < 3.22)
+              ? 0.12
+              : 1.0;
+          const hum = Math.sin(clockSec * 5.2 + n.flickerSeed) * 0.14 + Math.sin(clockSec * 14.5 + n.flickerSeed) * 0.08;
+          intensity *= Math.max(0.08, (0.85 + hum) * stutter);
         }
       }
 
