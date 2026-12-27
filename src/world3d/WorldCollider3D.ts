@@ -153,12 +153,33 @@ export class WorldCollider3D {
     let z = curZ;
 
     for (let s = 0; s < steps; s++) {
-      x += stepX;
-      z += stepZ;
+      const prevX = x;
+      const prevZ = z;
+      let candX = x + stepX;
+      let candZ = z + stepZ;
 
-      const nextY = this.sampleGroundY(x, z, y);
-      if (nextY - y <= 0.72) {
-        y = THREE.MathUtils.lerp(y, nextY, 0.7);
+      // Prevent accidentally stepping off upper-floor stairwell corners/shafts (>0.95m sheer drop)
+      let nextY = this.sampleGroundY(candX, candZ, y);
+      if (nextY < y - 0.95) {
+        const tryX = this.sampleGroundY(candX, prevZ, y);
+        const tryZ = this.sampleGroundY(prevX, candZ, y);
+        if (tryX >= y - 0.95 && tryX <= y + 0.72) {
+          candZ = prevZ;
+          nextY = tryX;
+        } else if (tryZ >= y - 0.95 && tryZ <= y + 0.72) {
+          candX = prevX;
+          nextY = tryZ;
+        } else {
+          candX = prevX;
+          candZ = prevZ;
+          nextY = y;
+        }
+      }
+
+      x = candX;
+      z = candZ;
+      if (nextY - y <= 0.72 && nextY >= y - 0.95) {
+        y = THREE.MathUtils.lerp(y, nextY, 0.78);
       }
 
       const footCheckMinY = y + 0.35; // ignore floor/low threshold below step height
@@ -195,7 +216,13 @@ export class WorldCollider3D {
         }
       }
 
-      y = this.sampleGroundY(x, z, y);
+      const postY = this.sampleGroundY(x, z, y);
+      if (postY < y - 0.95) {
+        x = prevX;
+        z = prevZ;
+      } else if (postY - y <= 0.72) {
+        y = postY;
+      }
     }
 
     return { x, y, z };

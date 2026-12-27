@@ -11,10 +11,11 @@ import {
   createThaiAlleySignTexture,
   createThaiWindowTexture,
 } from '../art/TextureFactory';
-import { animateHuman3DRig, create3DHumanRig } from '../world/Character3DRig';
+import { animateHuman3DRig } from '../world/Character3DRig';
 import { mountOptionalGlbModel } from '../world/ModelAssetLoader';
 import { build25DBananaClump, build25DStreetTree } from '../world/NatureModels';
 import { buildRealisticCar, buildRealisticMotorcycle } from '../world/VehicleModels';
+import { createStyled3DHuman } from './Dorm3DCharacters';
 import { Dorm3DLightPool } from './Dorm3DLightPool';
 import { WorldCollider3D } from './WorldCollider3D';
 
@@ -265,23 +266,37 @@ export function buildDorm3DExterior(
   }
   const signBack = new THREE.Mesh(new THREE.BoxGeometry(3.68, 1.16, 0.1), new THREE.MeshStandardMaterial({ color: '#1d120a', roughness: 0.85 }));
   signBack.position.set(-1.5, 3.05, 2.9);
+  const dormSignTex = createDormSignTexture();
   const signFace = new THREE.Mesh(
     new THREE.PlaneGeometry(3.56, 1.06),
-    new THREE.MeshStandardMaterial({ map: createDormSignTexture(), roughness: 0.72 })
+    new THREE.MeshStandardMaterial({
+      map: dormSignTex,
+      emissive: '#fff4d6',
+      emissiveMap: dormSignTex,
+      emissiveIntensity: 0.48,
+      roughness: 0.65,
+    })
   );
   signFace.position.set(-1.5, 3.05, 2.96);
   tagInteract(signFace, 'dorm_sign');
   tagInteract(signBack, 'dorm_sign');
   grp.add(signBack, signFace);
 
-  // Thai Alley Sign ("ซอย 9") at x = -13.45 (matching 2.5D!)
+  // Thai Alley Sign ("ซอย 9") at x = -13.15, z = 9.4 (clear of parking shed roof!)
   const alleyPole = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.75, 0.08), metalMat);
-  alleyPole.position.set(-13.45, 1.38, 8.8);
+  alleyPole.position.set(-13.15, 1.38, 9.4);
+  const alleySignTex = createThaiAlleySignTexture();
   const alleySign = new THREE.Mesh(
     new THREE.BoxGeometry(1.1, 0.54, 0.05),
-    new THREE.MeshStandardMaterial({ map: createThaiAlleySignTexture(), roughness: 0.65 })
+    new THREE.MeshStandardMaterial({
+      map: alleySignTex,
+      emissive: '#ffffff',
+      emissiveMap: alleySignTex,
+      emissiveIntensity: 0.32,
+      roughness: 0.6,
+    })
   );
-  alleySign.position.set(-13.45, 2.58, 8.84);
+  alleySign.position.set(-13.15, 2.58, 9.44);
   grp.add(alleyPole, alleySign);
 
   // Guard Booth (ป้อมยามลุงชัย x = -8.5, z = +6.5)
@@ -428,13 +443,13 @@ export function buildDorm3DExterior(
   });
 
   const shedSedan = buildRealisticCar({ bodyColor: '#2b3b4e', roofColor: '#233142', variant: 'sedan', facing: 1 }).group;
-  shedSedan.scale.setScalar(1.24);
+  shedSedan.scale.set(1.26, 1.26, 1.26);
   shedSedan.position.set(-18.1, 0, 5.1);
 
-  const shedBike = buildRealisticMotorcycle({ bodyColor: '#8c2222', withRider: false, facing: -1 }).group;
-  shedBike.scale.setScalar(0.88);
+  const shedBike = buildRealisticMotorcycle({ bodyColor: '#8c2222', withRider: false, facing: 1 }).group;
+  shedBike.scale.set(0.74, 0.74, 0.74);
   shedBike.position.set(-15.3, 0, 6.2);
-  shedBike.rotation.y = 0.12;
+  shedBike.rotation.y = Math.PI + 0.14;
 
   tagInteract(shedSedan, 'parking_shed');
   tagInteract(shedBike, 'parking_shed');
@@ -463,8 +478,9 @@ export function buildDorm3DExterior(
   winPole.position.set(-22.2, 1.19, 6.4);
   const winBench = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.42, 0.5), new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.7 }));
   winBench.position.set(-22.2, 0.21, 6.3);
-  const winBike = buildRealisticMotorcycle({ bodyColor: '#d96b1e', withRider: false, facing: -1 }).group;
-  winBike.scale.setScalar(0.88);
+  const winBike = buildRealisticMotorcycle({ bodyColor: '#d96b1e', withRider: false, facing: 1 }).group;
+  winBike.scale.set(0.74, 0.74, 0.74);
+  winBike.rotation.y = Math.PI;
   winBike.position.set(-21.9, 0, 7.6);
   const winStandGrp = new THREE.Group();
   winStandGrp.add(winUmbrella, winPole, winBench, winBike);
@@ -480,9 +496,16 @@ export function buildDorm3DExterior(
   busBench.position.set(-34.5, 0.5, 7.15);
   const busPost = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.6, 0.08), metalMat);
   busPost.position.set(-32.4, 1.3, 8.2);
+  const busSignTex = createBusStopSignTexture();
   const busSign = new THREE.Mesh(
     new THREE.BoxGeometry(0.75, 1.1, 0.05),
-    new THREE.MeshStandardMaterial({ map: createBusStopSignTexture(), roughness: 0.6 })
+    new THREE.MeshStandardMaterial({
+      map: busSignTex,
+      emissive: '#ffffff',
+      emissiveMap: busSignTex,
+      emissiveIntensity: 0.42,
+      roughness: 0.55,
+    })
   );
   busSign.position.set(-32.4, 2.25, 8.24);
   const busGroup = new THREE.Group();
@@ -520,9 +543,16 @@ export function buildDorm3DExterior(
   soupPot.position.set(-41.35, 1.28, 7.2);
   const umbrella = new THREE.Mesh(new THREE.ConeGeometry(1.65, 0.55, 8), new THREE.MeshStandardMaterial({ color: '#9e2a2b', roughness: 0.75 }));
   umbrella.position.set(-42.0, 2.85, 7.2);
+  const noodleSignTex = createNoodleCartSignTexture();
   const noodleSign = new THREE.Mesh(
     new THREE.BoxGeometry(2.05, 0.64, 0.05),
-    new THREE.MeshStandardMaterial({ map: createNoodleCartSignTexture(), roughness: 0.6 })
+    new THREE.MeshStandardMaterial({
+      map: noodleSignTex,
+      emissive: '#fff4d6',
+      emissiveMap: noodleSignTex,
+      emissiveIntensity: 0.65,
+      roughness: 0.5,
+    })
   );
   noodleSign.position.set(-42.0, 2.32, 7.9);
   const noodleTable = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.06, 0.85), new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.5 }));
@@ -742,12 +772,7 @@ export function buildDorm3DExterior(
   const dome2 = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.24, 10), new THREE.MeshStandardMaterial({ color: '#2b7a9e', transparent: true, opacity: 0.85 }));
   dome2.position.set(cX, 1.62, 5.02);
 
-  const clerkRig = create3DHumanRig({
-    skin: '#d9a780',
-    shirt: '#16a34a',
-    pants: '#1e293b',
-    hair: '#14171f',
-  });
+  const clerkRig = createStyled3DHuman('clerk');
   clerkRig.root.position.set(cX + 0.65, 0.08, 5.8);
   clerkRig.root.rotation.y = Math.PI;
   animateHuman3DRig(clerkRig, 0, false, 1, false, 0, false);
@@ -784,9 +809,16 @@ export function buildDorm3DExterior(
   awning.rotation.x = 0.7;
   const mCounter = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.88, 0.9), new THREE.MeshStandardMaterial({ color: '#6b442a', roughness: 0.8 }));
   mCounter.position.set(-61.0, 0.44, 6.0);
+  const marketSignTex = createMarketSignTexture();
   const mSign = new THREE.Mesh(
     new THREE.BoxGeometry(2.3, 0.65, 0.05),
-    new THREE.MeshStandardMaterial({ map: createMarketSignTexture(), roughness: 0.65 })
+    new THREE.MeshStandardMaterial({
+      map: marketSignTex,
+      emissive: '#fff0cc',
+      emissiveMap: marketSignTex,
+      emissiveIntensity: 0.58,
+      roughness: 0.55,
+    })
   );
   mSign.position.set(-61.0, 2.25, 7.15);
   [-61.8, -61.0, -60.2].forEach((px) => {

@@ -308,15 +308,15 @@ function build3DStairFlight(
   stringer.receiveShadow = true;
   parent.add(stringer);
 
-  // Smooth walkable StairRamp collider
-  const minX = Math.min(xStart, xEnd) - 0.3;
-  const maxX = Math.max(xStart, xEnd) + 0.3;
+  // Smooth walkable StairRamp collider (generous overlap into both landings for easy entry/exit)
+  const minX = Math.min(xStart, xEnd) - 0.45;
+  const maxX = Math.max(xStart, xEnd) + 0.45;
   collider.addRamp({
     id: `stair_${fromFloor}`,
     minX,
     maxX,
-    minZ: zCenter - widthZ * 0.5 - 0.08,
-    maxZ: zCenter + widthZ * 0.5 + 0.08,
+    minZ: zCenter - widthZ * 0.5 - 0.14,
+    maxZ: zCenter + widthZ * 0.5 + 0.14,
     axis: 'x',
     startCoord: xStart,
     endCoord: xEnd,
@@ -325,13 +325,28 @@ function build3DStairFlight(
     active: true,
   });
 
-  // Handrails & balusters along front & back edges of stairs
+  // Handrails & balusters + solid side-guard colliders along both edges so player NEVER slips off stairs!
   const railTilt = totalDx >= 0 ? slopeAngle - Math.PI * 0.5 : slopeAngle + Math.PI * 0.5;
-  [-widthZ * 0.46, widthZ * 0.46].forEach((dz) => {
-    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, slopeLen + 0.2, 8), railMat);
-    rail.position.set((xStart + xEnd) * 0.5, yBase + DORM3D_FLOOR_H * 0.5 + 0.88, zCenter + dz);
+  const flightLenX = Math.abs(totalDx);
+  const flightMidX = (xStart + xEnd) * 0.5;
+  [-widthZ * 0.48, widthZ * 0.48].forEach((dz, rIdx) => {
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, slopeLen + 0.22, 8), railMat);
+    rail.position.set(flightMidX, yBase + DORM3D_FLOOR_H * 0.5 + 0.88, zCenter + dz);
     rail.rotation.z = railTilt;
     parent.add(rail);
+
+    // Solid side-rail guide collider spanning the full flight height (cameraBlocks=false for smooth 3P)
+    collider.addBox(
+      `stair_${fromFloor}_guard_${rIdx}`,
+      flightMidX,
+      yBase + DORM3D_FLOOR_H * 0.5 + 0.4,
+      zCenter + (dz < 0 ? -widthZ * 0.54 : widthZ * 0.54),
+      flightLenX - 0.15,
+      DORM3D_FLOOR_H + 1.1,
+      0.16,
+      false,
+      true
+    );
   });
 }
 
@@ -473,18 +488,23 @@ export function buildDorm3DBuilding(
     grp.add(westLand);
     collider.addPlatform(9.65, -2.55, 1.4, 5.7, y);
 
-    // Middle Floor-1/-2/-3 bridge floor on inactive stairwell lane so you never fall through gaps
+    // Middle stairwell center-divider railing (z = -2.15) & back-shaft railing (z = -4.45) to seal open corners
+    makeSolidMesh(grp, collider, `f${f}_mid_shaft_rail`, 2.5, 1.05, 0.12, 11.5, y + 0.52, -2.15, railMat, false, false, false);
+    if (f < 3) {
+      makeSolidMesh(grp, collider, `f${f}_back_shaft_rail`, 2.5, 1.05, 0.12, 11.5, y + 0.52, -4.45, railMat, false, false, false);
+    }
+
+    // Floor-specific corridor/shaft edge guardrails so you can never step into a stairwell opening
     if (f === 1) {
       // On Floor 1: Lane B (z = -3.4) goes UP 1->2, while Lane A (z = -0.9) is open stairwell from 0->1.
-      // Add safety railing along Floor 1 edge of Lane A (z = +0.18, x = 10.2..12.6)
-      makeSolidMesh(grp, collider, `f1_laneA_rail`, 2.4, 1.0, 0.08, 11.4, y + 0.5, 0.18, railMat, false, false, false);
+      makeSolidMesh(grp, collider, `f1_laneA_rail`, 2.5, 1.05, 0.12, 11.5, y + 0.52, 0.18, railMat, false, false, false);
     } else if (f === 2) {
       // On Floor 2: Lane A (z = -0.9) goes UP 2->3, while Lane B (z = -3.4) came up from Floor 1.
-      // Cover Floor 2 Lane A underside gap? No, Lane A goes up 2->3, so guard Lane B opening on Floor 2!
-      makeSolidMesh(grp, collider, `f2_laneB_rail`, 2.4, 1.0, 0.08, 11.4, y + 0.5, -2.35, railMat, false, false, false);
+      makeSolidMesh(grp, collider, `f2_laneA_rail`, 2.5, 1.05, 0.12, 11.5, y + 0.52, 0.18, railMat, false, false, false);
+      makeSolidMesh(grp, collider, `f2_laneB_rail`, 2.5, 1.05, 0.12, 11.5, y + 0.52, -2.35, railMat, false, false, false);
     } else if (f === 3) {
       // On Floor 3: Guard Lane A opening (coming up from Floor 2) along corridor edge
-      makeSolidMesh(grp, collider, `f3_laneA_rail`, 2.4, 1.0, 0.08, 11.4, y + 0.5, 0.18, railMat, false, false, false);
+      makeSolidMesh(grp, collider, `f3_laneA_rail`, 2.5, 1.05, 0.12, 11.5, y + 0.52, 0.18, railMat, false, false, false);
       // Cover Lane B unused shaft at Floor 3 level
       const f3LaneBDeck = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.22, 3.1), tileLandMat);
       f3LaneBDeck.position.set(11.5, y - 0.11, -3.85);

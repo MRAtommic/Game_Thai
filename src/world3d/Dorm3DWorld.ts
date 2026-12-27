@@ -68,14 +68,14 @@ export class Dorm3DWorld {
 
   constructor(canvas: HTMLCanvasElement) {
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#070a14');
-    this.scene.fog = new THREE.FogExp2('#070a14', 0.032);
+    this.scene.background = new THREE.Color('#0c1222');
+    this.scene.fog = new THREE.FogExp2('#0c1222', 0.011);
 
     this.camera = new THREE.PerspectiveCamera(
       68,
       Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight),
       0.08,
-      140
+      180
     );
 
     const qp = getQualityPreset();
@@ -89,7 +89,7 @@ export class Dorm3DWorld {
     this.renderer.shadowMap.enabled = qp.shadows;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.96;
+    this.renderer.toneMappingExposure = 1.18;
 
     this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.16, 0.3, 0.95, 'ch1');
     this.cleanupContextGuards = attachWebGLContextGuards(canvas, () => {
@@ -98,7 +98,7 @@ export class Dorm3DWorld {
     });
     window.addEventListener('reuan-quality-changed', this.applyGraphicsQuality);
 
-    this.hemiLight = new THREE.HemisphereLight('#627aa8', '#181418', 0.56);
+    this.hemiLight = new THREE.HemisphereLight('#7894c4', '#2c3342', 0.68);
     this.scene.add(this.hemiLight);
 
     this.sunMoonLight = new THREE.DirectionalLight('#9ab4ff', 0.55);
@@ -512,26 +512,26 @@ export class Dorm3DWorld {
     } else if (h >= 15.5 && h < 18.5) {
       const t = (h - 15.5) / 3;
       dayScale = 1 - t;
-      this.skyColor.set('#5e4e59').lerp(this.tmpColor.set('#0a0e1a'), t);
-      hemiInt = THREE.MathUtils.lerp(0.82, 0.38, t);
-      sunInt = THREE.MathUtils.lerp(0.85, 0.24, t);
-      this.sunColor.set('#ff9457').lerp(this.tmpColor.set('#6b7fb3'), t);
+      this.skyColor.set('#5e4e59').lerp(this.tmpColor.set('#0e1526'), t);
+      hemiInt = THREE.MathUtils.lerp(0.92, 0.56, t);
+      sunInt = THREE.MathUtils.lerp(0.92, 0.38, t);
+      this.sunColor.set('#ff9d62').lerp(this.tmpColor.set('#809ad0'), t);
     } else {
       dayScale = 0;
-      this.skyColor.set('#070b16');
-      hemiInt = 0.36;
-      sunInt = 0.24;
-      this.sunColor.set('#88a6e0');
+      this.skyColor.set('#0b1120');
+      hemiInt = 0.52;
+      sunInt = 0.36;
+      this.sunColor.set('#8eb0eb');
     }
 
     if (weather === 'rain' || weather === 'storm') {
-      this.skyColor.multiplyScalar(weather === 'storm' ? 0.52 : 0.72);
-      hemiInt *= 0.82;
-      sunInt *= 0.65;
+      this.skyColor.multiplyScalar(weather === 'storm' ? 0.65 : 0.8);
+      hemiInt *= 0.88;
+      sunInt *= 0.72;
     }
 
-    // Floor 3 has oppressive heavier fog for horror atmosphere
-    const fogTarget = playerFloor === 3 ? 0.056 : playerFloor >= 1 ? 0.036 : 0.028;
+    // Floor 3 keeps oppressive horror fog, while outdoors stays crisp down Soi 9
+    const fogTarget = playerFloor === 3 ? 0.044 : playerFloor >= 1 ? 0.024 : dayScale > 0.35 ? 0.0075 : 0.0115;
     const fog = this.scene.fog as THREE.FogExp2;
     fog.color.copy(this.skyColor);
     fog.density = THREE.MathUtils.lerp(fog.density, fogTarget, 0.08);

@@ -229,13 +229,13 @@ function generateSurfaceData(kind: PbrSurfaceKind): { albedo: HTMLCanvasElement;
       }
     }
   } else if (kind === 'asphalt_wet') {
-    ctx.fillStyle = '#2a303a';
+    ctx.fillStyle = '#3f4754';
     ctx.fillRect(0, 0, size, size);
     for (let i = 0; i < 6000; i++) {
-      ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.2)';
+      ctx.fillStyle = rand() > 0.45 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.16)';
       ctx.fillRect(rand() * size, rand() * size, 2, 2);
     }
-    // Wet puddle patches (darker + shiny)
+    // Wet puddle patches (darker + shiny reflections)
     const puddles: { x: number; y: number; r: number }[] = [];
     for (let p = 0; p < 6; p++) {
       const px = 60 + rand() * (size - 120);
@@ -243,8 +243,8 @@ function generateSurfaceData(kind: PbrSurfaceKind): { albedo: HTMLCanvasElement;
       const pr = 40 + rand() * 65;
       puddles.push({ x: px, y: py, r: pr });
       const pg = ctx.createRadialGradient(px, py, pr * 0.2, px, py, pr);
-      pg.addColorStop(0, 'rgba(12, 18, 28, 0.55)');
-      pg.addColorStop(1, 'rgba(12, 18, 28, 0)');
+      pg.addColorStop(0, 'rgba(22, 30, 44, 0.45)');
+      pg.addColorStop(1, 'rgba(22, 30, 44, 0)');
       ctx.fillStyle = pg;
       ctx.beginPath();
       ctx.arc(px, py, pr, 0, Math.PI * 2);
@@ -259,7 +259,7 @@ function generateSurfaceData(kind: PbrSurfaceKind): { albedo: HTMLCanvasElement;
           if (dist < p.r) inPuddle = Math.max(inPuddle, 1 - dist / p.r);
         }
         height[idx] = inPuddle > 0.2 ? 0.5 : 0.45 + (rand() - 0.5) * 0.28;
-        rough[idx] = inPuddle > 0.2 ? 0.12 : 0.78 + (rand() - 0.5) * 0.12;
+        rough[idx] = inPuddle > 0.2 ? 0.16 : 0.7 + (rand() - 0.5) * 0.12;
       }
     }
   } else if (kind === 'wood_old' || kind === 'wood_dark') {
@@ -307,7 +307,7 @@ function generateSurfaceData(kind: PbrSurfaceKind): { albedo: HTMLCanvasElement;
   } else {
     // concrete_dark or ceiling_plaster
     const isCeiling = kind === 'ceiling_plaster';
-    ctx.fillStyle = isCeiling ? '#2f3438' : '#3a3f46';
+    ctx.fillStyle = isCeiling ? '#3a4048' : '#555c66';
     ctx.fillRect(0, 0, size, size);
     for (let i = 0; i < 4000; i++) {
       ctx.fillStyle = rand() > 0.5 ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.04)';

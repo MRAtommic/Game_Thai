@@ -2929,6 +2929,40 @@ body.mode-3d .touch-cluster-left .touch-util-row {
   display: none !important;
 }
 
+body.mode-3d #hud-top {
+  gap: 8px;
+  align-items: flex-start;
+}
+
+body.mode-3d .hud-card {
+  padding: 6px 10px;
+  background: rgba(8, 11, 20, 0.72);
+}
+
+body.mode-3d .hud-status {
+  max-width: 340px;
+}
+
+body.mode-3d .hud-divider {
+  margin: 4px 0;
+}
+
+body.mode-3d .hud-quest-text {
+  font-size: 0.78rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.mode-3d .hud-nav-row {
+  font-size: 0.7rem;
+  margin-top: 3px;
+  padding: 2px 7px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 body.mode-3d #mobile-controls {
   bottom: max(12px, env(safe-area-inset-bottom));
   align-items: flex-end;

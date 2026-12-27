@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { animateHuman3DRig, create3DHumanRig, Human3DRig } from '../world/Character3DRig';
+import { animateHuman3DRig, Human3DRig } from '../world/Character3DRig';
 import { buildRealisticCar, buildRealisticMotorcycle } from '../world/VehicleModels';
+import { createStyled3DHuman, Dorm3DCharPreset } from './Dorm3DCharacters';
 import { District3DRefs } from './Dorm3DDistrict';
 
 interface MovingVehicle3D {
@@ -11,6 +12,7 @@ interface MovingVehicle3D {
   maxX: number;
   baseZ: number;
   dir: 1 | -1;
+  turnsAlley: boolean;
 }
 
 interface Pedestrian3D {
@@ -60,19 +62,28 @@ function tagInteract(obj: THREE.Object3D, interactId: string): void {
 
 function makeNpcRig(
   parent: THREE.Object3D,
-  opts: Parameters<typeof create3DHumanRig>[0],
+  preset: Dorm3DCharPreset,
   x: number,
   y: number,
   z: number,
   rotY: number,
   interactId?: string
 ): Human3DRig {
-  const rig = create3DHumanRig(opts);
+  const rig = createStyled3DHuman(preset);
   rig.root.position.set(x, y, z);
   rig.root.rotation.y = rotY;
   if (interactId) tagInteract(rig.root, interactId);
   parent.add(rig.root);
   return rig;
+}
+
+function poseSeated(rig: Human3DRig, clock: number): void {
+  rig.body.position.y = Math.sin(clock * 2.1) * 0.008;
+  rig.legL.rotation.z = 1.22;
+  rig.legR.rotation.z = 1.22;
+  rig.armL.rotation.z = 0.42;
+  rig.armR.rotation.z = 0.42;
+  rig.head.rotation.y = Math.sin(clock * 0.9) * 0.14;
 }
 
 /**
@@ -84,61 +95,66 @@ export function buildDorm3DLife(scene: THREE.Scene): Dorm3DLifeRefs {
   const grp = new THREE.Group();
   scene.add(grp);
 
-  // ================= 1. MOVING MOTORCYCLES & CARS (TURNING INTO/OUT OF SIDE-ALLEY) =================
+  // ================= 1. MOVING MOTORCYCLES & CARS (FULL SOI 9 + SIDE-ALLEY T-JUNCTION) =================
   const movingVehicles: MovingVehicle3D[] = [];
   [
-    { x: -46, z: 12.6, speed: 6.4, dir: 1 as const, col: '#b91c1c', jacket: '#d96b1e', winVest: true },
-    { x: -58, z: 13.4, speed: 7.0, dir: -1 as const, col: '#1d4ed8', jacket: '#1e293b', winVest: false },
+    { x: -46, z: 16.0, speed: 6.4, dir: 1 as const, col: '#b91c1c', jacket: '#d96b1e', winVest: true, turnsAlley: true, minX: -94, maxX: -26 },
+    { x: -58, z: 12.6, speed: 7.0, dir: -1 as const, col: '#1d4ed8', jacket: '#1e293b', winVest: false, turnsAlley: true, minX: -94, maxX: -26 },
+    { x: -12, z: 15.8, speed: 7.8, dir: 1 as const, col: '#0f766e', jacket: '#d96b1e', winVest: true, turnsAlley: false, minX: -112, maxX: 25 },
   ].forEach((cfg) => {
     const res = buildRealisticMotorcycle({
       bodyColor: cfg.col,
       withRider: true,
       riderJacket: cfg.jacket,
       winVest: cfg.winVest,
-      facing: cfg.dir,
+      facing: 1,
     });
-    res.group.scale.setScalar(0.92);
+    res.group.scale.set(0.82, 0.82, 0.82);
+    res.group.rotation.y = cfg.dir === 1 ? 0 : Math.PI;
     res.group.position.set(cfg.x, 0, cfg.z);
     grp.add(res.group);
     movingVehicles.push({
       group: res.group,
       wheels: res.wheels,
       speed: cfg.speed,
-      minX: -94,
-      maxX: -26.0,
+      minX: cfg.minX,
+      maxX: cfg.maxX,
       baseZ: cfg.z,
       dir: cfg.dir,
+      turnsAlley: cfg.turnsAlley,
     });
   });
 
   [
-    { x: -75, z: 15.8, speed: 8.2, dir: 1 as const, variant: 'taxi' as const, body: '#16a34a', roof: '#c49b28' },
-    { x: -38, z: 16.4, speed: 8.8, dir: -1 as const, variant: 'sedan' as const, body: '#475569', roof: '#64748b' },
+    { x: -35, z: 16.5, speed: 8.4, dir: 1 as const, variant: 'taxi' as const, body: '#16a34a', roof: '#c49b28', turnsAlley: false, minX: -112, maxX: 25 },
+    { x: 10, z: 12.8, speed: 8.8, dir: -1 as const, variant: 'sedan' as const, body: '#475569', roof: '#64748b', turnsAlley: false, minX: -112, maxX: 25 },
   ].forEach((car) => {
     const res = buildRealisticCar({
       bodyColor: car.body,
       roofColor: car.roof,
       variant: car.variant,
-      facing: car.dir,
+      facing: 1,
     });
-    res.group.scale.setScalar(1.22);
+    res.group.scale.set(1.22, 1.22, 1.22);
+    res.group.rotation.y = car.dir === 1 ? 0 : Math.PI;
     res.group.position.set(car.x, 0, car.z);
     grp.add(res.group);
     movingVehicles.push({
       group: res.group,
       wheels: res.wheels,
       speed: car.speed,
-      minX: -94,
-      maxX: -26.0,
+      minX: car.minX,
+      maxX: car.maxX,
       baseZ: car.z,
       dir: car.dir,
+      turnsAlley: car.turnsAlley,
     });
   });
 
   // ================= 2. WALKING PEDESTRIANS (MAIN SIDEWALK + SIDE-ALLEY) =================
   const pedestrians: Pedestrian3D[] = [
     {
-      rig: makeNpcRig(grp, { skin: '#deb08a', shirt: '#e2e8f0', pants: '#1c2434', hair: '#14171f' }, -34, 0, 9.6, 0),
+      rig: makeNpcRig(grp, 'student', -34, 0, 9.6, 0),
       x: -34,
       z: 9.6,
       speed: 1.55,
@@ -149,7 +165,7 @@ export function buildDorm3DLife(scene: THREE.Scene): Dorm3DLifeRefs {
       nightOnly: false,
     },
     {
-      rig: makeNpcRig(grp, { skin: '#e6b892', shirt: '#cbd5e1', pants: '#1e293b', hair: '#231c18' }, -64, 0, 9.9, Math.PI),
+      rig: makeNpcRig(grp, 'office_lady', -64, 0, 9.9, Math.PI),
       x: -64,
       z: 9.9,
       speed: 1.35,
@@ -160,7 +176,7 @@ export function buildDorm3DLife(scene: THREE.Scene): Dorm3DLifeRefs {
       nightOnly: false,
     },
     {
-      rig: makeNpcRig(grp, { skin: '#c48f68', shirt: '#b58d3d', pants: '#1e293b', hair: '#14171f' }, -55, 0, 9.5, Math.PI),
+      rig: makeNpcRig(grp, 'worker_yellow', -55, 0, 9.5, Math.PI),
       x: -55,
       z: 9.5,
       speed: 1.45,
@@ -174,7 +190,7 @@ export function buildDorm3DLife(scene: THREE.Scene): Dorm3DLifeRefs {
 
   const alleyPedestrians: AlleyPedestrian3D[] = [
     {
-      rig: makeNpcRig(grp, { skin: '#deb08a', shirt: '#e2e8f0', pants: '#1c2434', hair: '#14171f' }, -29.8, 0, 4.0, Math.PI * 0.5),
+      rig: makeNpcRig(grp, 'student', -29.8, 0, 4.0, Math.PI * 0.5),
       x: -29.8,
       z: 4.0,
       speed: 1.25,
@@ -183,7 +199,7 @@ export function buildDorm3DLife(scene: THREE.Scene): Dorm3DLifeRefs {
       dir: -1,
     },
     {
-      rig: makeNpcRig(grp, { skin: '#e6b892', shirt: '#cbd5e1', pants: '#1e293b', hair: '#231c18' }, -30.1, 0, -6.5, -Math.PI * 0.5),
+      rig: makeNpcRig(grp, 'office_lady', -30.1, 0, -6.5, -Math.PI * 0.5),
       x: -30.1,
       z: -6.5,
       speed: 1.1,
@@ -192,7 +208,7 @@ export function buildDorm3DLife(scene: THREE.Scene): Dorm3DLifeRefs {
       dir: 1,
     },
     {
-      rig: makeNpcRig(grp, { skin: '#c48f68', shirt: '#4c6b8a', pants: '#334155', hair: '#475569' }, -24.3, 0, 2.5, Math.PI * 0.5),
+      rig: makeNpcRig(grp, 'worker', -24.3, 0, 2.5, Math.PI * 0.5),
       x: -24.3,
       z: 2.5,
       speed: 1.05,
@@ -201,7 +217,7 @@ export function buildDorm3DLife(scene: THREE.Scene): Dorm3DLifeRefs {
       dir: -1,
     },
     {
-      rig: makeNpcRig(grp, { skin: '#b47f57', shirt: '#334155', pants: '#1e293b', hair: '#14171f' }, -24.0, 0, -8.0, -Math.PI * 0.5),
+      rig: makeNpcRig(grp, 'worker_yellow', -24.0, 0, -8.0, -Math.PI * 0.5),
       x: -24.0,
       z: -8.0,
       speed: 1.3,
@@ -212,37 +228,37 @@ export function buildDorm3DLife(scene: THREE.Scene): Dorm3DLifeRefs {
   ];
 
   // ================= 3. VENDORS, SEATED CUSTOMERS, GANGSTERS, POLICE, COURT & WORKERS =================
-  const winMotoRig = makeNpcRig(grp, { skin: '#c48f68', shirt: '#c24d1a', pants: '#1e293b', hair: '#14171f' }, -21.2, 0, 7.2, -Math.PI * 0.5, 'win_moto_stand');
-  const noodleChefRig = makeNpcRig(grp, { skin: '#d59e74', shirt: '#f1f5f9', pants: '#334155', hair: '#14171f', hat: '#cbd5e1' }, -42.0, 0, 7.3, -Math.PI * 0.5, 'noodle_cart');
-  const vendorRig = makeNpcRig(grp, { skin: '#c48f68', shirt: '#7c3aed', pants: '#1e293b', hair: '#2c2523' }, -61.0, 0, 7.0, -Math.PI * 0.5, 'market_vendor');
-  const policeRig = makeNpcRig(grp, { skin: '#c48f68', shirt: '#5c4b37', pants: '#3d3123', hair: '#14171f', hat: '#4a3c2c' }, -101.6, 0, 7.8, -Math.PI * 0.5, 'police_kiosk');
-  const laundryRig = makeNpcRig(grp, { skin: '#c48f68', shirt: '#be185d', pants: '#1e293b', hair: '#2c2523' }, 24.9, 0, 6.2, -Math.PI * 0.5, 'laundry_shop');
-  const electricianRig = makeNpcRig(grp, { skin: '#b47f57', shirt: '#1d4ed8', pants: '#1e3a5f', hair: '#14171f', hat: '#c48a14' }, 34.1, 0, 6.4, -Math.PI * 0.5, 'generator_shed');
+  const winMotoRig = makeNpcRig(grp, 'win_moto', -21.2, 0, 6.65, -Math.PI * 0.5, 'win_moto_stand');
+  const noodleChefRig = makeNpcRig(grp, 'noodle_chef', -42.0, 0, 6.25, -Math.PI * 0.5, 'noodle_cart');
+  const vendorRig = makeNpcRig(grp, 'vendor', -61.0, 0, 5.15, -Math.PI * 0.5, 'market_vendor');
+  const policeRig = makeNpcRig(grp, 'police', -101.6, 0, 7.8, -Math.PI * 0.5, 'police_kiosk');
+  const laundryRig = makeNpcRig(grp, 'laundry_lady', 24.9, 0, 6.2, -Math.PI * 0.5, 'laundry_shop');
+  const electricianRig = makeNpcRig(grp, 'electrician', 34.1, 0, 6.4, -Math.PI * 0.5, 'generator_shed');
 
   const busSeatedRigs = [
-    makeNpcRig(grp, { skin: '#e6b892', shirt: '#cbd5e1', pants: '#1e293b', hair: '#231c18' }, -35.1, -0.22, 8.35, -Math.PI * 0.5, 'bus_stop'),
-    makeNpcRig(grp, { skin: '#deb08a', shirt: '#e2e8f0', pants: '#1c2434', hair: '#14171f' }, -33.9, -0.22, 8.35, -Math.PI * 0.5, 'bus_stop'),
+    makeNpcRig(grp, 'office_lady', -35.1, -0.22, 7.18, -Math.PI * 0.5, 'bus_stop'),
+    makeNpcRig(grp, 'student', -33.9, -0.22, 7.18, -Math.PI * 0.5, 'bus_stop'),
   ];
 
   const noodleSeatedRigs = [
-    makeNpcRig(grp, { skin: '#e6b892', shirt: '#cbd5e1', pants: '#1e293b', hair: '#231c18' }, -40.3, -0.22, 9.1, Math.PI, 'noodle_cart'),
-    makeNpcRig(grp, { skin: '#c48f68', shirt: '#4c6b8a', pants: '#334155', hair: '#475569' }, -39.3, -0.22, 9.1, 0, 'noodle_cart'),
+    makeNpcRig(grp, 'office_lady', -40.3, -0.26, 7.82, Math.PI * 0.5, 'noodle_cart'),
+    makeNpcRig(grp, 'worker', -39.3, -0.26, 7.82, Math.PI * 0.5, 'noodle_cart'),
   ];
 
   const workerSeatedRigs = [
-    makeNpcRig(grp, { skin: '#b47f57', shirt: '#334155', pants: '#1e293b', hair: '#14171f' }, -73.0, -0.22, 7.4, 0, 'isaan_shop'),
-    makeNpcRig(grp, { skin: '#b47f57', shirt: '#b58d3d', pants: '#1e293b', hair: '#14171f' }, -72.1, -0.22, 6.5, -Math.PI * 0.5, 'isaan_shop'),
-    makeNpcRig(grp, { skin: '#c48f68', shirt: '#4c6b8a', pants: '#334155', hair: '#475569' }, -71.2, -0.22, 7.4, Math.PI, 'isaan_shop'),
+    makeNpcRig(grp, 'worker', -72.95, -0.22, 7.4, 0, 'isaan_shop'),
+    makeNpcRig(grp, 'worker_yellow', -72.1, -0.22, 6.55, -Math.PI * 0.5, 'isaan_shop'),
+    makeNpcRig(grp, 'gang_denim', -71.25, -0.22, 7.4, Math.PI, 'isaan_shop'),
   ];
 
-  const gangDefs: Array<{ shirt: string; x: number; z: number; rot: number }> = [
-    { shirt: '#5a2128', x: -84.6, z: 7.4, rot: Math.PI },
-    { shirt: '#1e3a5f', x: -86.2, z: 6.8, rot: 0 },
-    { shirt: '#334155', x: -91.2, z: 6.8, rot: 0 },
-    { shirt: '#7c2d12', x: -92.6, z: 7.4, rot: Math.PI },
+  const gangDefs: Array<{ preset: Dorm3DCharPreset; x: number; z: number; rot: number }> = [
+    { preset: 'gang_maroon', x: -84.6, z: 7.4, rot: Math.PI },
+    { preset: 'gang_denim', x: -86.2, z: 6.8, rot: 0 },
+    { preset: 'gang_hoodie', x: -91.2, z: 6.8, rot: 0 },
+    { preset: 'gang_plaid', x: -92.6, z: 7.4, rot: Math.PI },
   ];
   const gangSmoking = gangDefs.map((gd) => {
-    const rig = makeNpcRig(grp, { skin: '#c48f68', shirt: gd.shirt, pants: '#111827', hair: '#14171f' }, gd.x, 0, gd.z, gd.rot, 'delinquent_gang');
+    const rig = makeNpcRig(grp, gd.preset, gd.x, 0, gd.z, gd.rot, 'delinquent_gang');
     const smoke = new THREE.Mesh(
       new THREE.SphereGeometry(0.08, 8, 8),
       new THREE.MeshBasicMaterial({ color: '#cbd5e1', transparent: true, opacity: 0.36 })
@@ -254,8 +270,8 @@ export function buildDorm3DLife(scene: THREE.Scene): Dorm3DLifeRefs {
   });
 
   const courtNpcRigs = [
-    makeNpcRig(grp, { skin: '#deb08a', shirt: '#e2e8f0', pants: '#1c2434', hair: '#14171f' }, 17.6, 0, 6.2, 0, 'basketball_court'),
-    makeNpcRig(grp, { skin: '#b47f57', shirt: '#b58d3d', pants: '#1e293b', hair: '#14171f' }, 21.4, 0, 6.2, Math.PI, 'basketball_court'),
+    makeNpcRig(grp, 'student', 17.6, 0, 6.2, 0, 'basketball_court'),
+    makeNpcRig(grp, 'worker_yellow', 21.4, 0, 6.2, Math.PI, 'basketball_court'),
   ];
 
   return {
@@ -352,10 +368,18 @@ export function animateDorm3DLife(
     animateHuman3DRig(npc, clock, true, 1, false, 0, false);
   });
 
-  // 5. Moving Vehicles along Soi 9 + Side-Alley T-Junction (-27.1)
+  // 5. Moving Vehicles along full Soi 9 + Side-Alley T-Junction (-27.1)
   for (const v of life.movingVehicles) {
     for (const w of v.wheels) {
-      w.rotation.z -= v.dir * v.speed * dt * 2.2;
+      w.rotation.z -= v.speed * dt * 2.2;
+    }
+    if (!v.turnsAlley) {
+      v.group.position.x += v.dir * v.speed * dt;
+      v.group.position.z = v.baseZ;
+      v.group.rotation.y = v.dir === 1 ? 0 : Math.PI;
+      if (v.dir === 1 && v.group.position.x > v.maxX) v.group.position.x = v.minX;
+      if (v.dir === -1 && v.group.position.x < v.minX) v.group.position.x = v.maxX;
+      continue;
     }
     if (v.dir === 1) {
       if (v.group.position.x < -29.0) {
@@ -376,18 +400,18 @@ export function animateDorm3DLife(
         v.group.position.z += v.speed * 0.85 * dt;
         if (v.group.position.z > 10.5) {
           v.group.position.x -= v.speed * 0.4 * dt;
-          v.group.rotation.y = THREE.MathUtils.lerp(v.group.rotation.y, 0, Math.min(1, dt * 5.0));
+          v.group.rotation.y = THREE.MathUtils.lerp(v.group.rotation.y, -Math.PI, Math.min(1, dt * 5.0));
         } else {
           v.group.position.x = THREE.MathUtils.lerp(v.group.position.x, -28.2, Math.min(1, dt * 5.0));
-          v.group.rotation.y = Math.PI * 0.5;
+          v.group.rotation.y = -Math.PI * 0.5;
         }
       } else {
         v.group.position.x -= v.speed * dt;
         v.group.position.z = THREE.MathUtils.lerp(v.group.position.z, v.baseZ, Math.min(1, dt * 5.5));
-        v.group.rotation.y = THREE.MathUtils.lerp(v.group.rotation.y, 0, Math.min(1, dt * 5.5));
+        v.group.rotation.y = Math.PI;
         if (v.group.position.x < v.minX) {
           v.group.position.set(-28.2, 0, -10.5);
-          v.group.rotation.y = Math.PI * 0.5;
+          v.group.rotation.y = -Math.PI * 0.5;
         }
       }
     }
@@ -417,9 +441,10 @@ export function animateDorm3DLife(
   // 7. Vendors, Seated Customers & Gangster Cigarette Smoke
   const noodleOpen = hour >= 17.0 || hour < 2.0;
   life.noodleChefRig.root.visible = noodleOpen;
+  if (noodleOpen) animateHuman3DRig(life.noodleChefRig, clock, false, 1, false, 0, false);
   life.noodleSeatedRigs.forEach((r) => {
     r.root.visible = noodleOpen;
-    if (noodleOpen) animateHuman3DRig(r, clock, false, 1, false, 0, false);
+    if (noodleOpen) poseSeated(r, clock);
   });
 
   const marketOpen = hour >= 5.5 && hour < 20.5;
@@ -429,10 +454,10 @@ export function animateDorm3DLife(
   const isaanOpen = hour >= 16.5 || hour < 1.5;
   life.workerSeatedRigs.forEach((r) => {
     r.root.visible = isaanOpen;
-    if (isaanOpen) animateHuman3DRig(r, clock, false, 1, false, 0, false);
+    if (isaanOpen) poseSeated(r, clock);
   });
 
-  life.busSeatedRigs.forEach((r) => animateHuman3DRig(r, clock, false, 1, false, 0, false));
+  life.busSeatedRigs.forEach((r) => poseSeated(r, clock));
   animateHuman3DRig(life.winMotoRig, clock, false, 1, false, 0, false);
   animateHuman3DRig(life.policeRig, clock, false, 1, false, 0, false);
   animateHuman3DRig(life.laundryRig, clock, false, 1, false, 0, false);

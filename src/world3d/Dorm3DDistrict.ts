@@ -211,7 +211,7 @@ export function buildDorm3DDistrict(
   rSign.rotation.y = -Math.PI * 0.5;
   rSign.position.set(-23.95, 1.95, -6.5);
   const alleyBike = buildRealisticMotorcycle({ bodyColor: '#2563eb', withRider: false, facing: 1 }).group;
-  alleyBike.scale.setScalar(0.84);
+  alleyBike.scale.set(0.74, 0.74, 0.74);
   alleyBike.rotation.y = Math.PI * 0.5;
   alleyBike.position.set(-23.7, 0, -2.5);
   grp.add(waterDisp, leftStall, alleyLSign, rightStall, rSign, alleyBike);
@@ -229,9 +229,16 @@ export function buildDorm3DDistrict(
       isaanGroup.add(p);
     });
   });
+  const isaanSignTex = createIsaanSignTexture();
   const isaanSign = new THREE.Mesh(
     new THREE.BoxGeometry(2.6, 0.8, 0.05),
-    new THREE.MeshStandardMaterial({ map: createIsaanSignTexture(), roughness: 0.55 })
+    new THREE.MeshStandardMaterial({
+      map: isaanSignTex,
+      emissive: '#fff0cc',
+      emissiveMap: isaanSignTex,
+      emissiveIntensity: 0.62,
+      roughness: 0.5,
+    })
   );
   isaanSign.position.set(-71.5, 2.52, 7.1);
   // Charcoal grill + Somtam glass cabinet + Round drinking table
@@ -332,8 +339,9 @@ export function buildDorm3DDistrict(
   const policeRedLight = new THREE.PointLight('#ef4444', 2.0, 12, 1.2);
   policeRedLight.position.set(-104.0, 3.4, 5.8);
 
-  const policeCarRes = buildRealisticCar({ bodyColor: '#7f1d1d', variant: 'police', facing: -1 });
-  policeCarRes.group.scale.setScalar(1.24);
+  const policeCarRes = buildRealisticCar({ bodyColor: '#7f1d1d', variant: 'police', facing: 1 });
+  policeCarRes.group.scale.set(1.24, 1.24, 1.24);
+  policeCarRes.group.rotation.y = Math.PI;
   policeCarRes.group.position.set(-99.3, 0, 6.2);
   polGroup.add(polBody, polRoof, polSign, polGlass, policeBeaconBlue, policeBeaconRed, policeBlueLight, policeRedLight, policeCarRes.group);
   tagInteract(polGroup, 'police_kiosk');
