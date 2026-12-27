@@ -22,6 +22,11 @@ export class Dorm3DController {
 
   private camBlend = 0; // 0 = 1P, 1 = 3P
   private shakeAmp = 0;
+  private velX = 0;
+  private velZ = 0;
+  private bobPhase = 0;
+  private bobBlend = 0;
+  private idleClock = 0;
   private dragLooking = false;
   private lastDragX = 0;
   private lastDragY = 0;
@@ -193,38 +198,67 @@ export class Dorm3DController {
 
   /** Updates player position through 3D collision & stair ramps, then updates 1P/3P camera transform. */
   public step(dt: number, playerPos: THREE.Vector3, input: ControllerMoveInput): boolean {
+    this.idleClock += dt;
     const moveLen = Math.hypot(input.forward, input.strafe);
-    const isMoving = moveLen > 0.01;
+    const hasInput = moveLen > 0.01;
 
-    if (isMoving) {
+    let targetVx = 0;
+    let targetVz = 0;
+    if (hasInput) {
       const fNorm = input.forward / moveLen;
       const sNorm = input.strafe / moveLen;
-      const speed = input.crouch ? 2.2 : input.sprint ? 5.6 : 3.55;
+      const analogMag = Math.min(1, moveLen);
+      const speed = (input.crouch ? 2.2 : input.sprint ? 5.6 : 3.55) * analogMag;
 
       // Forward along XZ plane from yaw (camera looks toward -sin(yaw), -cos(yaw))
       const sinY = Math.sin(this.yaw);
       const cosY = Math.cos(this.yaw);
-      const dirX = -sinY * fNorm + cosY * sNorm;
-      const dirZ = -cosY * fNorm - sinY * sNorm;
+      targetVx = (-sinY * fNorm + cosY * sNorm) * speed;
+      targetVz = (-cosY * fNorm - sinY * sNorm) * speed;
+    }
 
+    // Smooth acceleration & grounded deceleration inertia
+    const accelRate = hasInput ? 11.5 : 15.0;
+    const alpha = 1 - Math.exp(-accelRate * dt);
+    this.velX = THREE.MathUtils.lerp(this.velX, targetVx, alpha);
+    this.velZ = THREE.MathUtils.lerp(this.velZ, targetVz, alpha);
+
+    const curSpeed = Math.hypot(this.velX, this.velZ);
+    const isMoving = curSpeed > 0.12;
+    if (curSpeed > 0.02) {
       const resolved = this.collider.resolveMove(
         playerPos.x,
         playerPos.y,
         playerPos.z,
-        dirX * speed * dt,
-        dirZ * speed * dt,
+        this.velX * dt,
+        this.velZ * dt,
         0.34,
         input.crouch ? 1.25 : 1.72
       );
       playerPos.set(resolved.x, resolved.y, resolved.z);
     }
 
+    // Smooth FOV kick when sprinting
+    const targetFov = input.sprint && isMoving ? 72.5 : 68.0;
+    if (Math.abs(this.camera.fov - targetFov) > 0.05) {
+      this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, targetFov, 1 - Math.exp(-8 * dt));
+      this.camera.updateProjectionMatrix();
+    }
+
     // Smoothly blend between 1P (0) and 3P (1)
     const targetBlend = this.isFirstPerson ? 0 : 1;
     this.camBlend = THREE.MathUtils.lerp(this.camBlend, targetBlend, 1 - Math.exp(-12 * dt));
 
+    // Natural walking head-bob & subtle breathing sway in 1P
+    this.bobBlend = THREE.MathUtils.lerp(this.bobBlend, isMoving ? Math.min(1, curSpeed / 3.4) : 0, 1 - Math.exp(-10 * dt));
+    if (isMoving) {
+      this.bobPhase += dt * (input.sprint ? 11.5 : input.crouch ? 5.8 : 8.2);
+    }
     const eyeH = input.crouch ? 1.12 : 1.56;
-    this.pivot.set(playerPos.x, playerPos.y + eyeH, playerPos.z);
+    const breathY = Math.sin(this.idleClock * 1.7) * 0.007;
+    const bobY = Math.sin(this.bobPhase * 2) * 0.032 * this.bobBlend * (1 - this.camBlend);
+    const bobSide = Math.cos(this.bobPhase) * 0.018 * this.bobBlend * (1 - this.camBlend);
+    this.pivot.set(playerPos.x, playerPos.y + eyeH + breathY + bobY, playerPos.z);
 
     // Camera forward vector from yaw & pitch
     const cosP = Math.cos(this.pitch);
@@ -232,8 +266,8 @@ export class Dorm3DController {
     this.rightVec.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw)).normalize();
 
     if (this.camBlend < 0.02) {
-      this.camera.position.copy(this.pivot);
-      this.lookTarget.copy(this.pivot).addScaledVector(this.forwardVec, 5.0);
+      this.camera.position.copy(this.pivot).addScaledVector(this.rightVec, bobSide);
+      this.lookTarget.copy(this.camera.position).addScaledVector(this.forwardVec, 5.0);
     } else {
       // Over-the-shoulder offset scaled by camBlend
       const armDist = 2.35 * this.camBlend;

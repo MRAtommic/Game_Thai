@@ -5,7 +5,7 @@ import {
   createThaiDoorTexture,
   createThaiWindowTexture,
 } from '../art/TextureFactory';
-import { Dorm3DLightPool } from './Dorm3DLightPool';
+import { createLightHaloSprite, Dorm3DLightPool } from './Dorm3DLightPool';
 import { WorldCollider3D } from './WorldCollider3D';
 
 export const DORM3D_FLOOR_H = 3.6;
@@ -35,6 +35,34 @@ function tagInteract(obj: THREE.Object3D, interactId: string): void {
   obj.traverse((ch: THREE.Object3D) => {
     ch.userData.interactId = interactId;
   });
+}
+
+function addOpenIronRailing(
+  parent: THREE.Object3D,
+  collider: WorldCollider3D,
+  id: string,
+  x: number,
+  y: number,
+  z: number,
+  lenX: number,
+  railMat: THREE.Material
+): void {
+  const topBar = new THREE.Mesh(new THREE.BoxGeometry(lenX, 0.055, 0.055), railMat);
+  topBar.position.set(x, y + 0.98, z);
+  const midBar = new THREE.Mesh(new THREE.BoxGeometry(lenX, 0.035, 0.035), railMat);
+  midBar.position.set(x, y + 0.52, z);
+  const botBar = new THREE.Mesh(new THREE.BoxGeometry(lenX, 0.04, 0.04), railMat);
+  botBar.position.set(x, y + 0.08, z);
+  parent.add(topBar, midBar, botBar);
+
+  const count = Math.max(2, Math.round(lenX / 0.45));
+  for (let i = 0; i <= count; i++) {
+    const px = x - lenX * 0.5 + (i / count) * lenX;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.94, 6), railMat);
+    post.position.set(px, y + 0.51, z);
+    parent.add(post);
+  }
+  collider.addBox(id, x, y + 0.52, z, lenX, 1.05, 0.14, false, true);
 }
 
 function makeSolidMesh(
@@ -377,7 +405,9 @@ function addCorridorLightFixture(
   });
   const bulb = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.05, 0.12), bulbMat);
   bulb.position.set(x, yCeil - 0.04, z);
-  parent.add(bulb);
+  const halo = createLightHaloSprite(color, 2.0, floor === 3 ? 0.24 : 0.34);
+  halo.position.set(x, yCeil - 0.1, z);
+  parent.add(bulb, halo);
 
   lightPool.addNode({
     id,
@@ -392,6 +422,8 @@ function addCorridorLightFixture(
     flickerSeed: seed,
     corridorBreakerAffected: floor >= 1,
     bulbMat,
+    haloSprite: halo,
+    haloBaseOpacity: floor === 3 ? 0.24 : 0.34,
   });
 }
 
@@ -446,9 +478,10 @@ export function buildDorm3DBuilding(
   [-13.8, -9.2, -4.4, 1.4, 6.2, 9.6, 13.8].forEach((px, idx) => {
     makeSolidMesh(grp, collider, `f0_pil_${idx}`, 0.34, DORM3D_FLOOR_H, 0.34, px, DORM3D_FLOOR_H * 0.5, 2.68, concreteMat);
   });
-  // Ground porch & lobby lights
-  addCorridorLightFixture(grp, lightPool, 'f0_lobby_l', 0, -5.5, 1.5, '#ffdfab', 2.0, 1.2);
-  addCorridorLightFixture(grp, lightPool, 'f0_lobby_r', 0, 5.5, 1.5, '#ffdfab', 1.9, 2.4);
+  // Ground porch, lobby & stairwell lights
+  addCorridorLightFixture(grp, lightPool, 'f0_lobby_l', 0, -5.5, 1.5, '#ffdfab', 2.4, 1.2);
+  addCorridorLightFixture(grp, lightPool, 'f0_lobby_r', 0, 5.5, 1.5, '#ffdfab', 2.3, 2.4);
+  addCorridorLightFixture(grp, lightPool, 'f0_stair_l', 0, 11.5, -2.2, '#ffe5b8', 2.6, 3.1);
 
   // ================= FLOORS 1, 2, 3 SLABS, CORRIDORS, CEILINGS & SWITCHBACK LANDINGS =================
   // Stairwell bay occupies x = +9.6..+14.0, z = -5.4..+0.2:
@@ -488,23 +521,19 @@ export function buildDorm3DBuilding(
     grp.add(westLand);
     collider.addPlatform(9.65, -2.55, 1.4, 5.7, y);
 
-    // Middle stairwell center-divider railing (z = -2.15) & back-shaft railing (z = -4.45) to seal open corners
-    makeSolidMesh(grp, collider, `f${f}_mid_shaft_rail`, 2.5, 1.05, 0.12, 11.5, y + 0.52, -2.15, railMat, false, false, false);
+    // Open iron stairwell guardrails (see-through bars + invisible safety collider, no giant black slabs!)
+    addOpenIronRailing(grp, collider, `f${f}_mid_shaft_rail`, 11.5, y, -2.15, 2.5, railMat);
     if (f < 3) {
-      makeSolidMesh(grp, collider, `f${f}_back_shaft_rail`, 2.5, 1.05, 0.12, 11.5, y + 0.52, -4.45, railMat, false, false, false);
+      addOpenIronRailing(grp, collider, `f${f}_back_shaft_rail`, 11.5, y, -4.45, 2.5, railMat);
     }
 
     // Floor-specific corridor/shaft edge guardrails so you can never step into a stairwell opening
     if (f === 1) {
-      // On Floor 1: Lane B (z = -3.4) goes UP 1->2, while Lane A (z = -0.9) is open stairwell from 0->1.
-      makeSolidMesh(grp, collider, `f1_laneA_rail`, 2.5, 1.05, 0.12, 11.5, y + 0.52, 0.18, railMat, false, false, false);
+      addOpenIronRailing(grp, collider, `f1_laneA_rail`, 11.5, y, 0.18, 2.5, railMat);
     } else if (f === 2) {
-      // On Floor 2: Lane A (z = -0.9) goes UP 2->3, while Lane B (z = -3.4) came up from Floor 1.
-      makeSolidMesh(grp, collider, `f2_laneA_rail`, 2.5, 1.05, 0.12, 11.5, y + 0.52, 0.18, railMat, false, false, false);
-      makeSolidMesh(grp, collider, `f2_laneB_rail`, 2.5, 1.05, 0.12, 11.5, y + 0.52, -2.35, railMat, false, false, false);
+      addOpenIronRailing(grp, collider, `f2_laneA_rail`, 11.5, y, 0.18, 2.5, railMat);
     } else if (f === 3) {
-      // On Floor 3: Guard Lane A opening (coming up from Floor 2) along corridor edge
-      makeSolidMesh(grp, collider, `f3_laneA_rail`, 2.5, 1.05, 0.12, 11.5, y + 0.52, 0.18, railMat, false, false, false);
+      addOpenIronRailing(grp, collider, `f3_laneA_rail`, 11.5, y, 0.18, 2.5, railMat);
       // Cover Lane B unused shaft at Floor 3 level
       const f3LaneBDeck = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.22, 3.1), tileLandMat);
       f3LaneBDeck.position.set(11.5, y - 0.11, -3.85);
@@ -541,6 +570,28 @@ export function buildDorm3DBuilding(
 
     // Room-to-stairwell divider ONLY behind corridor (z = -5.4..+0.2 at x = +9.0), leaving x = 9.1..13.8 completely open!
     makeSolidMesh(grp, collider, `f${f}_st_div`, 0.2, DORM3D_FLOOR_H, 5.6, 9.0, y + DORM3D_FLOOR_H * 0.5, -2.6, wallMat);
+
+    // Architectural Corridor Trim: dark skirting baseboard, overhead electrical conduit pipe & exterior AC compressors
+    const trimMat = new THREE.MeshStandardMaterial({ color: '#1b2026', roughness: 0.78 });
+    const conduitMat = new THREE.MeshStandardMaterial({ color: '#475569', metalness: 0.55, roughness: 0.45 });
+    const baseboard = new THREE.Mesh(new THREE.BoxGeometry(22.8, 0.12, 0.05), trimMat);
+    baseboard.position.set(-2.5, y + 0.06, 0.31);
+    const conduit = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 22.8, 6), conduitMat);
+    conduit.rotation.z = Math.PI * 0.5;
+    conduit.position.set(-2.5, y + DORM3D_FLOOR_H - 0.34, 0.34);
+    grp.add(baseboard, conduit);
+
+    // Exterior Thai AC Outdoor Units mounted on balcony parapet edge
+    const acBodyMat = new THREE.MeshStandardMaterial({ color: '#c4ccd4', roughness: 0.65 });
+    const acGrilleMat = new THREE.MeshStandardMaterial({ color: '#1e242c', roughness: 0.55 });
+    [-11.2, -4.4, 3.8].forEach((ax) => {
+      const acBox = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.52, 0.32), acBodyMat);
+      acBox.position.set(ax, y + 0.34, 2.94);
+      const acFan = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.04, 12), acGrilleMat);
+      acFan.rotation.x = Math.PI * 0.5;
+      acFan.position.set(ax - 0.12, y + 0.34, 3.1);
+      grp.add(acBox, acFan);
+    });
   }
 
   // ================= FLOOR 1 ROOMS & CORRIDOR PROPS (y = 3.6) =================
@@ -591,9 +642,10 @@ export function buildDorm3DBuilding(
   tagInteract(breakerGroup, 'breaker_panel');
   grp.add(breakerGroup);
 
-  addCorridorLightFixture(grp, lightPool, 'f1_c1', 1, -8.5, 1.5, '#e8f4ff', 1.85, 2.1);
-  addCorridorLightFixture(grp, lightPool, 'f1_c2', 1, -1.0, 1.5, '#e0f2ff', 1.8, 4.7);
-  addCorridorLightFixture(grp, lightPool, 'f1_c3', 1, 6.5, 1.5, '#e8f4ff', 1.85, 7.3);
+  addCorridorLightFixture(grp, lightPool, 'f1_c1', 1, -8.5, 1.5, '#e8f4ff', 2.35, 2.1);
+  addCorridorLightFixture(grp, lightPool, 'f1_c2', 1, -1.0, 1.5, '#e0f2ff', 2.3, 4.7);
+  addCorridorLightFixture(grp, lightPool, 'f1_c3', 1, 6.5, 1.5, '#e8f4ff', 2.35, 7.3);
+  addCorridorLightFixture(grp, lightPool, 'f1_stair_l', 1, 11.5, -2.2, '#ffe8c2', 2.6, 5.4);
   addCorridorWindow(grp, -12.0, y1, 0.2, false);
   addCorridorWindow(grp, -1.2, y1, 0.2, true);
   addCorridorWindow(grp, 4.4, y1, 0.2, false);
@@ -629,9 +681,10 @@ export function buildDorm3DBuilding(
   buildHingedDoor(grp, collider, doors, 'bathroom2', 'bathroom_2', -2.5, y2, 0.2, 'ห้องน้ำ', false, -1);
   buildHingedDoor(grp, collider, doors, 'room204', 'room_204', 5.4, y2, 0.2, '204', false, -1);
 
-  addCorridorLightFixture(grp, lightPool, 'f2_c1', 2, -9.0, 1.5, '#ffe3b3', 1.85, 3.2);
-  addCorridorLightFixture(grp, lightPool, 'f2_c2', 2, -2.2, 1.5, '#9ce8ff', 1.5, 6.4);
-  addCorridorLightFixture(grp, lightPool, 'f2_c3', 2, 5.6, 1.5, '#ffe3b3', 1.7, 9.8);
+  addCorridorLightFixture(grp, lightPool, 'f2_c1', 2, -9.0, 1.5, '#ffe3b3', 2.35, 3.2);
+  addCorridorLightFixture(grp, lightPool, 'f2_c2', 2, -2.2, 1.5, '#b8eeff', 2.0, 6.4);
+  addCorridorLightFixture(grp, lightPool, 'f2_c3', 2, 5.6, 1.5, '#ffe3b3', 2.25, 9.8);
+  addCorridorLightFixture(grp, lightPool, 'f2_stair_l', 2, 11.5, -2.2, '#ffe8c2', 2.5, 8.1);
   addCorridorWindow(grp, -11.4, y2, 0.2, true);
   addCorridorWindow(grp, -7.8, y2, 0.2, false);
   addCorridorWindow(grp, 3.4, y2, 0.2, false);
@@ -728,9 +781,10 @@ export function buildDorm3DBuilding(
   tagInteract(scratchSpot, 'f3_evidence');
   grp.add(scratchSpot);
 
-  addCorridorLightFixture(grp, lightPool, 'f3_c1', 3, -8.5, 1.5, '#b5d6ff', 0.68, 11.2);
-  addCorridorLightFixture(grp, lightPool, 'f3_c2', 3, -1.5, 1.5, '#9cb8dc', 0.55, 13.7);
-  addCorridorLightFixture(grp, lightPool, 'f3_c3', 3, 4.5, 1.5, '#ffcca3', 0.58, 16.4);
+  addCorridorLightFixture(grp, lightPool, 'f3_c1', 3, -8.5, 1.5, '#c4deff', 1.25, 11.2);
+  addCorridorLightFixture(grp, lightPool, 'f3_c2', 3, -1.5, 1.5, '#b0cceb', 1.15, 13.7);
+  addCorridorLightFixture(grp, lightPool, 'f3_c3', 3, 4.5, 1.5, '#ffd4b0', 1.2, 16.4);
+  addCorridorLightFixture(grp, lightPool, 'f3_stair_l', 3, 11.5, -2.2, '#c8daf0', 1.6, 12.6);
   addCorridorWindow(grp, -8.8, y3, 0.2, false);
   addCorridorWindow(grp, -1.8, y3, 0.2, false);
   addCorridorWindow(grp, 5.6, y3, 0.2, false);

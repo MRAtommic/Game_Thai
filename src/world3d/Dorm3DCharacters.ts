@@ -294,60 +294,60 @@ function getFaceTexture(preset: Dorm3DCharPreset, spec: CharVisualSpec): THREE.C
     ctx.fill();
   }
 
-  // Eyebrows
+  // Eyebrows (bold & readable from walking distance)
   ctx.strokeStyle = spec.hair === '#3a3f47' ? '#2c3038' : spec.hair;
-  ctx.lineWidth = 4.5;
+  ctx.lineWidth = 6.0;
   ctx.lineCap = 'round';
-  const browTilt = spec.stern ? 5 : -1;
+  const browTilt = spec.stern ? 6 : -1;
   ctx.beginPath();
-  ctx.moveTo(92, 114 - browTilt * 0.4);
-  ctx.lineTo(114, 114 + browTilt * 0.6);
-  ctx.moveTo(164, 114 - browTilt * 0.4);
-  ctx.lineTo(142, 114 + browTilt * 0.6);
+  ctx.moveTo(88, 114 - browTilt * 0.4);
+  ctx.lineTo(116, 114 + browTilt * 0.6);
+  ctx.moveTo(168, 114 - browTilt * 0.4);
+  ctx.lineTo(140, 114 + browTilt * 0.6);
   ctx.stroke();
 
-  // Expressive 2.5D-style eyes (soft dark oval + subtle sclera highlight, NO bulging spheres)
-  [104, 152].forEach((ex) => {
-    ctx.fillStyle = '#f8fafc';
+  // Expressive 2.5D-style eyes (crisp contrast & clear catchlight)
+  [102, 154].forEach((ex) => {
+    ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.ellipse(ex, 132, 9, 6.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(ex, 134, 11.5, 8.5, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#141720';
+    ctx.fillStyle = '#0e1118';
     ctx.beginPath();
-    ctx.ellipse(ex, 132, 5.5, 6.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(ex, 134, 7.2, 8.2, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
     ctx.beginPath();
-    ctx.arc(ex - 2, 129.5, 1.8, 0, Math.PI * 2);
+    ctx.arc(ex - 2.4, 131, 2.4, 0, Math.PI * 2);
     ctx.fill();
     // Upper lash line
-    ctx.strokeStyle = '#141720';
-    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = '#0e1118';
+    ctx.lineWidth = 3.2;
     ctx.beginPath();
-    ctx.arc(ex, 133, 9.5, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.arc(ex, 135, 11.5, Math.PI * 1.1, Math.PI * 1.9);
     ctx.stroke();
   });
 
   // Gentle nose shadow
   ctx.strokeStyle = spec.skinShade;
-  ctx.lineWidth = 2.5;
+  ctx.lineWidth = 3.2;
   ctx.beginPath();
-  ctx.moveTo(128, 134);
-  ctx.lineTo(126, 150);
-  ctx.lineTo(131, 152);
+  ctx.moveTo(128, 136);
+  ctx.lineTo(126, 152);
+  ctx.lineTo(132, 154);
   ctx.stroke();
 
   // Mustache (Uncle Chai / Police)
   if (spec.mustache) {
     ctx.fillStyle = spec.mustache;
     ctx.beginPath();
-    ctx.roundRect(110, 158, 36, 9, 4);
+    ctx.roundRect(108, 160, 40, 10, 4);
     ctx.fill();
   }
 
   // Mouth
-  ctx.strokeStyle = spec.blush ? '#8c3b3e' : '#6b3a2e';
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = spec.blush ? '#8c3b3e' : '#5e2f24';
+  ctx.lineWidth = 4.0;
   ctx.beginPath();
   if (spec.smile) {
     ctx.arc(128, 166, 11, 0.15 * Math.PI, 0.85 * Math.PI);

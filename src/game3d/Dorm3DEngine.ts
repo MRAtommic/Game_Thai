@@ -103,6 +103,7 @@ export class Dorm3DEngine extends BaseChapterEngine {
   private darkRuleTimer = 0;
   private shineAtGhostTimer = 0;
   private floor3RuleCooldown = 0;
+  private hallwaySightingCooldown = 18;
   private bathStallSlammed = false;
 
   private activeTargetId: string | null = null;
@@ -1637,6 +1638,7 @@ export class Dorm3DEngine extends BaseChapterEngine {
   private evaluateGhostAndRules(dt: number, period: TimePeriod): void {
     if (this.chaseCooldown > 0) this.chaseCooldown -= dt;
     if (this.floor3RuleCooldown > 0) this.floor3RuleCooldown -= dt;
+    if (this.hallwaySightingCooldown > 0) this.hallwaySightingCooldown -= dt;
 
     const fl = this.getCurrentFloor();
     const inRoom202Closed =
@@ -1709,6 +1711,36 @@ export class Dorm3DEngine extends BaseChapterEngine {
       this.darkRuleTimer = 0;
       this.shineAtGhostTimer = 0;
       return;
+    }
+
+    // Eerie atmospheric hallway sighting: Prim silently stands at the far end of the corridor at night
+    if (
+      period === 'night' &&
+      fl >= 1 &&
+      fl <= 3 &&
+      this.playerPos.z >= 0.35 &&
+      this.primVisibleTimer <= 0 &&
+      this.hallwaySightingCooldown <= 0
+    ) {
+      const farX = this.playerPos.x > -1.0 ? -12.4 : 8.4;
+      if (Math.abs(farX - this.playerPos.x) > 7.5) {
+        this.spawnPrimStalk(fl, farX, 1.45, 4.2);
+        this.hallwaySightingCooldown = 28 + Math.random() * 20;
+        this.world.triggerHorrorPulse(0.45);
+        this.controller.addShake(0.025);
+        this.sound.playDoorCreak();
+        this.showToast('เหมือนมีเงาใครบางคนยืนจ้องมาจากปลายทางเดิน...', true);
+      }
+    }
+
+    // If Prim is only haunting/stalking (not chasing), vanish eerily when player closes in
+    if (this.primVisibleTimer > 0 && !this.chaseActive) {
+      const stalkDist = this.primPos.distanceTo(this.playerPos);
+      if (stalkDist < 4.2) {
+        this.primVisibleTimer = 0;
+        this.world.triggerHorrorPulse(0.6);
+        this.controller.addShake(0.05);
+      }
     }
 
     const hasProtection = this.state.inventory.includes('holy_thread') || this.state.inventory.includes('talisman');

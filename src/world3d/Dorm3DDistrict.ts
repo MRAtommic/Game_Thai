@@ -12,7 +12,7 @@ import {
 } from '../art/TextureFactory';
 import { build25DStreetTree } from '../world/NatureModels';
 import { buildRealisticCar, buildRealisticMotorcycle } from '../world/VehicleModels';
-import { Dorm3DLightPool } from './Dorm3DLightPool';
+import { createLightHaloSprite, Dorm3DLightPool } from './Dorm3DLightPool';
 import { WorldCollider3D } from './WorldCollider3D';
 
 export interface District3DRefs {
@@ -88,7 +88,6 @@ export function buildDorm3DDistrict(
   const concreteMat = createPbrMaterial('concrete_dark', 8, 2);
   const asphaltMat = createPbrMaterial('asphalt_wet', 18, 2);
   const zincMat = createPbrMaterial('zinc_rust', 6, 2);
-  const extWallMat = createPbrMaterial('corridor_wall_ext', 4, 1);
   const metalMat = new THREE.MeshStandardMaterial({ color: '#424a56', metalness: 0.55, roughness: 0.45 });
 
   // ================= 1. EXTENDED ROAD, SIDEWALKS & BOUNDARIES (x = -133 .. +46) =================
@@ -150,10 +149,11 @@ export function buildDorm3DDistrict(
     grp.add(curb);
   }
 
-  // Far-West back wall behind Isaan/Abandoned/Police (z = +2.3)
-  const farBackWall = new THREE.Mesh(new THREE.BoxGeometry(66, 4.4, 0.24), extWallMat);
+  // Far-West back wall behind Isaan/Abandoned/Police (weathered shophouse stucco)
+  const farStuccoMat = createPbrMaterial('stucco_shop', 8, 1);
+  const farBackWall = new THREE.Mesh(new THREE.BoxGeometry(66, 4.4, 0.24), farStuccoMat);
   farBackWall.position.set(-99.5, 2.2, 2.3);
-  const eastBackWall = new THREE.Mesh(new THREE.BoxGeometry(22, 4.4, 0.24), extWallMat);
+  const eastBackWall = new THREE.Mesh(new THREE.BoxGeometry(22, 4.4, 0.24), farStuccoMat);
   eastBackWall.position.set(35, 2.2, 2.3);
   grp.add(farBackWall, eastBackWall);
   collider.addBox('far_back_w', -99.5, 2.2, 2.3, 66, 4.4, 0.3, true, true);
@@ -190,12 +190,16 @@ export function buildDorm3DDistrict(
     const lAw = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.6), alleyAwningMat);
     lAw.position.set(-30.45, 2.35, az);
     lAw.rotation.x = -Math.PI * 0.5;
-    lAw.rotation.y = 0.28;
+    lAw.rotation.y = 0.22;
     const rAw = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.6), alleyAwningMat);
     rAw.position.set(-23.75, 2.35, az);
     rAw.rotation.x = -Math.PI * 0.5;
-    rAw.rotation.y = -0.28;
-    grp.add(lAw, rAw);
+    rAw.rotation.y = -0.22;
+    const lPost = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 2.2, 6), metalMat);
+    lPost.position.set(-29.8, 1.1, az);
+    const rPost = lPost.clone();
+    rPost.position.set(-24.4, 1.1, az);
+    grp.add(lAw, rAw, lPost, rPost);
   });
   // Left alley stall: water dispenser + pork grill stall; Right alley stall: noodle/fruit stall + parked blue bike
   const waterDisp = new THREE.Mesh(new THREE.BoxGeometry(0.56, 1.5, 0.65), new THREE.MeshStandardMaterial({ color: '#e2e8f0' }));
@@ -280,9 +284,9 @@ export function buildDorm3DDistrict(
 
   // B) Abandoned 2-Story House & Rusted Fence (บ้านร้างท้ายซอย at x = -88.6)
   const abadGroup = new THREE.Group();
-  const abadBody = new THREE.Mesh(new THREE.BoxGeometry(6.2, 3.8, 2.4), new THREE.MeshStandardMaterial({ color: '#24292e', roughness: 0.95 }));
+  const abadBody = new THREE.Mesh(new THREE.BoxGeometry(6.2, 3.8, 2.4), createPbrMaterial('brick_old', 2.5, 1.5, { color: '#6b6560' }));
   abadBody.position.set(-88.6, 1.9, 3.6);
-  const abadLoft = new THREE.Mesh(new THREE.BoxGeometry(5.2, 2.2, 2.0), new THREE.MeshStandardMaterial({ color: '#2e221b', roughness: 0.92 }));
+  const abadLoft = new THREE.Mesh(new THREE.BoxGeometry(5.2, 2.2, 2.0), createPbrMaterial('wood_dark', 2, 1));
   abadLoft.position.set(-88.6, 4.6, 3.5);
   const abadRoof = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.16, 3.2), zincMat);
   abadRoof.position.set(-88.6, 5.8, 3.8);
@@ -320,7 +324,7 @@ export function buildDorm3DDistrict(
 
   // C) Police Community Kiosk & Patrol Car 191 (ป้อมตำรวจซอย 9 at x = -104.5)
   const polGroup = new THREE.Group();
-  const polBody = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.9, 2.1), new THREE.MeshStandardMaterial({ color: '#dce4ee', roughness: 0.75 }));
+  const polBody = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.9, 2.1), createPbrMaterial('stucco_shop', 2, 1, { color: '#d8e0ea' }));
   polBody.position.set(-104.5, 1.45, 4.2);
   const polRoof = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.35, 2.4), new THREE.MeshStandardMaterial({ color: '#7f1d1d', roughness: 0.65 }));
   polRoof.position.set(-104.5, 3.05, 4.2);
@@ -550,11 +554,15 @@ export function buildDorm3DDistrict(
   }
   collider.addBox('east_end_col', 45.2, 1.6, 10.5, 0.5, 3.4, 22.0, true, true);
 
-  // Far-West & East Utility Poles
+  // Far-West & East Utility Poles with warm volumetric light halos
   [-118.5, -104.5, -88.6, -72.5, 24.5, 34.5, 43.2].forEach((px, pi) => {
     const pole = new THREE.Mesh(new THREE.BoxGeometry(0.24, 6.4, 0.24), concreteMat);
     pole.position.set(px, 3.2, 10.35);
-    grp.add(pole);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 1.3), metalMat);
+    arm.position.set(px, 5.4, 11.0);
+    const halo = createLightHaloSprite('#ffd580', 3.4, 0.4);
+    halo.position.set(px, 5.32, 11.6);
+    grp.add(pole, arm, halo);
     lightPool.addNode({
       id: `dist_lamp_${pi}`,
       x: px,
@@ -567,6 +575,8 @@ export function buildDorm3DDistrict(
       floor: 0,
       flickerSeed: pi * 1.1,
       corridorBreakerAffected: false,
+      haloSprite: halo,
+      haloBaseOpacity: 0.4,
     });
   });
 

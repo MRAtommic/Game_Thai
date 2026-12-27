@@ -11,7 +11,9 @@ export type PbrSurfaceKind =
   | 'wood_dark'
   | 'zinc_rust'
   | 'ceiling_plaster'
-  | 'corridor_wall_ext';
+  | 'corridor_wall_ext'
+  | 'stucco_shop'
+  | 'brick_old';
 
 export interface PbrTextureSet {
   map: THREE.CanvasTexture;
@@ -302,6 +304,61 @@ function generateSurfaceData(kind: PbrSurfaceKind): { albedo: HTMLCanvasElement;
         const idx = y * size + x;
         height[idx] = Math.sin((x / 16) * Math.PI * 2) * 0.35 + 0.5;
         rough[idx] = 0.52 + (rand() - 0.5) * 0.25;
+      }
+    }
+  } else if (kind === 'stucco_shop') {
+    ctx.fillStyle = '#aeb6bf';
+    ctx.fillRect(0, 0, size, size);
+    // Subtle Thai shophouse weathered plaster + bottom rain-splash grime
+    const grime = ctx.createLinearGradient(0, size * 0.65, 0, size);
+    grime.addColorStop(0, 'rgba(30, 34, 38, 0)');
+    grime.addColorStop(1, 'rgba(26, 30, 34, 0.42)');
+    ctx.fillStyle = grime;
+    ctx.fillRect(0, size * 0.65, size, size * 0.35);
+    for (let i = 0; i < 4500; i++) {
+      ctx.fillStyle = rand() > 0.5 ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.06)';
+      ctx.fillRect(rand() * size, rand() * size, 2 + rand() * 3, 2 + rand() * 3);
+    }
+    for (let s = 0; s < 16; s++) {
+      const sx = rand() * size;
+      const sh = 60 + rand() * 190;
+      const g = ctx.createLinearGradient(sx, 0, sx, sh);
+      g.addColorStop(0, 'rgba(22, 26, 30, 0.25)');
+      g.addColorStop(1, 'rgba(22, 26, 30, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(sx, 0, 10 + rand() * 24, sh);
+    }
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const idx = y * size + x;
+        height[idx] = 0.5 + (rand() - 0.5) * 0.18;
+        rough[idx] = 0.84 + (rand() - 0.5) * 0.1;
+      }
+    }
+  } else if (kind === 'brick_old') {
+    ctx.fillStyle = '#3a3430';
+    ctx.fillRect(0, 0, size, size);
+    const bh = 32;
+    const bw = 64;
+    for (let row = 0; row < size / bh; row++) {
+      const offset = (row % 2) * (bw * 0.5);
+      for (let col = -1; col <= size / bw + 1; col++) {
+        const bx = col * bw + offset;
+        const by = row * bh;
+        const shade = Math.floor(rand() * 26 - 13);
+        ctx.fillStyle = `rgb(${102 + shade}, ${62 + Math.floor(shade * 0.6)}, ${52 + Math.floor(shade * 0.5)})`;
+        ctx.fillRect(bx + 2, by + 2, bw - 4, bh - 4);
+      }
+    }
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const row = Math.floor(y / bh);
+        const rx = (x + (row % 2) * (bw * 0.5)) % bw;
+        const ry = y % bh;
+        const isMortar = rx < 3 || ry < 3;
+        const idx = y * size + x;
+        height[idx] = isMortar ? 0.15 : 0.72 + (rand() - 0.5) * 0.14;
+        rough[idx] = isMortar ? 0.95 : 0.82 + (rand() - 0.5) * 0.1;
       }
     }
   } else {

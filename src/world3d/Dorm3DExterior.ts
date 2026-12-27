@@ -16,7 +16,7 @@ import { mountOptionalGlbModel } from '../world/ModelAssetLoader';
 import { build25DBananaClump, build25DStreetTree } from '../world/NatureModels';
 import { buildRealisticCar, buildRealisticMotorcycle } from '../world/VehicleModels';
 import { createStyled3DHuman } from './Dorm3DCharacters';
-import { Dorm3DLightPool } from './Dorm3DLightPool';
+import { createLightHaloSprite, Dorm3DLightPool } from './Dorm3DLightPool';
 import { WorldCollider3D } from './WorldCollider3D';
 
 export interface Exterior3DRefs {
@@ -57,6 +57,7 @@ export function buildDorm3DExterior(
   const asphaltMat = createPbrMaterial('asphalt_wet', 18, 2);
   const zincMat = createPbrMaterial('zinc_rust', 6, 2);
   const extWallMat = createPbrMaterial('corridor_wall_ext', 4, 1);
+  const shopStuccoMat = createPbrMaterial('stucco_shop', 2, 1);
   const metalMat = new THREE.MeshStandardMaterial({ color: '#424a56', metalness: 0.55, roughness: 0.45 });
 
   // ================= 1. SIDEWALKS, COURTYARD, ROAD & SIDE-ALLEY T-JUNCTION =================
@@ -249,10 +250,10 @@ export function buildDorm3DExterior(
   grp.add(courtBackWall);
   collider.addBox('court_back_wall', 19.1, 1.8, 2.3, 9.8, 3.6, 0.3, true, true);
 
-  // Back shophouse wall segments along z = +2.3 behind Soi 9 shops (broken at Side-Alley -31.2..-23.0!)
-  const backSegR = new THREE.Mesh(new THREE.BoxGeometry(9.0, 4.4, 0.24), extWallMat);
+  // Back shophouse wall segments along z = +2.3 behind Soi 9 shops (weathered shophouse stucco, not green dorm wall!)
+  const backSegR = new THREE.Mesh(new THREE.BoxGeometry(9.0, 4.4, 0.24), shopStuccoMat);
   backSegR.position.set(-18.5, 2.2, 2.3);
-  const backSegL = new THREE.Mesh(new THREE.BoxGeometry(35.0, 4.4, 0.24), extWallMat);
+  const backSegL = new THREE.Mesh(new THREE.BoxGeometry(35.0, 4.4, 0.24), shopStuccoMat);
   backSegL.position.set(-48.7, 2.2, 2.3);
   grp.add(backSegR, backSegL);
   collider.addBox('soi_back_r', -18.5, 2.2, 2.3, 9.0, 4.4, 0.3, true, true);
@@ -299,8 +300,8 @@ export function buildDorm3DExterior(
   alleySign.position.set(-13.15, 2.58, 9.44);
   grp.add(alleyPole, alleySign);
 
-  // Guard Booth (ป้อมยามลุงชัย x = -8.5, z = +6.5)
-  const boothMat = new THREE.MeshStandardMaterial({ color: '#394552', roughness: 0.85 });
+  // Guard Booth (ป้อมยามลุงชัย x = -8.5, z = +6.5) with textured weathered stucco
+  const boothMat = createPbrMaterial('stucco_shop', 1.5, 1, { color: '#78889c' });
   const boothBack = new THREE.Mesh(new THREE.BoxGeometry(3.0, 2.65, 0.18), boothMat);
   boothBack.position.set(-8.5, 1.32, 5.4);
   const boothLeft = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.65, 2.2), boothMat);
@@ -391,7 +392,40 @@ export function buildDorm3DExterior(
 
   const spiritCandleLight = new THREE.PointLight('#ff8f3a', 1.4, 5.5, 1.5);
   spiritCandleLight.position.set(6.2, 1.82, 5.65);
-  grp.add(spiritCandleLight);
+  const candleHalo = createLightHaloSprite('#ff9f4a', 0.85, 0.52);
+  candleHalo.position.set(6.2, 1.82, 5.65);
+  grp.add(spiritCandleLight, candleHalo);
+
+  // Thai Street Clutter: Potted Entrance Plants, Municipal Trash Bins, Garbage Bags & Drink Crates
+  [-3.8, 0.8].forEach((px) => {
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.17, 0.38, 10), new THREE.MeshStandardMaterial({ color: '#8f472e', roughness: 0.85 }));
+    pot.position.set(px, 0.19, 3.25);
+    const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32, 0), new THREE.MeshStandardMaterial({ color: '#24452b', roughness: 0.9 }));
+    bush.position.set(px, 0.52, 3.25);
+    grp.add(pot, bush);
+  });
+  [
+    { x: -12.4, z: 7.4, col: '#1d4ed8' },
+    { x: -46.8, z: 8.6, col: '#15803d' },
+  ].forEach((tb) => {
+    const bin = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.72, 0.44), new THREE.MeshStandardMaterial({ color: tb.col, roughness: 0.55 }));
+    bin.position.set(tb.x, 0.36, tb.z);
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.48), new THREE.MeshStandardMaterial({ color: tb.col, roughness: 0.45 }));
+    lid.position.set(tb.x, 0.76, tb.z);
+    const bag = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22, 0), new THREE.MeshStandardMaterial({ color: '#14171d', roughness: 0.4 }));
+    bag.scale.set(1.1, 0.85, 1.0);
+    bag.position.set(tb.x + 0.44, 0.18, tb.z + 0.1);
+    grp.add(bin, lid, bag);
+  });
+  // Stacked plastic soda crates beside 24-Seven
+  for (let ci = 0; ci < 2; ci++) {
+    const crate = new THREE.Mesh(
+      new THREE.BoxGeometry(0.44, 0.32, 0.36),
+      new THREE.MeshStandardMaterial({ color: ci === 0 ? '#991b1b' : '#1d4ed8', roughness: 0.65 })
+    );
+    crate.position.set(-47.1, 0.16 + ci * 0.32, 7.6);
+    grp.add(crate);
+  }
 
   // Banana Clumps & Street Trees
   [4.3, 7.9].forEach((bx, idx) => {
@@ -583,9 +617,9 @@ export function buildDorm3DExterior(
 
   // (E) x = -51.5: Walk-In 24-Seven Convenience Store (exact 2.5D X = -51.5!)
   const sx = -51.5;
-  const sWallMat = new THREE.MeshStandardMaterial({ color: '#dce5ef', roughness: 0.65 });
-  const sSideMat = new THREE.MeshStandardMaterial({ color: '#d5dfe9', roughness: 0.65 });
-  const sFloorMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.45 });
+  const sWallMat = shopStuccoMat;
+  const sSideMat = shopStuccoMat;
+  const sFloorMat = createPbrMaterial('terrazzo', 3, 3, { color: '#dde5ef' });
   const sCeilMat = new THREE.MeshStandardMaterial({ color: '#cfd8e3', roughness: 0.65 });
 
   const sFloor = new THREE.Mesh(new THREE.BoxGeometry(8.0, 0.12, 6.6), sFloorMat);
@@ -802,16 +836,83 @@ export function buildDorm3DExterior(
     corridorBreakerAffected: false,
   });
 
-  // (F) x = -61.0: Thai Street Market Stall (ป้ากิม ตลาดปากซอย — aligned behind sidewalk!)
-  const awningMat = new THREE.MeshStandardMaterial({ map: createMarketAwningTexture(), roughness: 0.85, side: THREE.DoubleSide });
-  const awning = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.2), awningMat);
-  awning.position.set(-61.0, 2.5, 6.4);
-  awning.rotation.x = 0.7;
-  const mCounter = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.88, 0.9), new THREE.MeshStandardMaterial({ color: '#6b442a', roughness: 0.8 }));
-  mCounter.position.set(-61.0, 0.44, 6.0);
+  // (F) x = -61.0: Detailed Thai Rice & Curry Stall (ข้าวแกงป้ากิม — 4 steel poles, gently sloped canopy, glass curry cabinet!)
+  const mGrp = new THREE.Group();
+  const awningMat = new THREE.MeshStandardMaterial({ map: createMarketAwningTexture(), roughness: 0.82, side: THREE.DoubleSide });
+  const awning = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.3), awningMat);
+  awning.position.set(-61.0, 2.66, 5.95);
+  awning.rotation.x = -Math.PI * 0.5 + 0.16; // gentle overhead roof slope, NOT a vertical wall!
+  mGrp.add(awning);
+
+  // 4 steel canopy posts + horizontal roof frame bars
+  [-63.1, -58.9].forEach((px) => {
+    [4.95, 6.95].forEach((pz) => {
+      const hPost = pz < 6.0 ? 2.84 : 2.52;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, hPost, 8), metalMat);
+      post.position.set(px, hPost * 0.5, pz);
+      mGrp.add(post);
+    });
+  });
+  const frontBar = new THREE.Mesh(new THREE.BoxGeometry(4.3, 0.05, 0.05), metalMat);
+  frontBar.position.set(-61.0, 2.52, 6.95);
+  mGrp.add(frontBar);
+
+  // Hanging warm tungsten bulb + halo under canopy
+  const mBulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), new THREE.MeshBasicMaterial({ color: '#ffdf9a' }));
+  mBulb.position.set(-61.0, 2.32, 5.9);
+  const mHalo = createLightHaloSprite('#ffd480', 1.4, 0.36);
+  mHalo.position.set(-61.0, 2.32, 5.9);
+  mGrp.add(mBulb, mHalo);
+
+  // Weathered wood & stainless-steel counter table with legs
+  const mWoodMat = createPbrMaterial('wood_old', 2, 1);
+  const mSteelMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.68, roughness: 0.28 });
+  const mCounterTop = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.08, 0.96), mSteelMat);
+  mCounterTop.position.set(-61.0, 0.86, 6.0);
+  const mCounterApron = new THREE.Mesh(new THREE.BoxGeometry(3.52, 0.58, 0.88), mWoodMat);
+  mCounterApron.position.set(-61.0, 0.54, 6.0);
+  [-62.65, -59.35].forEach((lx) => {
+    [5.62, 6.38].forEach((lz) => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.84, 0.08), metalMat);
+      leg.position.set(lx, 0.42, lz);
+      mGrp.add(leg);
+    });
+  });
+  mGrp.add(mCounterTop, mCounterApron);
+
+  // Glass display sneeze-guard cabinet with 6 colorful Thai curry trays + rice pot
+  const mCabGlass = new THREE.Mesh(
+    new THREE.BoxGeometry(2.35, 0.52, 0.66),
+    new THREE.MeshStandardMaterial({ color: '#bae6fd', transparent: true, opacity: 0.22, roughness: 0.08, depthWrite: false })
+  );
+  mCabGlass.position.set(-61.45, 1.16, 6.0);
+  const mCabTop = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.04, 0.7), mSteelMat);
+  mCabTop.position.set(-61.45, 1.44, 6.0);
+  mGrp.add(mCabGlass, mCabTop);
+
+  const curryCols = ['#4d7238', '#9e2b1c', '#d4a328', '#7a4424', '#e8dec6', '#b45309'];
+  curryCols.forEach((cc, ci) => {
+    const row = Math.floor(ci / 3);
+    const col = ci % 3;
+    const tx = -62.2 + col * 0.72;
+    const tz = 5.84 + row * 0.32;
+    const tray = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.09, 0.26), mSteelMat);
+    tray.position.set(tx, 0.94, tz);
+    const food = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.04, 0.21), new THREE.MeshStandardMaterial({ color: cc, roughness: 0.55 }));
+    food.position.set(tx, 0.99, tz);
+    mGrp.add(tray, food);
+  });
+
+  // Large stainless rice pot + condiment bottles on right side of counter
+  const ricePot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.28, 14), mSteelMat);
+  ricePot.position.set(-59.75, 1.04, 6.02);
+  const riceLid = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.03, 14), mSteelMat);
+  riceLid.position.set(-59.75, 1.19, 6.02);
+  mGrp.add(ricePot, riceLid);
+
   const marketSignTex = createMarketSignTexture();
   const mSign = new THREE.Mesh(
-    new THREE.BoxGeometry(2.3, 0.65, 0.05),
+    new THREE.BoxGeometry(2.35, 0.56, 0.05),
     new THREE.MeshStandardMaterial({
       map: marketSignTex,
       emissive: '#fff0cc',
@@ -820,22 +921,16 @@ export function buildDorm3DExterior(
       roughness: 0.55,
     })
   );
-  mSign.position.set(-61.0, 2.25, 7.15);
-  [-61.8, -61.0, -60.2].forEach((px) => {
-    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.24, 12), new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.65 }));
-    pot.position.set(px, 1.0, 6.0);
-    grp.add(pot);
-  });
-  const mGrp = new THREE.Group();
-  mGrp.add(awning, mCounter, mSign);
+  mSign.position.set(-61.0, 2.34, 7.0);
+  mGrp.add(mSign);
   tagInteract(mGrp, 'market_vendor');
   grp.add(mGrp);
   collider.addBox('market_col', -61.0, 0.8, 6.0, 3.6, 1.6, 1.0, false, true);
   lightPool.addNode({
     id: 'market_light',
     x: -61.0,
-    y: 2.35,
-    z: 6.9,
+    y: 2.32,
+    z: 6.1,
     color: '#ffca78',
     baseIntensity: 2.4,
     distance: 11.0,
@@ -843,6 +938,8 @@ export function buildDorm3DExterior(
     floor: 0,
     flickerSeed: 7.4,
     corridorBreakerAffected: false,
+    haloSprite: mHalo,
+    haloBaseOpacity: 0.36,
   });
 
   // ================= 5. STREET UTILITY POLES, TRANSFORMERS & HANGING CABLES =================
@@ -862,25 +959,30 @@ export function buildDorm3DExterior(
 
     const arm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 1.5), metalMat);
     arm.position.set(px, 5.7, 11.1);
+    const lampCol = pIdx % 2 === 0 ? '#ffd580' : '#dceeff';
     const bulb = new THREE.Mesh(
       new THREE.BoxGeometry(0.32, 0.08, 0.4),
-      new THREE.MeshBasicMaterial({ color: pIdx % 2 === 0 ? '#ffd580' : '#dceeff' })
+      new THREE.MeshBasicMaterial({ color: lampCol })
     );
     bulb.position.set(px, 5.62, 11.75);
-    grp.add(arm, bulb);
+    const halo = createLightHaloSprite(lampCol, 3.6, 0.42);
+    halo.position.set(px, 5.56, 11.75);
+    grp.add(arm, bulb, halo);
 
     lightPool.addNode({
       id: `soi_lamp_${pIdx}`,
       x: px,
       y: 5.4,
       z: 11.9,
-      color: pIdx % 2 === 0 ? '#ffd580' : '#dceeff',
+      color: lampCol,
       baseIntensity: 4.5,
       distance: 18.0,
       decay: 1.15,
       floor: 0,
       flickerSeed: pIdx * 1.4,
       corridorBreakerAffected: false,
+      haloSprite: halo,
+      haloBaseOpacity: 0.42,
     });
   });
 

@@ -1,5 +1,37 @@
 import * as THREE from 'three';
 
+let sharedGlowTex: THREE.CanvasTexture | null = null;
+
+/** Creates a soft additive volumetric glow halo sprite for streetlamps, tubes, moon & beacons. */
+export function createLightHaloSprite(color: string, scale = 1.6, opacity = 0.42): THREE.Sprite {
+  if (!sharedGlowTex) {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d')!;
+    const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 62);
+    g.addColorStop(0, 'rgba(255,255,255,0.95)');
+    g.addColorStop(0.28, 'rgba(255,255,255,0.42)');
+    g.addColorStop(0.65, 'rgba(255,255,255,0.09)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+    sharedGlowTex = new THREE.CanvasTexture(c);
+    sharedGlowTex.colorSpace = THREE.SRGBColorSpace;
+  }
+  const mat = new THREE.SpriteMaterial({
+    map: sharedGlowTex,
+    color,
+    transparent: true,
+    opacity,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const sp = new THREE.Sprite(mat);
+  sp.scale.set(scale, scale, 1);
+  return sp;
+}
+
 export interface Dorm3DLightNode {
   id: string;
   x: number;
@@ -13,6 +45,8 @@ export interface Dorm3DLightNode {
   flickerSeed: number;
   corridorBreakerAffected: boolean;
   bulbMat?: THREE.MeshStandardMaterial;
+  haloSprite?: THREE.Sprite;
+  haloBaseOpacity?: number;
   emissiveColor?: THREE.Color;
 }
 
@@ -59,7 +93,7 @@ export class Dorm3DLightPool {
       const n = this.nodes[i];
       const offByBreaker = breakerTripped && n.corridorBreakerAffected;
 
-      let intensity = n.baseIntensity;
+      let intensity = n.baseIntensity * 1.3;
       if (offByBreaker) {
         intensity = 0;
       } else {
@@ -81,6 +115,12 @@ export class Dorm3DLightPool {
           n.bulbMat.emissive.copy(n.emissiveColor ?? n.color);
           n.bulbMat.emissiveIntensity = 0.85 + (intensity / Math.max(0.1, n.baseIntensity)) * 0.55;
         }
+      }
+      if (n.haloSprite) {
+        const mat = n.haloSprite.material as THREE.SpriteMaterial;
+        const ratio = Math.min(1.2, intensity / Math.max(0.1, n.baseIntensity * 1.3));
+        mat.opacity = (n.haloBaseOpacity ?? 0.36) * ratio;
+        n.haloSprite.visible = mat.opacity > 0.02;
       }
 
       if (intensity <= 0.02) continue;

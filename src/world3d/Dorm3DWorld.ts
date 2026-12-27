@@ -17,7 +17,7 @@ import {
 import { buildDorm3DDistrict, District3DRefs } from './Dorm3DDistrict';
 import { buildDorm3DExterior, Exterior3DRefs } from './Dorm3DExterior';
 import { animateDorm3DLife, buildDorm3DLife, Dorm3DLifeRefs } from './Dorm3DLife';
-import { Dorm3DLightPool } from './Dorm3DLightPool';
+import { createLightHaloSprite, Dorm3DLightPool } from './Dorm3DLightPool';
 import { buildDorm3DRooms, Rooms3DRefs } from './Dorm3DRooms';
 import { WorldCollider3D } from './WorldCollider3D';
 
@@ -37,6 +37,9 @@ export class Dorm3DWorld {
   private hemiLight: THREE.HemisphereLight;
   private sunMoonLight: THREE.DirectionalLight;
   private lightningLight: THREE.DirectionalLight;
+  private skyDomeMat: THREE.MeshBasicMaterial;
+  private skyDomeMesh: THREE.Mesh;
+  private moonGroup: THREE.Group;
   private flashlight: THREE.SpotLight;
   private flashlightTarget: THREE.Object3D;
   private flashlightFill: THREE.PointLight;
@@ -89,7 +92,7 @@ export class Dorm3DWorld {
     this.renderer.shadowMap.enabled = qp.shadows;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.18;
+    this.renderer.toneMappingExposure = 1.34;
 
     this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.16, 0.3, 0.95, 'ch1');
     this.cleanupContextGuards = attachWebGLContextGuards(canvas, () => {
@@ -98,7 +101,7 @@ export class Dorm3DWorld {
     });
     window.addEventListener('reuan-quality-changed', this.applyGraphicsQuality);
 
-    this.hemiLight = new THREE.HemisphereLight('#7894c4', '#2c3342', 0.68);
+    this.hemiLight = new THREE.HemisphereLight('#8eaad9', '#3e4656', 0.86);
     this.scene.add(this.hemiLight);
 
     this.sunMoonLight = new THREE.DirectionalLight('#9ab4ff', 0.55);
@@ -119,15 +122,66 @@ export class Dorm3DWorld {
     this.lightningLight.position.set(-10, 22, 18);
     this.scene.add(this.lightningLight);
 
+    // 360-degree Atmospheric Bangkok Night/Dusk Sky Dome + Glowing Moon & Halo
+    const skyCanvas = document.createElement('canvas');
+    skyCanvas.width = 512;
+    skyCanvas.height = 256;
+    const sctx = skyCanvas.getContext('2d')!;
+    const skyGrad = sctx.createLinearGradient(0, 0, 0, 256);
+    skyGrad.addColorStop(0.0, '#091024');
+    skyGrad.addColorStop(0.36, '#15223d');
+    skyGrad.addColorStop(0.56, '#2b3650');
+    skyGrad.addColorStop(0.68, '#4a3d46'); // subtle Bangkok sodium horizon glow
+    skyGrad.addColorStop(0.82, '#181e2c');
+    skyGrad.addColorStop(1.0, '#0c101a');
+    sctx.fillStyle = skyGrad;
+    sctx.fillRect(0, 0, 512, 256);
+    // Faint drifting night cloud bands
+    for (let ci = 0; ci < 22; ci++) {
+      const cx = ((ci * 73) % 512);
+      const cy = 62 + ((ci * 31) % 74);
+      const cg = sctx.createRadialGradient(cx, cy, 4, cx, cy, 44 + (ci % 4) * 16);
+      cg.addColorStop(0, 'rgba(170, 192, 224, 0.14)');
+      cg.addColorStop(1, 'rgba(170, 192, 224, 0)');
+      sctx.fillStyle = cg;
+      sctx.beginPath();
+      sctx.ellipse(cx, cy, 62, 16, 0, 0, Math.PI * 2);
+      sctx.fill();
+    }
+    // Crisp subtle starfield in upper sky
+    for (let si = 0; si < 90; si++) {
+      const sx = (si * 97 + 19) % 512;
+      const sy = 10 + ((si * 43) % 92);
+      const a = 0.25 + ((si % 5) * 0.12);
+      sctx.fillStyle = `rgba(235, 242, 255, ${a.toFixed(2)})`;
+      sctx.fillRect(sx, sy, si % 4 === 0 ? 2 : 1.2, si % 4 === 0 ? 2 : 1.2);
+    }
+    const skyTex = new THREE.CanvasTexture(skyCanvas);
+    skyTex.colorSpace = THREE.SRGBColorSpace;
+    this.skyDomeMat = new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false });
+    this.skyDomeMesh = new THREE.Mesh(new THREE.SphereGeometry(165, 28, 18), this.skyDomeMat);
+    this.scene.add(this.skyDomeMesh);
+
+    this.moonGroup = new THREE.Group();
+    const moonDisc = new THREE.Mesh(
+      new THREE.SphereGeometry(4.2, 16, 14),
+      new THREE.MeshBasicMaterial({ color: '#f3ebd0', fog: false })
+    );
+    const moonHalo = createLightHaloSprite('#cfdcf5', 34, 0.42);
+    moonHalo.material.fog = false;
+    this.moonGroup.add(moonDisc, moonHalo);
+    this.moonGroup.position.set(-48, 66, -110);
+    this.scene.add(this.moonGroup);
+
     // Player 3D Flashlight with shadow casting & 3D volumetric cone
-    this.flashlight = new THREE.SpotLight('#fff0cc', 0, 20, Math.PI / 5.2, 0.64, 1.35);
+    this.flashlight = new THREE.SpotLight('#fff0cc', 0, 28, Math.PI / 4.4, 0.68, 1.25);
     this.flashlight.castShadow = qp.shadows;
     this.flashlight.shadow.mapSize.set(qp.quality === 'high' ? 1024 : 512, qp.quality === 'high' ? 1024 : 512);
     this.flashlight.shadow.camera.near = 0.25;
-    this.flashlight.shadow.camera.far = 20;
+    this.flashlight.shadow.camera.far = 28;
     this.flashlight.shadow.bias = -0.001;
     this.flashlightTarget = new THREE.Object3D();
-    this.flashlightFill = new THREE.PointLight('#ffe8c2', 0, 4.8, 1.5);
+    this.flashlightFill = new THREE.PointLight('#ffe8c2', 1.4, 8.5, 1.35);
     this.scene.add(this.flashlight, this.flashlightTarget, this.flashlightFill);
     this.flashlight.target = this.flashlightTarget;
 
@@ -256,44 +310,51 @@ export class Dorm3DWorld {
   }
 
   /**
-   * Raycasts from screen center (crosshair) to find the nearest interactable 3D object
-   * while verifying the player body itself is within `maxBodyDist`.
+   * Raycasts from screen center with a tight 5-point forgiveness cone so interacting
+   * with doors, NPCs, and clues never requires pixel-hunting a 6px dot.
    */
-  public raycastInteractable(playerPos: THREE.Vector3, maxBodyDist = 2.85): string | null {
+  public raycastInteractable(playerPos: THREE.Vector3, maxBodyDist = 3.05): string | null {
     const camDist = this.camera.position.distanceTo(playerPos);
-    this.raycaster.setFromCamera(new THREE.Vector2(0, 0), this.camera);
-    this.raycaster.far = camDist + maxBodyDist + 1.2;
+    const offsets: Array<[number, number]> = [
+      [0, 0],
+      [0.07, 0],
+      [-0.07, 0],
+      [0, 0.07],
+      [0, -0.07],
+    ];
+    for (const [ox, oy] of offsets) {
+      this.raycaster.setFromCamera(new THREE.Vector2(ox, oy), this.camera);
+      this.raycaster.far = camDist + maxBodyDist + 1.2;
 
-    const hits = this.raycaster.intersectObjects(this.scene.children, true);
-    for (const hit of hits) {
-      if (hit.object === this.playerRig.human.root || hit.object === this.playerRig.firstPersonArm) continue;
-      let cur: THREE.Object3D | null = hit.object;
-      let foundId: string | null = null;
-      while (cur) {
-        if (cur === this.playerRig.human.root || cur === this.playerRig.firstPersonArm) {
-          foundId = null;
+      const hits = this.raycaster.intersectObjects(this.scene.children, true);
+      for (const hit of hits) {
+        if (hit.object === this.playerRig.human.root || hit.object === this.playerRig.firstPersonArm || hit.object === this.skyDomeMesh) continue;
+        let cur: THREE.Object3D | null = hit.object;
+        let foundId: string | null = null;
+        while (cur) {
+          if (cur === this.playerRig.human.root || cur === this.playerRig.firstPersonArm || cur === this.skyDomeMesh) {
+            foundId = null;
+            break;
+          }
+          if (typeof cur.userData?.interactId === 'string') {
+            foundId = cur.userData.interactId;
+            break;
+          }
+          cur = cur.parent;
+        }
+        if (foundId) {
+          const horizontalDist = Math.hypot(hit.point.x - playerPos.x, hit.point.z - playerPos.z);
+          const verticalDist = Math.abs(hit.point.y - (playerPos.y + 1.0));
+          if (horizontalDist <= maxBodyDist && verticalDist <= 2.4) {
+            return foundId;
+          }
           break;
         }
-        if (typeof cur.userData?.interactId === 'string') {
-          foundId = cur.userData.interactId;
+        const hitMat = (hit.object as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+        const isTrans = Array.isArray(hitMat) ? hitMat.some((m) => m.transparent) : Boolean(hitMat?.transparent);
+        if (hit.distance > 0.35 && !isTrans) {
           break;
         }
-        cur = cur.parent;
-      }
-      if (foundId) {
-        // Ensure player body is actually close enough to reach the hit point
-        const horizontalDist = Math.hypot(hit.point.x - playerPos.x, hit.point.z - playerPos.z);
-        const verticalDist = Math.abs(hit.point.y - (playerPos.y + 1.0));
-        if (horizontalDist <= maxBodyDist && verticalDist <= 2.3) {
-          return foundId;
-        }
-        return null;
-      }
-      // Solid non-interactable wall/object blocks raycast behind it
-      const hitMat = (hit.object as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
-      const isTrans = Array.isArray(hitMat) ? hitMat.some((m) => m.transparent) : Boolean(hitMat?.transparent);
-      if (hit.distance > 0.35 && !isTrans) {
-        break;
       }
     }
     return null;
@@ -431,9 +492,10 @@ export class Dorm3DWorld {
       this.tmpVecB.copy(this.camera.position).addScaledVector(this.tmpDir, 12);
       this.flashlight.position.copy(this.tmpVecA);
       this.flashlightTarget.position.copy(this.tmpVecB);
-      this.flashlight.intensity = 16.5;
+      this.flashlight.intensity = 22.0;
+      this.flashlightFill.color.set('#ffe8c2');
       this.flashlightFill.position.copy(this.tmpVecA).addScaledVector(this.tmpDir, 0.75);
-      this.flashlightFill.intensity = 0.85;
+      this.flashlightFill.intensity = 1.85;
       // Show subtle volumetric cone only in 3P so it never clips 1P near-plane corner
       this.flashlightBeam.visible = !isFirstPerson;
       if (!isFirstPerson) {
@@ -442,7 +504,10 @@ export class Dorm3DWorld {
       }
     } else {
       this.flashlight.intensity = 0;
-      this.flashlightFill.intensity = 0;
+      // Soft natural eye-adaptation fill around player so corridors/stairs/rooms stay readable
+      this.flashlightFill.color.set('#b8cce8');
+      this.flashlightFill.position.set(playerPos.x, playerPos.y + 1.55, playerPos.z);
+      this.flashlightFill.intensity = 1.45;
       this.flashlightBeam.visible = false;
     }
 
@@ -478,8 +543,12 @@ export class Dorm3DWorld {
     this.exterior.spiritCandleLight.intensity = 1.25 + Math.sin(this.animClock * 6.5) * 0.22;
     animateDorm3DLife(this.life, this.district, dt, this.animClock, gameMinutes);
 
-    // 7. Time of Day Sky, Fog (denser on Floor 3!) & LightPool
+    // 7. Time of Day Sky Dome, Moon, Fog & LightPool
+    this.skyDomeMesh.position.set(playerPos.x, 0, playerPos.z);
+    this.moonGroup.position.set(playerPos.x - 46, 66, playerPos.z - 105);
     const dayScale = this.updateTimeLighting(gameMinutes, weather, playerFloor);
+    this.moonGroup.visible = dayScale < 0.72;
+    this.skyDomeMat.color.set('#ffffff').lerp(this.tmpColor.set('#9ec2e8'), dayScale * 0.65);
     this.lightPool.update(playerPos, playerFloor, this.animClock, breakerTripped, dayScale);
     this.updateWeatherFX(dt, weather);
 
@@ -499,39 +568,39 @@ export class Dorm3DWorld {
     if (h >= 5.5 && h < 7.5) {
       const t = (h - 5.5) / 2;
       dayScale = t * 0.6;
-      this.skyColor.set('#080d1a').lerp(this.tmpColor.set('#4c4563'), t);
-      hemiInt = THREE.MathUtils.lerp(0.38, 0.72, t);
-      sunInt = THREE.MathUtils.lerp(0.24, 0.65, t);
-      this.sunColor.set('#8096d0').lerp(this.tmpColor.set('#ffaa75'), t);
+      this.skyColor.set('#141c30').lerp(this.tmpColor.set('#5a5372'), t);
+      hemiInt = THREE.MathUtils.lerp(0.8, 1.02, t);
+      sunInt = THREE.MathUtils.lerp(0.55, 0.88, t);
+      this.sunColor.set('#96aee3').lerp(this.tmpColor.set('#ffb885'), t);
     } else if (h >= 7.5 && h < 15.5) {
       dayScale = 1.0;
-      this.skyColor.set('#4d6988');
-      hemiInt = 0.88;
-      sunInt = 1.05;
-      this.sunColor.set('#fff3db');
+      this.skyColor.set('#5a799c');
+      hemiInt = 1.18;
+      sunInt = 1.25;
+      this.sunColor.set('#fff5e0');
     } else if (h >= 15.5 && h < 18.5) {
       const t = (h - 15.5) / 3;
       dayScale = 1 - t;
-      this.skyColor.set('#5e4e59').lerp(this.tmpColor.set('#0e1526'), t);
-      hemiInt = THREE.MathUtils.lerp(0.92, 0.56, t);
-      sunInt = THREE.MathUtils.lerp(0.92, 0.38, t);
-      this.sunColor.set('#ff9d62').lerp(this.tmpColor.set('#809ad0'), t);
+      this.skyColor.set('#685763').lerp(this.tmpColor.set('#141d33'), t);
+      hemiInt = THREE.MathUtils.lerp(1.08, 0.82, t);
+      sunInt = THREE.MathUtils.lerp(1.08, 0.58, t);
+      this.sunColor.set('#ffa66b').lerp(this.tmpColor.set('#94aee3'), t);
     } else {
       dayScale = 0;
-      this.skyColor.set('#0b1120');
-      hemiInt = 0.52;
-      sunInt = 0.36;
-      this.sunColor.set('#8eb0eb');
+      this.skyColor.set('#11192c');
+      hemiInt = 0.78;
+      sunInt = 0.55;
+      this.sunColor.set('#9ab8f0');
     }
 
     if (weather === 'rain' || weather === 'storm') {
-      this.skyColor.multiplyScalar(weather === 'storm' ? 0.65 : 0.8);
-      hemiInt *= 0.88;
-      sunInt *= 0.72;
+      this.skyColor.multiplyScalar(weather === 'storm' ? 0.76 : 0.86);
+      hemiInt *= 0.92;
+      sunInt *= 0.82;
     }
 
-    // Floor 3 keeps oppressive horror fog, while outdoors stays crisp down Soi 9
-    const fogTarget = playerFloor === 3 ? 0.044 : playerFloor >= 1 ? 0.024 : dayScale > 0.35 ? 0.0075 : 0.0115;
+    // Floor 3 keeps eerie horror fog, while corridors & outdoors remain clearly visible
+    const fogTarget = playerFloor === 3 ? 0.032 : playerFloor >= 1 ? 0.015 : dayScale > 0.35 ? 0.0065 : 0.0095;
     const fog = this.scene.fog as THREE.FogExp2;
     fog.color.copy(this.skyColor);
     fog.density = THREE.MathUtils.lerp(fog.density, fogTarget, 0.08);
