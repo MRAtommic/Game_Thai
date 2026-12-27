@@ -271,6 +271,8 @@ body,
 
 .hud-actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 6px;
 }
 
@@ -2826,4 +2828,281 @@ body.sub-large .choice-btn { font-size: 1.04rem; padding: 10px 14px; }
   border: 1px solid rgba(208, 166, 94, 0.35);
   padding: 2px 7px;
   border-radius: 3px;
+}
+
+/* Title Dual Mode Selector (2.5D / 3D 360) */
+.chapter-row-dual {
+  align-items: center;
+}
+
+.chapter-mode-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-end;
+  flex-shrink: 0;
+}
+
+.chapter-mode-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mode-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  padding: 2px 6px;
+  border-radius: 2px;
+}
+
+.mode-tag-3d {
+  color: #e0a94c;
+  border-color: rgba(224, 169, 76, 0.45);
+  background: rgba(224, 169, 76, 0.08);
+}
+
+.menu-start-3d {
+  border-color: rgba(224, 169, 76, 0.55);
+  color: #f3ede2;
+}
+
+.menu-start-3d:hover {
+  background: #b91c1c;
+  border-color: #e0a94c;
+  color: #ffffff;
+}
+
+/* 3D Mode Reticle, Pointer Lock Prompt & Touch Look Zone */
+#touch-look-zone {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  touch-action: none;
+}
+
+.touch-joystick-3d {
+  position: relative;
+  width: 106px;
+  height: 106px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(208, 166, 94, 0.42);
+  background: radial-gradient(circle, rgba(16, 20, 32, 0.48) 55%, rgba(208, 166, 94, 0.14) 100%);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.45), 0 4px 16px rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.touch-joystick-3d.is-sprinting {
+  border-color: #e0a94c;
+  box-shadow: inset 0 0 18px rgba(224, 169, 76, 0.28), 0 0 14px rgba(224, 169, 76, 0.32);
+}
+
+.touch-joystick-knob {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(235, 205, 145, 0.72);
+  background: radial-gradient(circle at 35% 30%, rgba(232, 198, 134, 0.65), rgba(32, 38, 56, 0.88));
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+  pointer-events: none;
+  transition: border-color 0.12s;
+}
+
+.touch-joystick-3d.is-sprinting .touch-joystick-knob {
+  border-color: #f3dfb8;
+  background: radial-gradient(circle at 35% 30%, rgba(224, 169, 76, 0.92), rgba(112, 72, 22, 0.92));
+}
+
+body.mode-3d .touch-cluster-left .dpad,
+body.mode-3d .touch-cluster-left .touch-util-row {
+  display: none !important;
+}
+
+body.mode-3d #mobile-controls {
+  bottom: max(12px, env(safe-area-inset-bottom));
+  align-items: flex-end;
+}
+
+body.mode-3d .touch-actions {
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+body.mode-3d .touch-stair-row {
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+body.mode-3d .touch-stair-row .touch-util {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(12, 16, 26, 0.62);
+  border: 1.5px solid rgba(208, 166, 94, 0.38);
+}
+
+body.mode-3d .touch-stair-row .touch-util.active {
+  background: rgba(180, 128, 52, 0.42);
+  border-color: #e0a94c;
+  color: #f6e7c8;
+  box-shadow: 0 0 12px rgba(224, 169, 76, 0.38);
+}
+
+body.mode-3d #touch-interact {
+  width: 66px;
+  min-width: 66px;
+  height: 66px;
+  padding: 0 6px;
+  border-radius: 50%;
+  font-size: 0.84rem;
+  background: rgba(14, 18, 28, 0.56);
+  border: 1.5px solid rgba(208, 166, 94, 0.36);
+  opacity: 0.72;
+  transition: opacity 0.14s, transform 0.08s, border-color 0.14s, background 0.14s, box-shadow 0.14s;
+}
+
+body.mode-3d #touch-interact.has-target {
+  opacity: 1;
+  background: rgba(188, 134, 52, 0.38);
+  border-color: #e0a94c;
+  color: #fff8ea;
+  box-shadow: 0 0 18px rgba(224, 169, 76, 0.42);
+}
+
+@media (pointer: coarse), (max-width: 900px) {
+  body.mode-3d #btn-flashlight {
+    display: none !important;
+  }
+
+  body.mode-3d #btn-cam-view span {
+    display: none !important;
+  }
+
+  body.mode-3d #btn-cam-view::after {
+    content: attr(data-mode);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  body.mode-3d #interact-prompt {
+    top: calc(50% + 20px);
+    bottom: auto;
+    padding: 4px 11px;
+    font-size: 0.78rem;
+    background: rgba(8, 10, 18, 0.72);
+    border-color: rgba(208, 166, 94, 0.45);
+    backdrop-filter: blur(4px);
+  }
+
+  body.mode-3d #interact-prompt .prompt-key {
+    display: none;
+  }
+}
+
+@media (max-height: 540px) and (max-width: 1040px) {
+  body.mode-3d #hud-top {
+    opacity: 0.92;
+  }
+
+  body.mode-3d .hud-card {
+    background: rgba(8, 11, 20, 0.68);
+  }
+
+  body.mode-3d .hud-nav-row {
+    display: none;
+  }
+
+  body.mode-3d .touch-joystick-3d {
+    width: 96px;
+    height: 96px;
+  }
+
+  body.mode-3d .touch-joystick-knob {
+    width: 40px;
+    height: 40px;
+  }
+
+  body.mode-3d .touch-stair-row .touch-util {
+    width: 42px;
+    min-width: 42px;
+    height: 42px;
+  }
+
+  body.mode-3d #touch-interact {
+    width: 60px;
+    min-width: 60px;
+    height: 60px;
+    font-size: 0.78rem;
+  }
+
+  body.mode-3d #inventory-bar {
+    max-width: calc(100vw - 290px);
+    background: rgba(8, 11, 20, 0.56);
+    padding: 3px 5px;
+  }
+
+  body.mode-3d .inv-slot {
+    min-width: 38px;
+    height: 38px;
+  }
+}
+
+#crosshair-3d {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: rgba(236, 234, 228, 0.8);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.65), 0 0 8px rgba(224, 169, 76, 0.45);
+  pointer-events: none;
+  z-index: 15;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+
+#crosshair-3d.has-target {
+  transform: scale(1.65);
+  background: #e0a94c;
+}
+
+#pointer-lock-hint {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 16;
+  padding: 6px 14px;
+  border-radius: 4px;
+  background: rgba(7, 9, 15, 0.84);
+  border: 1px solid rgba(208, 166, 94, 0.35);
+  color: #e7decb;
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  text-align: center;
+  max-width: 92vw;
+}
+
+.hud-3d-hidden-touch {
+  display: none !important;
 }

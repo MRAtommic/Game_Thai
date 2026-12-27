@@ -78,6 +78,11 @@ function exitToMainMenu(): void {
   document.getElementById('chase-banner')?.classList.add('hidden');
   document.getElementById('drunk-banner')?.classList.add('hidden');
   document.getElementById('interact-prompt')?.classList.add('hidden');
+  document.getElementById('crosshair-3d')?.classList.add('hidden');
+  document.getElementById('pointer-lock-hint')?.classList.add('hidden');
+  document.getElementById('touch-look-zone')?.classList.add('hidden');
+  document.getElementById('btn-cam-view')?.classList.add('hidden');
+  document.getElementById('touch-cam-view')?.classList.add('hidden');
   document.getElementById('title-screen')?.classList.remove('hidden');
   syncTitleButtons();
 }
@@ -87,6 +92,19 @@ async function launchChapter1(continueSave: boolean): Promise<void> {
   const canvas = replaceFreshCanvas();
   const { GameEngine } = await import('./game/GameEngine');
   const eng = new GameEngine(canvas, sharedSound, () => void launchChapter2(false), exitToMainMenu);
+  activeEngine = eng;
+  if (continueSave) eng.continueGame();
+  else eng.startNewGame();
+}
+
+async function launchChapter1_3D(continueSave: boolean): Promise<void> {
+  try {
+    sessionStorage.removeItem('reuan_chan_active_session');
+  } catch {}
+  teardownActiveEngines();
+  const canvas = replaceFreshCanvas();
+  const { Dorm3DEngine } = await import('./game3d/Dorm3DEngine');
+  const eng = new Dorm3DEngine(canvas, sharedSound, () => void launchChapter2(false), exitToMainMenu);
   activeEngine = eng;
   if (continueSave) eng.continueGame();
   else eng.startNewGame();
@@ -176,6 +194,8 @@ async function launchChapter6(continueSave: boolean): Promise<void> {
 
 const btnStart = document.getElementById('btn-start-game')!;
 const btnContinue = document.getElementById('btn-continue-game')!;
+const btnStart3D = document.getElementById('btn-start-3d')!;
+const btnContinue3D = document.getElementById('btn-continue-3d')!;
 document.getElementById('btn-start-krasue-hunt')?.addEventListener('click', () => launchKrasueHunt());
 
 const btnStartCh2 = document.getElementById('btn-start-ch2')!;
@@ -194,12 +214,14 @@ const btnLockLandscape = document.getElementById('btn-lock-landscape');
 
 function syncTitleButtons(): void {
   const hasCh1 = Boolean(localStorage.getItem('reuan_chan_dorm_save_v1'));
+  const hasCh1_3d = Boolean(localStorage.getItem('reuan_chan_dorm3d_save_v1'));
   const hasCh2 = Boolean(localStorage.getItem('reuan_chan_ch2_save_v1'));
   const hasCh3 = Boolean(localStorage.getItem('reuan_chan_ch3_save_v1'));
   const hasCh4 = Boolean(localStorage.getItem('reuan_chan_ch4_save_v1'));
   const hasCh5 = Boolean(localStorage.getItem('reuan_chan_ch5_save_v1'));
   const hasCh6 = Boolean(localStorage.getItem('reuan_chan_ch6_save_v1'));
   btnContinue.classList.toggle('hidden', !hasCh1);
+  btnContinue3D.classList.toggle('hidden', !hasCh1_3d);
   btnContinueCh2.classList.toggle('hidden', !hasCh2);
   btnContinueCh3.classList.toggle('hidden', !hasCh3);
   btnContinueCh4.classList.toggle('hidden', !hasCh4);
@@ -247,6 +269,14 @@ btnStart.addEventListener('click', () => {
 btnContinue.addEventListener('click', () => {
   void tryEnterLandscapeMode();
   launchChapter1(true);
+});
+btnStart3D.addEventListener('click', () => {
+  void tryEnterLandscapeMode();
+  launchChapter1_3D(false);
+});
+btnContinue3D.addEventListener('click', () => {
+  void tryEnterLandscapeMode();
+  launchChapter1_3D(true);
 });
 btnStartCh2.addEventListener('click', () => {
   void tryEnterLandscapeMode();

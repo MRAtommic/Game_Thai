@@ -1,0 +1,625 @@
+import * as THREE from 'three';
+import { getQualityPreset } from '../ui/SettingsMenu';
+import { TimePeriod, WeatherType } from '../types';
+import { animateHuman3DRig, Human3DRig } from '../world/Character3DRig';
+import { PostBloomRenderer } from '../world/PostBloom';
+import { attachWebGLContextGuards, disposeObject3DTree } from '../world/WorldPolish';
+import { buildDorm3DBuilding, Building3DRefs, DORM3D_FLOOR_H } from './Dorm3DBuilding';
+import {
+  animatePrim3DRig,
+  create3DPlayerRig,
+  create3DPrimRig,
+  create3DTomRig,
+  create3DUncleRig,
+  Player3DRig,
+  Prim3DRig,
+} from './Dorm3DCharacters';
+import { buildDorm3DDistrict, District3DRefs } from './Dorm3DDistrict';
+import { buildDorm3DExterior, Exterior3DRefs } from './Dorm3DExterior';
+import { animateDorm3DLife, buildDorm3DLife, Dorm3DLifeRefs } from './Dorm3DLife';
+import { Dorm3DLightPool } from './Dorm3DLightPool';
+import { buildDorm3DRooms, Rooms3DRefs } from './Dorm3DRooms';
+import { WorldCollider3D } from './WorldCollider3D';
+
+export class Dorm3DWorld {
+  public scene: THREE.Scene;
+  public camera: THREE.PerspectiveCamera;
+  public renderer: THREE.WebGLRenderer;
+  public collider: WorldCollider3D;
+
+  private lightPool: Dorm3DLightPool;
+  private building: Building3DRefs;
+  private rooms: Rooms3DRefs;
+  private exterior: Exterior3DRefs;
+  private district: District3DRefs;
+  private life: Dorm3DLifeRefs;
+
+  private hemiLight: THREE.HemisphereLight;
+  private sunMoonLight: THREE.DirectionalLight;
+  private lightningLight: THREE.DirectionalLight;
+  private flashlight: THREE.SpotLight;
+  private flashlightTarget: THREE.Object3D;
+  private flashlightFill: THREE.PointLight;
+  private flashlightBeam: THREE.Mesh;
+
+  private playerRig: Player3DRig;
+  private uncleRig: Human3DRig;
+  private tomRig: Human3DRig;
+  private primRig: Prim3DRig;
+
+  private rainLines: THREE.LineSegments;
+  private rainPositions: Float32Array;
+  private rainCount = 520;
+
+  private postBloom?: PostBloomRenderer;
+  private cleanupContextGuards?: () => void;
+  private thunderCb?: () => void;
+
+  private animClock = 0;
+  private lightningTimer = 8;
+  private lightningDecay = 0;
+  private raycaster = new THREE.Raycaster();
+  private skyColor = new THREE.Color('#080c18');
+  private sunColor = new THREE.Color('#9ab4ff');
+  private tmpColor = new THREE.Color();
+  private tmpVecA = new THREE.Vector3();
+  private tmpVecB = new THREE.Vector3();
+  private tmpDir = new THREE.Vector3();
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color('#070a14');
+    this.scene.fog = new THREE.FogExp2('#070a14', 0.032);
+
+    this.camera = new THREE.PerspectiveCamera(
+      68,
+      Math.max(1, window.innerWidth) / Math.max(1, window.innerHeight),
+      0.08,
+      140
+    );
+
+    const qp = getQualityPreset();
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qp.maxDpr));
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.shadowMap.enabled = qp.shadows;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 0.96;
+
+    this.postBloom = new PostBloomRenderer(this.renderer, this.scene, this.camera, 0.16, 0.3, 0.95, 'ch1');
+    this.cleanupContextGuards = attachWebGLContextGuards(canvas, () => {
+      this.applyGraphicsQuality();
+      this.renderer.compile(this.scene, this.camera);
+    });
+    window.addEventListener('reuan-quality-changed', this.applyGraphicsQuality);
+
+    this.hemiLight = new THREE.HemisphereLight('#627aa8', '#181418', 0.56);
+    this.scene.add(this.hemiLight);
+
+    this.sunMoonLight = new THREE.DirectionalLight('#9ab4ff', 0.55);
+    this.sunMoonLight.position.set(14, 24, 22);
+    this.sunMoonLight.castShadow = qp.shadows;
+    this.sunMoonLight.shadow.mapSize.set(qp.shadowSize, qp.shadowSize);
+    this.sunMoonLight.shadow.camera.near = 2;
+    this.sunMoonLight.shadow.camera.far = 65;
+    this.sunMoonLight.shadow.camera.left = -24;
+    this.sunMoonLight.shadow.camera.right = 24;
+    this.sunMoonLight.shadow.camera.top = 24;
+    this.sunMoonLight.shadow.camera.bottom = -8;
+    this.sunMoonLight.shadow.bias = -0.0018;
+    this.sunMoonLight.shadow.normalBias = 0.04;
+    this.scene.add(this.sunMoonLight);
+
+    this.lightningLight = new THREE.DirectionalLight('#cfe2ff', 0);
+    this.lightningLight.position.set(-10, 22, 18);
+    this.scene.add(this.lightningLight);
+
+    // Player 3D Flashlight with shadow casting & 3D volumetric cone
+    this.flashlight = new THREE.SpotLight('#fff0cc', 0, 20, Math.PI / 5.2, 0.64, 1.35);
+    this.flashlight.castShadow = qp.shadows;
+    this.flashlight.shadow.mapSize.set(qp.quality === 'high' ? 1024 : 512, qp.quality === 'high' ? 1024 : 512);
+    this.flashlight.shadow.camera.near = 0.25;
+    this.flashlight.shadow.camera.far = 20;
+    this.flashlight.shadow.bias = -0.001;
+    this.flashlightTarget = new THREE.Object3D();
+    this.flashlightFill = new THREE.PointLight('#ffe8c2', 0, 4.8, 1.5);
+    this.scene.add(this.flashlight, this.flashlightTarget, this.flashlightFill);
+    this.flashlight.target = this.flashlightTarget;
+
+    const beamGeo = new THREE.ConeGeometry(0.58, 3.4, 18, 1, true);
+    beamGeo.translate(0, -1.7, 0);
+    beamGeo.rotateX(Math.PI / 2);
+    this.flashlightBeam = new THREE.Mesh(
+      beamGeo,
+      new THREE.MeshBasicMaterial({
+        color: '#ffe9b8',
+        transparent: true,
+        opacity: 0.038,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      })
+    );
+    this.flashlightBeam.visible = false;
+    this.scene.add(this.flashlightBeam);
+
+    // Build 360-degree Dormitory Architecture, Walk-in Rooms, Exterior & LightPool
+    this.collider = new WorldCollider3D();
+    this.lightPool = new Dorm3DLightPool(this.scene, 8);
+    this.building = buildDorm3DBuilding(this.scene, this.collider, this.lightPool);
+    this.rooms = buildDorm3DRooms(this.scene, this.collider, this.lightPool);
+    this.exterior = buildDorm3DExterior(this.scene, this.collider, this.lightPool);
+    this.district = buildDorm3DDistrict(this.scene, this.collider, this.lightPool);
+    this.life = buildDorm3DLife(this.scene);
+
+    // Build 3D Player & Characters
+    this.playerRig = create3DPlayerRig();
+    this.scene.add(this.playerRig.human.root);
+    this.scene.add(this.playerRig.firstPersonArm);
+
+    this.uncleRig = create3DUncleRig();
+    this.uncleRig.root.position.set(-7.1, 0, 7.6);
+    this.uncleRig.root.rotation.y = -Math.PI * 0.5;
+    this.uncleRig.root.traverse((ch: THREE.Object3D) => {
+      ch.userData.interactId = 'uncle_chai';
+    });
+    this.scene.add(this.uncleRig.root);
+
+    this.tomRig = create3DTomRig();
+    this.tomRig.root.position.set(6.4, DORM3D_FLOOR_H * 2, 1.45);
+    this.tomRig.root.rotation.y = Math.PI * 0.5;
+    this.tomRig.root.traverse((ch: THREE.Object3D) => {
+      ch.userData.interactId = 'room_204';
+    });
+    this.scene.add(this.tomRig.root);
+
+    this.primRig = create3DPrimRig();
+    this.primRig.root.visible = false;
+    this.scene.add(this.primRig.root);
+
+    // Outdoor Rain Particle System (only spawns outdoors so rain stays outside building!)
+    this.rainPositions = new Float32Array(this.rainCount * 6);
+    for (let i = 0; i < this.rainCount; i++) {
+      this.respawnRainDrop(i, Math.random() * 19);
+    }
+    const rainGeo = new THREE.BufferGeometry();
+    rainGeo.setAttribute('position', new THREE.BufferAttribute(this.rainPositions, 3));
+    this.rainLines = new THREE.LineSegments(
+      rainGeo,
+      new THREE.LineBasicMaterial({ color: '#9ec2e8', transparent: true, opacity: 0 })
+    );
+    this.scene.add(this.rainLines);
+
+    this.resize();
+    try {
+      this.renderer.compile(this.scene, this.camera);
+    } catch {}
+  }
+
+  private respawnRainDrop(i: number, initialY?: number): void {
+    let rx = -132 + Math.random() * 178;
+    let rz = -12 + Math.random() * 36;
+    // Push out of indoor dorm, 24-Seven, 24h Laundry & Police Kiosk footprints so rain only falls outdoors
+    if (
+      (rx > -14.2 && rx < 14.2 && rz > -5.6 && rz < 2.9) ||
+      (rx > -55.8 && rx < -47.2 && rz > 2.2 && rz < 9.2) ||
+      (rx > 24.0 && rx < 31.0 && rz > 2.4 && rz < 6.2) ||
+      (rx > -107.0 && rx < -102.0 && rz > 2.8 && rz < 5.6)
+    ) {
+      rz = 10.5 + Math.random() * 11;
+    }
+    const ry = initialY ?? 17 + Math.random() * 3;
+    const idx = i * 6;
+    this.rainPositions[idx] = rx;
+    this.rainPositions[idx + 1] = ry;
+    this.rainPositions[idx + 2] = rz;
+    this.rainPositions[idx + 3] = rx - 0.06;
+    this.rainPositions[idx + 4] = ry - 0.45;
+    this.rainPositions[idx + 5] = rz;
+  }
+
+  public onThunder(cb: () => void): void {
+    this.thunderCb = cb;
+  }
+
+  public getTimePeriod(gameMinutes: number): TimePeriod {
+    const h = gameMinutes / 60;
+    if (h >= 5.5 && h < 7.5) return 'dawn';
+    if (h >= 7.5 && h < 11.5) return 'morning';
+    if (h >= 11.5 && h < 15.5) return 'noon';
+    if (h >= 15.5 && h < 18.5) return 'evening';
+    return 'night';
+  }
+
+  public toggleDoor(doorId: string): boolean {
+    const rec = this.building.doors.get(doorId);
+    if (!rec) return false;
+    rec.isOpen = !rec.isOpen;
+    rec.targetAngle = rec.isOpen ? rec.openAngle : 0;
+    return rec.isOpen;
+  }
+
+  public setDoorOpen(doorId: string, open: boolean): void {
+    const rec = this.building.doors.get(doorId);
+    if (!rec) return;
+    rec.isOpen = open;
+    rec.targetAngle = open ? rec.openAngle : 0;
+  }
+
+  public isDoorOpen(doorId: string): boolean {
+    return Boolean(this.building.doors.get(doorId)?.isOpen);
+  }
+
+  /**
+   * Raycasts from screen center (crosshair) to find the nearest interactable 3D object
+   * while verifying the player body itself is within `maxBodyDist`.
+   */
+  public raycastInteractable(playerPos: THREE.Vector3, maxBodyDist = 2.85): string | null {
+    const camDist = this.camera.position.distanceTo(playerPos);
+    this.raycaster.setFromCamera(new THREE.Vector2(0, 0), this.camera);
+    this.raycaster.far = camDist + maxBodyDist + 1.2;
+
+    const hits = this.raycaster.intersectObjects(this.scene.children, true);
+    for (const hit of hits) {
+      if (hit.object === this.playerRig.human.root || hit.object === this.playerRig.firstPersonArm) continue;
+      let cur: THREE.Object3D | null = hit.object;
+      let foundId: string | null = null;
+      while (cur) {
+        if (cur === this.playerRig.human.root || cur === this.playerRig.firstPersonArm) {
+          foundId = null;
+          break;
+        }
+        if (typeof cur.userData?.interactId === 'string') {
+          foundId = cur.userData.interactId;
+          break;
+        }
+        cur = cur.parent;
+      }
+      if (foundId) {
+        // Ensure player body is actually close enough to reach the hit point
+        const horizontalDist = Math.hypot(hit.point.x - playerPos.x, hit.point.z - playerPos.z);
+        const verticalDist = Math.abs(hit.point.y - (playerPos.y + 1.0));
+        if (horizontalDist <= maxBodyDist && verticalDist <= 2.3) {
+          return foundId;
+        }
+        return null;
+      }
+      // Solid non-interactable wall/object blocks raycast behind it
+      const hitMat = (hit.object as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      const isTrans = Array.isArray(hitMat) ? hitMat.some((m) => m.transparent) : Boolean(hitMat?.transparent);
+      if (hit.distance > 0.35 && !isTrans) {
+        break;
+      }
+    }
+    return null;
+  }
+
+  public triggerHorrorPulse(amount = 0.8): void {
+    this.postBloom?.setHorrorPulse(amount);
+  }
+
+  public update(params: {
+    dt: number;
+    playerPos: THREE.Vector3;
+    playerYaw: number;
+    playerPitch: number;
+    isFirstPerson: boolean;
+    isMoving: boolean;
+    isSprinting: boolean;
+    isCrouching: boolean;
+    flashlightOn: boolean;
+    gameMinutes: number;
+    weather: WeatherType;
+    breakerTripped: boolean;
+    unlockedFloor3: boolean;
+    unlockedRoom304: boolean;
+    offeredRedFanta: boolean;
+    gotTools: boolean;
+    gotCctvCard: boolean;
+    gotPrimDiary: boolean;
+    room204BoxUnlocked: boolean;
+    showTom: boolean;
+    showPrim: boolean;
+    primChasing: boolean;
+    primPos: THREE.Vector3;
+    sanity: number;
+    bathStallSlammed: boolean;
+  }): void {
+    const {
+      dt,
+      playerPos,
+      playerYaw,
+      playerPitch,
+      isFirstPerson,
+      isMoving,
+      isSprinting,
+      isCrouching,
+      flashlightOn,
+      gameMinutes,
+      weather,
+      breakerTripped,
+      unlockedFloor3,
+      unlockedRoom304,
+      offeredRedFanta,
+      gotTools,
+      gotCctvCard,
+      gotPrimDiary,
+      room204BoxUnlocked,
+      showTom,
+      showPrim,
+      primChasing,
+      primPos,
+      sanity,
+      bathStallSlammed,
+    } = params;
+
+    this.animClock += dt;
+    const playerFloor = Math.min(4, Math.max(0, Math.floor((playerPos.y + 0.5) / DORM3D_FLOOR_H)));
+
+    // 1. Update Hinged Doors smoothly + toggle doorway colliders
+    this.building.doors.forEach((rec) => {
+      rec.curAngle = THREE.MathUtils.lerp(rec.curAngle, rec.targetAngle, 1 - Math.exp(-10 * dt));
+      rec.pivot.rotation.y = rec.curAngle;
+      this.collider.setBoxActive(rec.colliderId, Math.abs(rec.curAngle) < 0.72);
+    });
+
+    // 2. Sync Story Props & Gates
+    this.building.floor3GateGroup.visible = !unlockedFloor3;
+    this.collider.setBoxActive('floor3_gate_col', !unlockedFloor3);
+    this.building.room304SealGroup.visible = !unlockedRoom304;
+    this.exterior.fantaBottle.visible = offeredRedFanta;
+    this.rooms.storageToolsGroup.visible = !gotTools;
+    this.rooms.room304CardGroup.visible = !gotCctvCard;
+    this.rooms.room304DiaryGroup.visible = !gotPrimDiary;
+    this.rooms.room204BoxLockMesh.visible = !room204BoxUnlocked;
+
+    this.building.breakerLedMat.color.set(breakerTripped ? '#b82525' : '#37d67a');
+    this.building.breakerLedMat.emissive.set(breakerTripped ? '#b82525' : '#37d67a');
+    this.building.breakerLever.rotation.x = breakerTripped ? 0.55 : -0.45;
+    this.building.ceilingFan.rotation.y += dt * (breakerTripped ? 0.25 : 1.3);
+    this.building.rooftopBeaconMat.color.set(Math.floor(this.animClock * 2.2) % 2 === 0 ? '#cc2222' : '#420d0d');
+
+    // Bath stall slam animation at night
+    this.rooms.bathStallDoors.forEach((d, idx) => {
+      const target = bathStallSlammed && idx === 1 ? -1.1 : 0;
+      d.rotation.y = THREE.MathUtils.lerp(d.rotation.y, target, 1 - Math.exp(-14 * dt));
+    });
+
+    // 3. Player Rig (1P Arm vs 3P Full Body)
+    this.playerRig.human.root.visible = !isFirstPerson;
+    this.playerRig.firstPersonArm.visible = isFirstPerson;
+    this.playerRig.flashlightProp.visible = flashlightOn;
+    this.playerRig.fpFlashlightProp.visible = true;
+
+    if (!isFirstPerson) {
+      this.playerRig.human.root.position.copy(playerPos);
+      this.playerRig.human.root.rotation.y = playerYaw + Math.PI;
+      animateHuman3DRig(
+        this.playerRig.human,
+        this.animClock * (isSprinting ? 1.35 : 1.0),
+        isMoving,
+        1,
+        flashlightOn,
+        0,
+        isCrouching
+      );
+    } else {
+      // Position 1P forearm + flashlight in bottom-right of camera view with natural walk sway
+      const bobX = isMoving ? Math.cos(this.animClock * (isSprinting ? 11 : 7)) * 0.016 : Math.sin(this.animClock * 1.5) * 0.004;
+      const bobY = isMoving ? Math.abs(Math.sin(this.animClock * (isSprinting ? 11 : 7))) * 0.02 : Math.cos(this.animClock * 1.5) * 0.004;
+      this.camera.updateMatrixWorld();
+      this.tmpVecA.set(0.24 + bobX, -0.27 - bobY, -0.4).applyMatrix4(this.camera.matrixWorld);
+      this.playerRig.firstPersonArm.position.copy(this.tmpVecA);
+      this.playerRig.firstPersonArm.quaternion.copy(this.camera.quaternion);
+      this.playerRig.firstPersonArm.rotateX(0.05);
+      this.playerRig.firstPersonArm.rotateY(-0.07);
+    }
+
+    // 4. Flashlight SpotLight, Soft Close Bounce Fill & 3P Volumetric Cone
+    this.camera.getWorldDirection(this.tmpDir);
+    if (flashlightOn) {
+      if (isFirstPerson) {
+        this.tmpVecA.set(0.18, -0.15, -0.45).applyMatrix4(this.camera.matrixWorld);
+      } else {
+        this.playerRig.flashlightProp.getWorldPosition(this.tmpVecA);
+      }
+      this.tmpVecB.copy(this.camera.position).addScaledVector(this.tmpDir, 12);
+      this.flashlight.position.copy(this.tmpVecA);
+      this.flashlightTarget.position.copy(this.tmpVecB);
+      this.flashlight.intensity = 16.5;
+      this.flashlightFill.position.copy(this.tmpVecA).addScaledVector(this.tmpDir, 0.75);
+      this.flashlightFill.intensity = 0.85;
+      // Show subtle volumetric cone only in 3P so it never clips 1P near-plane corner
+      this.flashlightBeam.visible = !isFirstPerson;
+      if (!isFirstPerson) {
+        this.flashlightBeam.position.copy(this.tmpVecA);
+        this.flashlightBeam.lookAt(this.tmpVecB);
+      }
+    } else {
+      this.flashlight.intensity = 0;
+      this.flashlightFill.intensity = 0;
+      this.flashlightBeam.visible = false;
+    }
+
+    // 5. NPCs (Uncle Chai, P' Tom) & Creepy 3D Prim Ghost
+    this.tomRig.root.visible = showTom;
+    if (showTom) {
+      const dxT = playerPos.x - this.tomRig.root.position.x;
+      const dzT = playerPos.z - this.tomRig.root.position.z;
+      if (dxT * dxT + dzT * dzT < 36) {
+        this.tomRig.root.rotation.y = Math.atan2(dxT, dzT) - Math.PI * 0.5;
+      }
+      animateHuman3DRig(this.tomRig, this.animClock, false, 1, false, 0, false);
+    }
+
+    const dxU = playerPos.x - this.uncleRig.root.position.x;
+    const dzU = playerPos.z - this.uncleRig.root.position.z;
+    if (dxU * dxU + dzU * dzU < 36) {
+      this.uncleRig.root.rotation.y = Math.atan2(dxU, dzU) - Math.PI * 0.5;
+    }
+    animateHuman3DRig(this.uncleRig, this.animClock, false, 1, false, 0, false);
+
+    this.primRig.root.visible = showPrim;
+    if (showPrim) {
+      this.primRig.root.position.copy(primPos);
+      animatePrim3DRig(this.primRig, this.animClock, primChasing, playerPos);
+    } else {
+      this.primRig.auraLight.intensity = 0;
+    }
+
+    // 6. Swaying uniform, spirit candle, moving traffic, NPCs & district animations
+    const windPower = weather === 'storm' ? 0.22 : weather === 'windy' ? 0.15 : weather === 'rain' ? 0.08 : 0.03;
+    this.exterior.hangingUniform.rotation.z = Math.sin(this.animClock * 3.3) * windPower;
+    this.exterior.spiritCandleLight.intensity = 1.25 + Math.sin(this.animClock * 6.5) * 0.22;
+    animateDorm3DLife(this.life, this.district, dt, this.animClock, gameMinutes);
+
+    // 7. Time of Day Sky, Fog (denser on Floor 3!) & LightPool
+    const dayScale = this.updateTimeLighting(gameMinutes, weather, playerFloor);
+    this.lightPool.update(playerPos, playerFloor, this.animClock, breakerTripped, dayScale);
+    this.updateWeatherFX(dt, weather);
+
+    // 8. Post-Processing Sanity Stress & Render
+    this.postBloom?.setSanityStress(Math.max(0, (65 - sanity) / 65));
+    void playerPitch;
+    if (this.postBloom) this.postBloom.render();
+    else this.renderer.render(this.scene, this.camera);
+  }
+
+  private updateTimeLighting(gameMinutes: number, weather: WeatherType, playerFloor: number): number {
+    const h = gameMinutes / 60;
+    let dayScale = 0;
+    let hemiInt = 0.38;
+    let sunInt = 0.24;
+
+    if (h >= 5.5 && h < 7.5) {
+      const t = (h - 5.5) / 2;
+      dayScale = t * 0.6;
+      this.skyColor.set('#080d1a').lerp(this.tmpColor.set('#4c4563'), t);
+      hemiInt = THREE.MathUtils.lerp(0.38, 0.72, t);
+      sunInt = THREE.MathUtils.lerp(0.24, 0.65, t);
+      this.sunColor.set('#8096d0').lerp(this.tmpColor.set('#ffaa75'), t);
+    } else if (h >= 7.5 && h < 15.5) {
+      dayScale = 1.0;
+      this.skyColor.set('#4d6988');
+      hemiInt = 0.88;
+      sunInt = 1.05;
+      this.sunColor.set('#fff3db');
+    } else if (h >= 15.5 && h < 18.5) {
+      const t = (h - 15.5) / 3;
+      dayScale = 1 - t;
+      this.skyColor.set('#5e4e59').lerp(this.tmpColor.set('#0a0e1a'), t);
+      hemiInt = THREE.MathUtils.lerp(0.82, 0.38, t);
+      sunInt = THREE.MathUtils.lerp(0.85, 0.24, t);
+      this.sunColor.set('#ff9457').lerp(this.tmpColor.set('#6b7fb3'), t);
+    } else {
+      dayScale = 0;
+      this.skyColor.set('#070b16');
+      hemiInt = 0.36;
+      sunInt = 0.24;
+      this.sunColor.set('#88a6e0');
+    }
+
+    if (weather === 'rain' || weather === 'storm') {
+      this.skyColor.multiplyScalar(weather === 'storm' ? 0.52 : 0.72);
+      hemiInt *= 0.82;
+      sunInt *= 0.65;
+    }
+
+    // Floor 3 has oppressive heavier fog for horror atmosphere
+    const fogTarget = playerFloor === 3 ? 0.056 : playerFloor >= 1 ? 0.036 : 0.028;
+    const fog = this.scene.fog as THREE.FogExp2;
+    fog.color.copy(this.skyColor);
+    fog.density = THREE.MathUtils.lerp(fog.density, fogTarget, 0.08);
+
+    if (this.scene.background instanceof THREE.Color) this.scene.background.copy(this.skyColor);
+    this.hemiLight.intensity = hemiInt;
+    this.sunMoonLight.intensity = sunInt;
+    this.sunMoonLight.color.copy(this.sunColor);
+    return dayScale;
+  }
+
+  private updateWeatherFX(dt: number, weather: WeatherType): void {
+    const rainMat = this.rainLines.material as THREE.LineBasicMaterial;
+    const isRaining = weather === 'rain' || weather === 'storm';
+    rainMat.opacity = THREE.MathUtils.lerp(
+      rainMat.opacity,
+      weather === 'storm' ? 0.55 : weather === 'rain' ? 0.36 : 0,
+      dt * 3
+    );
+
+    if (isRaining) {
+      const speedY = weather === 'storm' ? 21 : 14;
+      const slant = weather === 'storm' ? -3.2 : -1.2;
+      for (let i = 0; i < this.rainCount; i++) {
+        const idx = i * 6;
+        this.rainPositions[idx] += slant * dt;
+        this.rainPositions[idx + 1] -= speedY * dt;
+        if (this.rainPositions[idx + 1] < 0) {
+          this.respawnRainDrop(i);
+        } else {
+          this.rainPositions[idx + 3] = this.rainPositions[idx] - slant * 0.03;
+          this.rainPositions[idx + 4] = this.rainPositions[idx + 1] - 0.5;
+        }
+      }
+      this.rainLines.geometry.attributes.position.needsUpdate = true;
+    }
+
+    if (weather === 'storm') {
+      this.lightningTimer -= dt;
+      if (this.lightningTimer <= 0) {
+        this.lightningTimer = 8 + Math.random() * 12;
+        this.lightningDecay = 1;
+        const overlay = document.getElementById('lightning-overlay');
+        overlay?.classList.add('flash');
+        setTimeout(() => overlay?.classList.remove('flash'), 120);
+        this.thunderCb?.();
+      }
+    }
+
+    if (this.lightningDecay > 0) {
+      this.lightningDecay = Math.max(0, this.lightningDecay - dt * 5);
+      this.lightningLight.intensity = this.lightningDecay * 4.5;
+    } else {
+      this.lightningLight.intensity = 0;
+    }
+  }
+
+  private applyGraphicsQuality = (): void => {
+    const qp = getQualityPreset();
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qp.maxDpr));
+    this.renderer.shadowMap.enabled = qp.shadows;
+    this.sunMoonLight.castShadow = qp.shadows;
+    this.flashlight.castShadow = qp.shadows;
+    this.sunMoonLight.shadow.mapSize.set(qp.shadowSize, qp.shadowSize);
+    this.sunMoonLight.shadow.map?.dispose();
+    this.sunMoonLight.shadow.map = null;
+    this.flashlight.shadow.mapSize.set(qp.quality === 'high' ? 1024 : 512, qp.quality === 'high' ? 1024 : 512);
+    this.flashlight.shadow.map?.dispose();
+    this.flashlight.shadow.map = null;
+    this.renderer.setSize(Math.max(1, window.innerWidth), Math.max(1, window.innerHeight));
+  };
+
+  public resize(): void {
+    const w = Math.max(1, window.innerWidth);
+    const h = Math.max(1, window.innerHeight);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    const qp = getQualityPreset();
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qp.maxDpr));
+    this.renderer.setSize(w, h);
+    this.postBloom?.resize(w, h);
+  }
+
+  public dispose(): void {
+    this.cleanupContextGuards?.();
+    window.removeEventListener('reuan-quality-changed', this.applyGraphicsQuality);
+    disposeObject3DTree(this.scene);
+    this.postBloom?.dispose();
+    this.renderer.dispose();
+  }
+}

@@ -44,6 +44,9 @@
   <body>
     <div id="app">
       <canvas id="game-canvas"></canvas>
+      <div id="touch-look-zone" class="hidden" aria-hidden="true"></div>
+      <div id="crosshair-3d" class="hidden" aria-hidden="true"></div>
+      <div id="pointer-lock-hint" class="hidden">คลิกที่ฉากเพื่อหมุนกล้อง 360° • กด [V] สลับ 1P / 3P • กด [E] สำรวจ / เปิดประตู</div>
 
       <div id="sanity-overlay"></div>
       <div id="lightning-overlay"></div>
@@ -98,6 +101,13 @@
         </div>
 
         <div class="hud-actions">
+          <button id="btn-cam-view" class="icon-btn hidden" title="สลับมุมมอง 1P / 3P (V)">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z" />
+              <circle cx="12" cy="12" r="2.5" />
+            </svg>
+            <span>มุมมอง: 1P</span>
+          </button>
           <button id="btn-flashlight" class="icon-btn" title="ไฟฉาย (F)">
             <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M10 3h4v3l2 3v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V9l2-3V3Z" />
@@ -307,13 +317,17 @@
 
       <!-- Mobile Touch Controls -->
       <div id="mobile-controls" class="hidden">
-        <!-- ซ้าย: D-Pad เดิน + ปุ่มลัด (ไฟฉาย, จักรยาน) -->
+        <!-- ซ้าย: จอยสติ๊ก 3D / D-Pad เดิน + ปุ่มลัด -->
         <div class="touch-cluster-left">
+          <div id="touch-joystick-3d" class="touch-joystick-3d hidden" aria-label="จอยสติ๊กเดิน 360 องศา">
+            <div id="touch-joystick-knob" class="touch-joystick-knob"></div>
+          </div>
           <div class="dpad">
             <button id="touch-left" class="touch-btn touch-move" aria-label="เดินซ้าย">◀</button>
             <button id="touch-right" class="touch-btn touch-move" aria-label="เดินขวา">▶</button>
           </div>
           <div class="touch-util-row">
+            <button id="touch-cam-view" class="touch-btn touch-util hidden" aria-label="สลับมุมกล้อง 1P/3P">1P/3P</button>
             <button id="touch-flashlight" class="touch-btn touch-util hidden" aria-label="ไฟฉาย">
               <svg class="hud-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3h4v3l2 3v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V9l2-3V3Z"/><line x1="8" y1="9" x2="16" y2="9"/><circle cx="12" cy="14" r="1.2"/></svg>
             </button>
@@ -333,6 +347,9 @@
             <button id="touch-sprint" class="touch-btn touch-small hidden" aria-label="โหมดวิ่ง">
               <svg class="hud-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 4v4l3 2 3-1"/><path d="M9 12l2-3 2 2-2 4-4 3"/><path d="m14 14 2 6"/><circle cx="14" cy="4" r="1.5"/></svg>
               <span>วิ่ง</span>
+            </button>
+            <button id="touch-crouch-3d" class="touch-btn touch-util hidden" aria-label="ย่อตัว/ย่องเงียบ">
+              <svg class="hud-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2"/><path d="M9 20l2-5-2-4 3-2 3 2-1 4 3 5"/></svg>
             </button>
             <button id="touch-bow" class="touch-btn touch-small hidden" aria-label="ยิงธนู">
               <svg class="hud-svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19c4-4 10-4 14-14"/><path d="M19 5l-5 14"/><line x1="4" y1="4" x2="20" y2="20"/><polyline points="15 4 20 4 20 9"/></svg>
@@ -404,17 +421,25 @@
             <p class="title-sub">REUAN CHAN — THAI SUPERNATURAL HORROR</p>
 
             <nav class="chapter-menu" aria-label="เลือกบท">
-              <div class="chapter-row">
+              <div class="chapter-row chapter-row-dual">
                 <div class="chapter-row-info">
                   <span class="chapter-num">01</span>
                   <div>
                     <div class="chapter-row-title">หอพักเรือนจันทร์</div>
-                    <div class="chapter-row-sub">คืนฝนตก &amp; ปริศนาห้อง 304</div>
+                    <div class="chapter-row-sub">คืนฝนตก &amp; ปริศนาห้อง 304 • เลือกเล่นได้ทั้ง 2.5D และ 3D 360°</div>
                   </div>
                 </div>
-                <div class="chapter-row-btns">
-                  <button id="btn-continue-game" class="menu-link-btn hidden">เล่นต่อ</button>
-                  <button id="btn-start-game" class="menu-start-btn">เริ่มบท</button>
+                <div class="chapter-mode-stack">
+                  <div class="chapter-mode-group">
+                    <span class="mode-tag">2.5D</span>
+                    <button id="btn-continue-game" class="menu-link-btn hidden">เล่นต่อ</button>
+                    <button id="btn-start-game" class="menu-start-btn">เริ่ม 2.5D</button>
+                  </div>
+                  <div class="chapter-mode-group">
+                    <span class="mode-tag mode-tag-3d">3D 360°</span>
+                    <button id="btn-continue-3d" class="menu-link-btn hidden">เล่นต่อ 3D</button>
+                    <button id="btn-start-3d" class="menu-start-btn menu-start-3d">เริ่ม 3D</button>
+                  </div>
                 </div>
               </div>
 
@@ -521,11 +546,11 @@
               </div>
               <div class="title-controls-minimal">
                 <div><span>เดิน</span> W A S D</div>
+                <div><span>มุมกล้อง 3D</span> V (1P/3P)</div>
                 <div><span>สำรวจ</span> E</div>
                 <div><span>ไฟฉาย</span> F</div>
                 <div><span>ยิงสกัด</span> G</div>
                 <div><span>ถ่ายรูป</span> C</div>
-                <div><span>พาหนะ</span> B</div>
               </div>
             </div>
           </aside>
