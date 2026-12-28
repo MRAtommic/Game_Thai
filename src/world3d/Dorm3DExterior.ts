@@ -221,41 +221,74 @@ export function buildDorm3DExterior(
   rearWallLeft.position.set(-49, 1.7, -12.5);
   grp.add(rearWallRight, rearWallLeft);
 
-  const skylineSpecs: Array<[number, number, number]> = [
-    [-58, -26, 24],
-    [-42, -28, 29],
-    [-20, -27, 25],
-    [-4, -25, 24],
-    [10, -29, 31],
-    [34, 4, 26],
-    [-74, 6, 25],
+  // Atmospheric Bangkok Skyline Towers (layered slate-blue high-rises + subtle window grids + red beacons)
+  const skylineSpecs: Array<[number, number, number, number]> = [
+    [-64, -30, 26, 9.0],
+    [-46, -34, 34, 8.2],
+    [-24, -32, 28, 8.8],
+    [-4, -30, 25, 8.0],
+    [14, -35, 36, 9.2],
+    [40, -14, 28, 8.0],
+    [-86, -24, 29, 8.5],
   ];
-  skylineSpecs.forEach(([tx, tz, th], si) => {
-    const tower = new THREE.Mesh(new THREE.BoxGeometry(7.5, th, 6.5), new THREE.MeshStandardMaterial({ color: '#0c111e', roughness: 0.95 }));
+  const towerWinMatA = new THREE.MeshBasicMaterial({ color: '#d8b068' });
+  const towerWinMatB = new THREE.MeshBasicMaterial({ color: '#7ea8cc' });
+  const beaconMat = new THREE.MeshBasicMaterial({ color: '#b91c1c' });
+  skylineSpecs.forEach(([tx, tz, th, tw], si) => {
+    const towerMat = new THREE.MeshStandardMaterial({
+      color: si % 2 === 0 ? '#182236' : '#1d2940',
+      roughness: 0.9,
+      metalness: 0.08,
+    });
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(tw, th, 7.2), towerMat);
     tower.position.set(tx, th * 0.5 - 1, tz);
-    grp.add(tower);
-    for (let wy = 7; wy < th - 3; wy += 3.5) {
-      const lit = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.1, 0.55),
-        new THREE.MeshBasicMaterial({ color: (si + Math.floor(wy)) % 2 === 0 ? '#c48d44' : '#5b8fb9' })
-      );
-      lit.position.set(tx, wy, tz + 3.28);
-      grp.add(lit);
+    // Rooftop mechanical penthouse + aviation red beacon
+    const roofCap = new THREE.Mesh(new THREE.BoxGeometry(tw * 0.56, 2.2, 4.4), towerMat);
+    roofCap.position.set(tx, th + 0.1, tz);
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.22, 6, 6), beaconMat);
+    beacon.position.set(tx, th + 1.4, tz);
+    grp.add(tower, roofCap, beacon);
+
+    // Subtle multi-column lit office/condo windows
+    for (let wy = 8; wy < th - 2.5; wy += 2.6) {
+      for (let wx = -tw * 0.34; wx <= tw * 0.34; wx += 1.9) {
+        if ((si * 7 + Math.floor(wy * 3) + Math.floor(wx * 5)) % 3 !== 0) continue;
+        const lit = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.95, 0.52),
+          (si + Math.floor(wy)) % 2 === 0 ? towerWinMatA : towerWinMatB
+        );
+        lit.position.set(tx + wx, wy, tz + 3.63);
+        grp.add(lit);
+      }
     }
   });
 
   // East compound wall behind Basketball Court (+14.2 .. +24.0 at z = +2.3)
-  const courtBackWall = new THREE.Mesh(new THREE.BoxGeometry(9.8, 3.6, 0.24), extWallMat);
+  const courtBackWall = new THREE.Mesh(new THREE.BoxGeometry(9.8, 3.6, 0.24), shopStuccoMat);
   courtBackWall.position.set(19.1, 1.8, 2.3);
   grp.add(courtBackWall);
   collider.addBox('court_back_wall', 19.1, 1.8, 2.3, 9.8, 3.6, 0.3, true, true);
 
-  // Back shophouse wall segments along z = +2.3 behind Soi 9 shops (weathered shophouse stucco, not green dorm wall!)
-  const backSegR = new THREE.Mesh(new THREE.BoxGeometry(9.0, 4.4, 0.24), shopStuccoMat);
-  backSegR.position.set(-18.5, 2.2, 2.3);
-  const backSegL = new THREE.Mesh(new THREE.BoxGeometry(35.0, 4.4, 0.24), shopStuccoMat);
-  backSegL.position.set(-48.7, 2.2, 2.3);
-  grp.add(backSegR, backSegL);
+  // Back Thai Shophouse 2-Story Row along z = +2.3 behind Soi 9 shops (parapet ledge + upper windows)
+  const backSegR = new THREE.Mesh(new THREE.BoxGeometry(9.0, 6.4, 0.24), shopStuccoMat);
+  backSegR.position.set(-18.5, 3.2, 2.3);
+  const backSegL = new THREE.Mesh(new THREE.BoxGeometry(35.0, 6.4, 0.24), shopStuccoMat);
+  backSegL.position.set(-48.7, 3.2, 2.3);
+  const ledgeR = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.24, 0.52), concreteMat);
+  ledgeR.position.set(-18.5, 6.42, 2.42);
+  const ledgeL = new THREE.Mesh(new THREE.BoxGeometry(35.2, 0.24, 0.52), concreteMat);
+  ledgeL.position.set(-48.7, 6.42, 2.42);
+  grp.add(backSegR, backSegL, ledgeR, ledgeL);
+  [-61, -54, -47, -40, -34, -19, -15].forEach((wx, wi) => {
+    const upWin = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.5, 1.15),
+      new THREE.MeshBasicMaterial({ map: createThaiWindowTexture(wi % 2 === 0) })
+    );
+    upWin.position.set(wx, 4.95, 2.44);
+    const sill = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.08, 0.22), concreteMat);
+    sill.position.set(wx, 4.35, 2.48);
+    grp.add(upWin, sill);
+  });
   collider.addBox('soi_back_r', -18.5, 2.2, 2.3, 9.0, 4.4, 0.3, true, true);
   collider.addBox('soi_back_l', -48.7, 2.2, 2.3, 35.0, 4.4, 0.3, true, true);
 
@@ -521,15 +554,36 @@ export function buildDorm3DExterior(
   tagInteract(winStandGrp, 'win_moto_stand');
   grp.add(winStandGrp);
 
-  // (C) x = -34.5: Thai Bus Stop Shelter (past the T-junction!)
-  const busRoof = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.12, 1.8), metalMat);
-  busRoof.position.set(-34.5, 2.55, 7.6);
-  const busBack = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.8, 0.12), new THREE.MeshStandardMaterial({ color: '#2b3340', roughness: 0.7 }));
-  busBack.position.set(-34.5, 1.3, 6.75);
-  const busBench = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 0.45), new THREE.MeshStandardMaterial({ color: '#5b6472', roughness: 0.6 }));
-  busBench.position.set(-34.5, 0.5, 7.15);
+  // (C) x = -34.5: Thai Bus Stop Shelter (4 sturdy steel columns, bench legs, shelter tube light — zero floating roof!)
+  const busGroup = new THREE.Group();
+  const busRoof = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.14, 1.85), metalMat);
+  busRoof.position.set(-34.5, 2.55, 7.55);
+  const busFascia = new THREE.Mesh(new THREE.BoxGeometry(3.44, 0.18, 0.08), new THREE.MeshStandardMaterial({ color: '#1d4ed8', roughness: 0.45 }));
+  busFascia.position.set(-34.5, 2.52, 8.48);
+  const busBack = new THREE.Mesh(new THREE.BoxGeometry(3.1, 2.2, 0.12), new THREE.MeshStandardMaterial({ color: '#2b3340', roughness: 0.72 }));
+  busBack.position.set(-34.5, 1.38, 6.72);
+  // 4 steel support columns connecting ground cleanly to roof
+  [-36.05, -32.95].forEach((bx) => {
+    [6.72, 8.38].forEach((bz) => {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 2.55, 8), metalMat);
+      col.position.set(bx, 1.275, bz);
+      busGroup.add(col);
+    });
+  });
+  const busBench = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.1, 0.48), new THREE.MeshStandardMaterial({ color: '#64748b', roughness: 0.55 }));
+  busBench.position.set(-34.5, 0.48, 7.15);
+  [-35.4, -33.6].forEach((lx) => {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.46, 0.36), metalMat);
+    leg.position.set(lx, 0.23, 7.15);
+    busGroup.add(leg);
+  });
+  // Shelter fluorescent tube + soft glow halo
+  const busTube = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.05, 0.1), new THREE.MeshBasicMaterial({ color: '#e2f1ff' }));
+  busTube.position.set(-34.5, 2.46, 7.55);
+  const busHalo = createLightHaloSprite('#cfe8ff', 1.8, 0.32);
+  busHalo.position.set(-34.5, 2.4, 7.55);
   const busPost = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.6, 0.08), metalMat);
-  busPost.position.set(-32.4, 1.3, 8.2);
+  busPost.position.set(-32.2, 1.3, 8.2);
   const busSignTex = createBusStopSignTexture();
   const busSign = new THREE.Mesh(
     new THREE.BoxGeometry(0.75, 1.1, 0.05),
@@ -537,22 +591,41 @@ export function buildDorm3DExterior(
       map: busSignTex,
       emissive: '#ffffff',
       emissiveMap: busSignTex,
-      emissiveIntensity: 0.42,
+      emissiveIntensity: 0.48,
       roughness: 0.55,
     })
   );
-  busSign.position.set(-32.4, 2.25, 8.24);
-  const busGroup = new THREE.Group();
-  busGroup.add(busRoof, busBack, busBench, busPost, busSign);
+  busSign.position.set(-32.2, 2.25, 8.24);
+  busGroup.add(busRoof, busFascia, busBack, busBench, busTube, busHalo, busPost, busSign);
   tagInteract(busGroup, 'bus_stop');
   grp.add(busGroup);
-  collider.addBox('bus_stop_col', -34.5, 1.1, 7.0, 3.1, 2.2, 0.9, false, true);
+  collider.addBox('bus_stop_col', -34.5, 1.1, 7.0, 3.2, 2.2, 0.9, false, true);
 
-  // (D) x = -42.0 (table -39.8): Thai Noodle Cart (รถเข็นบะหมี่เกี๊ยวหมูแดง)
-  const cartBody = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.92, 0.88), new THREE.MeshStandardMaterial({ color: '#8f2424', roughness: 0.6 }));
-  cartBody.position.set(-42.0, 0.56, 7.2);
-  const cartTop = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.08, 0.92), new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.6, roughness: 0.25 }));
+  // (D) x = -42.0 (table -39.8): Detailed Thai Noodle Cart (wheels, umbrella pole, table legs, hanging bulb!)
+  const noodleGroup = new THREE.Group();
+  const cartBody = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.78, 0.88), new THREE.MeshStandardMaterial({ color: '#8f2424', roughness: 0.58 }));
+  cartBody.position.set(-42.0, 0.64, 7.2);
+  const cartTop = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.08, 0.94), new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.65, roughness: 0.25 }));
   cartTop.position.set(-42.0, 1.06, 7.2);
+  // 2 spoked steel pushcart wheels + front kick-stand legs + side push handle
+  [-42.75, -41.25].forEach((wx) => {
+    const tire = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.04, 8, 16), new THREE.MeshStandardMaterial({ color: '#14171f', roughness: 0.85 }));
+    tire.position.set(wx, 0.26, 7.66);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.08, 8), metalMat);
+    hub.rotation.x = Math.PI * 0.5;
+    hub.position.set(wx, 0.26, 7.66);
+    noodleGroup.add(tire, hub);
+  });
+  [-42.9, -41.1].forEach((lx) => {
+    const stand = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.26, 0.06), metalMat);
+    stand.position.set(lx, 0.13, 6.84);
+    noodleGroup.add(stand);
+  });
+  const pushHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.82, 8), metalMat);
+  pushHandle.rotation.x = Math.PI * 0.5;
+  pushHandle.position.set(-43.22, 0.98, 7.2);
+  noodleGroup.add(pushHandle);
+
   const cartCabTop = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.05, 0.72), new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.6, roughness: 0.25 }));
   cartCabTop.position.set(-42.45, 1.78, 7.2);
   const cartGlass = new THREE.Mesh(
@@ -575,8 +648,15 @@ export function buildDorm3DExterior(
     new THREE.MeshStandardMaterial({ color: '#e2e8f0', metalness: 0.7, roughness: 0.22 })
   );
   soupPot.position.set(-41.35, 1.28, 7.2);
-  const umbrella = new THREE.Mesh(new THREE.ConeGeometry(1.65, 0.55, 8), new THREE.MeshStandardMaterial({ color: '#9e2a2b', roughness: 0.75 }));
-  umbrella.position.set(-42.0, 2.85, 7.2);
+  // Center umbrella steel pole + canopy + hanging warm bulb & halo
+  const umbPole = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 1.82, 8), metalMat);
+  umbPole.position.set(-42.0, 1.96, 7.2);
+  const umbrella = new THREE.Mesh(new THREE.ConeGeometry(1.68, 0.55, 8), new THREE.MeshStandardMaterial({ color: '#9e2a2b', roughness: 0.75 }));
+  umbrella.position.set(-42.0, 2.86, 7.2);
+  const nBulb = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), new THREE.MeshBasicMaterial({ color: '#ffe29a' }));
+  nBulb.position.set(-41.65, 2.38, 7.2);
+  const nHalo = createLightHaloSprite('#ffd480', 1.45, 0.38);
+  nHalo.position.set(-41.65, 2.38, 7.2);
   const noodleSignTex = createNoodleCartSignTexture();
   const noodleSign = new THREE.Mesh(
     new THREE.BoxGeometry(2.05, 0.64, 0.05),
@@ -591,8 +671,14 @@ export function buildDorm3DExterior(
   noodleSign.position.set(-42.0, 2.32, 7.9);
   const noodleTable = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.06, 0.85), new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.5 }));
   noodleTable.position.set(-39.8, 0.68, 7.2);
-  const noodleGroup = new THREE.Group();
-  noodleGroup.add(cartBody, cartTop, cartCabTop, cartGlass, soupPot, umbrella, noodleSign, noodleTable);
+  [-40.32, -39.28].forEach((tx) => {
+    [6.84, 7.56].forEach((tz) => {
+      const tLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.68, 6), metalMat);
+      tLeg.position.set(tx, 0.34, tz);
+      noodleGroup.add(tLeg);
+    });
+  });
+  noodleGroup.add(cartBody, cartTop, cartCabTop, cartGlass, soupPot, umbPole, umbrella, nBulb, nHalo, noodleSign, noodleTable);
   [-40.3, -39.3].forEach((stX) => {
     const nStool = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.42, 10), new THREE.MeshStandardMaterial({ color: '#b91c1c', roughness: 0.45 }));
     nStool.position.set(stX, 0.21, 7.8);
@@ -613,6 +699,8 @@ export function buildDorm3DExterior(
     floor: 0,
     flickerSeed: 2.8,
     corridorBreakerAffected: false,
+    haloSprite: nHalo,
+    haloBaseOpacity: 0.38,
   });
 
   // (E) x = -51.5: Walk-In 24-Seven Convenience Store (exact 2.5D X = -51.5!)

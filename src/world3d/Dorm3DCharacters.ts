@@ -632,43 +632,58 @@ export function createStyled3DHuman(preset: Dorm3DCharPreset): Human3DRig {
   }
   body.add(head);
 
-  // Smooth Jointed Arms nestled cleanly at shoulder edge
+  // Smooth Jointed Arms (upper arm -> elbow pivot -> forearm + hand) for natural seated & idle poses
   const makeArm = (zOff: number) => {
     const arm = new THREE.Group();
     arm.position.set(0, 1.28, zOff);
-    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.054, 0.18, 6, 10), sleeveMat);
-    upper.position.y = -0.11;
+    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.054, 0.16, 6, 10), sleeveMat);
+    upper.position.y = -0.1;
     upper.castShadow = true;
-    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.17, 6, 10), skinMat);
-    fore.position.y = -0.31;
+    const elbow = new THREE.Group();
+    elbow.position.set(0, -0.21, 0);
+    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.16, 6, 10), skinMat);
+    fore.position.y = -0.1;
     fore.castShadow = true;
     const hand = new THREE.Mesh(new THREE.SphereGeometry(0.044, 10, 8), skinMat);
-    hand.position.y = -0.43;
-    arm.add(upper, fore, hand);
-    return arm;
+    hand.position.y = -0.22;
+    elbow.add(fore, hand);
+    arm.add(upper, elbow);
+    return { arm, elbow };
   };
-  const armL = makeArm(-0.2);
-  const armR = makeArm(0.2);
+  const leftArm = makeArm(-0.2);
+  const rightArm = makeArm(0.2);
+  const armL = leftArm.arm;
+  const armR = rightArm.arm;
+  root.userData.elbows = [leftArm.elbow, rightArm.elbow];
   const handAnchor = new THREE.Group();
-  handAnchor.position.set(0.12, -0.38, 0);
-  armR.add(handAnchor);
+  handAnchor.position.set(0.12, -0.18, 0);
+  rightArm.elbow.add(handAnchor);
   body.add(armL, armR);
 
-  // Smooth Legs + Shoes
+  // Smooth Knee-Jointed Legs (thigh -> knee pivot -> shin + shoe) so seated NPCs bend knees naturally!
   const makeLeg = (zOff: number) => {
     const leg = new THREE.Group();
     leg.position.set(0, 0.74, zOff);
-    const pant = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.48, 6, 12), pantsMat);
-    pant.position.y = -0.31;
-    pant.castShadow = true;
-    const shoe = new THREE.Mesh(new THREE.CapsuleGeometry(0.058, 0.11, 6, 10), shoeMat);
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.24, 6, 12), pantsMat);
+    thigh.position.y = -0.17;
+    thigh.castShadow = true;
+    const knee = new THREE.Group();
+    knee.position.set(0, -0.34, 0);
+    const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.24, 6, 12), pantsMat);
+    shin.position.y = -0.16;
+    shin.castShadow = true;
+    const shoe = new THREE.Mesh(new THREE.CapsuleGeometry(0.056, 0.11, 6, 10), shoeMat);
     shoe.rotation.z = Math.PI * 0.5;
-    shoe.position.set(0.035, -0.66, 0);
-    leg.add(pant, shoe);
-    return leg;
+    shoe.position.set(0.038, -0.33, 0);
+    knee.add(shin, shoe);
+    leg.add(thigh, knee);
+    return { leg, knee };
   };
-  const legL = makeLeg(-0.088);
-  const legR = makeLeg(0.088);
+  const leftLeg = makeLeg(-0.088);
+  const rightLeg = makeLeg(0.088);
+  const legL = leftLeg.leg;
+  const legR = rightLeg.leg;
+  root.userData.knees = [leftLeg.knee, rightLeg.knee];
   body.add(legL, legR);
 
   return { root, body, head, armL, armR, legL, legR, handAnchor };

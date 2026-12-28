@@ -77,13 +77,30 @@ function makeNpcRig(
   return rig;
 }
 
-function poseSeated(rig: Human3DRig, clock: number): void {
-  rig.body.position.y = Math.sin(clock * 2.1) * 0.008;
-  rig.legL.rotation.z = 1.22;
-  rig.legR.rotation.z = 1.22;
-  rig.armL.rotation.z = 0.42;
-  rig.armR.rotation.z = 0.42;
-  rig.head.rotation.y = Math.sin(clock * 0.9) * 0.14;
+function poseSeated(rig: Human3DRig, clock: number, seed = 0, leanForward = false): void {
+  const t = clock + seed * 1.7;
+  rig.body.position.y = Math.sin(t * 1.9) * 0.006;
+  rig.body.rotation.z = leanForward ? -0.1 : 0.05; // lean forward at table, relax back on bench
+  // Slight natural asymmetry between left & right legs + bent knees
+  rig.legL.rotation.z = 1.48;
+  rig.legR.rotation.z = 1.38;
+  rig.legL.rotation.y = 0.06;
+  rig.legR.rotation.y = -0.06;
+  const knees = rig.root.userData.knees as THREE.Group[] | undefined;
+  if (knees) {
+    knees[0].rotation.z = -1.44;
+    knees[1].rotation.z = -1.32;
+  }
+  // Relaxed arms with bent elbows resting on lap or table
+  rig.armL.rotation.z = leanForward ? 0.45 : 0.16;
+  rig.armR.rotation.z = leanForward ? 0.52 + Math.sin(t * 1.6) * 0.08 : 0.22;
+  const elbows = rig.root.userData.elbows as THREE.Group[] | undefined;
+  if (elbows) {
+    elbows[0].rotation.z = leanForward ? 0.95 : 1.05;
+    elbows[1].rotation.z = leanForward ? 1.05 + Math.sin(t * 1.6) * 0.12 : 0.92;
+  }
+  rig.head.rotation.y = Math.sin(t * 0.75) * 0.18;
+  rig.head.rotation.z = leanForward ? -0.08 : Math.sin(t * 0.5) * 0.04;
 }
 
 /**
@@ -442,9 +459,9 @@ export function animateDorm3DLife(
   const noodleOpen = hour >= 17.0 || hour < 2.0;
   life.noodleChefRig.root.visible = noodleOpen;
   if (noodleOpen) animateHuman3DRig(life.noodleChefRig, clock, false, 1, false, 0, false);
-  life.noodleSeatedRigs.forEach((r) => {
+  life.noodleSeatedRigs.forEach((r, idx) => {
     r.root.visible = noodleOpen;
-    if (noodleOpen) poseSeated(r, clock);
+    if (noodleOpen) poseSeated(r, clock, idx + 1, true);
   });
 
   const marketOpen = hour >= 5.5 && hour < 20.5;
@@ -452,12 +469,12 @@ export function animateDorm3DLife(
   if (marketOpen) animateHuman3DRig(life.vendorRig, clock, false, 1, false, 0, false);
 
   const isaanOpen = hour >= 16.5 || hour < 1.5;
-  life.workerSeatedRigs.forEach((r) => {
+  life.workerSeatedRigs.forEach((r, idx) => {
     r.root.visible = isaanOpen;
-    if (isaanOpen) poseSeated(r, clock);
+    if (isaanOpen) poseSeated(r, clock, idx + 4, true);
   });
 
-  life.busSeatedRigs.forEach((r) => poseSeated(r, clock));
+  life.busSeatedRigs.forEach((r, idx) => poseSeated(r, clock, idx + 8, false));
   animateHuman3DRig(life.winMotoRig, clock, false, 1, false, 0, false);
   animateHuman3DRig(life.policeRig, clock, false, 1, false, 0, false);
   animateHuman3DRig(life.laundryRig, clock, false, 1, false, 0, false);

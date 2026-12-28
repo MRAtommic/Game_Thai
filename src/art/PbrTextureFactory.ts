@@ -231,37 +231,47 @@ function generateSurfaceData(kind: PbrSurfaceKind): { albedo: HTMLCanvasElement;
       }
     }
   } else if (kind === 'asphalt_wet') {
-    ctx.fillStyle = '#3f4754';
+    ctx.fillStyle = '#3b424e';
     ctx.fillRect(0, 0, size, size);
-    for (let i = 0; i < 6000; i++) {
-      ctx.fillStyle = rand() > 0.45 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.16)';
+    // Natural longitudinal tire-track wear & organic wet sheen (zero polka-dot circles!)
+    for (let y = 0; y < size; y++) {
+      const laneWear = Math.sin((y / size) * Math.PI * 4) * 0.5 + 0.5;
+      const bandAlpha = 0.06 + laneWear * 0.08;
+      ctx.fillStyle = `rgba(18, 24, 34, ${bandAlpha.toFixed(3)})`;
+      ctx.fillRect(0, y, size, 1);
+    }
+    for (let i = 0; i < 9000; i++) {
+      ctx.fillStyle = rand() > 0.45 ? 'rgba(255,255,255,0.075)' : 'rgba(0,0,0,0.16)';
       ctx.fillRect(rand() * size, rand() * size, 2, 2);
     }
-    // Wet puddle patches (darker + shiny reflections)
-    const puddles: { x: number; y: number; r: number }[] = [];
-    for (let p = 0; p < 6; p++) {
-      const px = 60 + rand() * (size - 120);
-      const py = 60 + rand() * (size - 120);
-      const pr = 40 + rand() * 65;
-      puddles.push({ x: px, y: py, r: pr });
-      const pg = ctx.createRadialGradient(px, py, pr * 0.2, px, py, pr);
-      pg.addColorStop(0, 'rgba(22, 30, 44, 0.45)');
-      pg.addColorStop(1, 'rgba(22, 30, 44, 0)');
-      ctx.fillStyle = pg;
+    // Subtle tar repair cracks along asphalt
+    ctx.strokeStyle = 'rgba(14, 18, 24, 0.42)';
+    ctx.lineWidth = 2;
+    for (let c = 0; c < 4; c++) {
+      let cx = rand() * size;
+      let cy = rand() * size;
       ctx.beginPath();
-      ctx.arc(px, py, pr, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(cx, cy);
+      for (let s = 0; s < 8; s++) {
+        cx += 18 + rand() * 32;
+        cy += (rand() - 0.5) * 26;
+        ctx.lineTo(cx, cy);
+      }
+      ctx.stroke();
     }
     for (let y = 0; y < size; y++) {
+      const ny = (y / size) * Math.PI * 2;
       for (let x = 0; x < size; x++) {
+        const nx = (x / size) * Math.PI * 2;
         const idx = y * size + x;
-        let inPuddle = 0;
-        for (const p of puddles) {
-          const dist = Math.hypot(x - p.x, y - p.y);
-          if (dist < p.r) inPuddle = Math.max(inPuddle, 1 - dist / p.r);
-        }
-        height[idx] = inPuddle > 0.2 ? 0.5 : 0.45 + (rand() - 0.5) * 0.28;
-        rough[idx] = inPuddle > 0.2 ? 0.16 : 0.7 + (rand() - 0.5) * 0.12;
+        // Smooth organic dampness waves (tileable with zero circular spots)
+        const wetWave =
+          0.5 +
+          0.25 * Math.sin(nx * 2 + Math.sin(ny * 2)) +
+          0.15 * Math.cos(ny * 3 - nx) +
+          0.1 * Math.sin(nx * 4 + ny * 2);
+        height[idx] = 0.46 + (rand() - 0.5) * 0.22;
+        rough[idx] = Math.max(0.26, Math.min(0.84, 0.78 - wetWave * 0.44 + (rand() - 0.5) * 0.08));
       }
     }
   } else if (kind === 'wood_old' || kind === 'wood_dark') {
