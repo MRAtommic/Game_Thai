@@ -612,8 +612,8 @@ export function animateIsaanHuman(
     return;
   }
   if (mode === 'pedal') {
-    rig.body.position.y = -0.26;
-    rig.body.rotation.x = 0.24;
+    rig.body.position.y = -0.06;
+    rig.body.rotation.x = 0.22;
     const p = t * 9.5;
     rig.leftLeg.rotation.x = -1.15 + Math.sin(p) * 0.42;
     rig.leftShin.rotation.x = 1.12 - Math.cos(p) * 0.35;
@@ -914,23 +914,23 @@ export function create3DBicycleRig(frameColor = '#2d6e54'): Bicycle3DRig {
   downTube.rotation.x = 1.08;
   root.add(downTube);
 
-  const seatTube = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.62, 8), frameMat);
-  seatTube.position.set(0, 0.68, -0.22);
-  seatTube.rotation.x = -0.22;
+  const seatTube = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.52, 8), frameMat);
+  seatTube.position.set(0, 0.56, -0.18);
+  seatTube.rotation.x = -0.18;
   root.add(seatTube);
 
-  const rearStay = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.64, 6), frameMat);
-  rearStay.position.set(0, 0.54, -0.4);
+  const rearStay = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.6, 6), frameMat);
+  rearStay.position.set(0, 0.5, -0.38);
   rearStay.rotation.x = 0.72;
   root.add(rearStay);
 
-  // Saddle & rear carrier
-  const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.26), seatMat);
-  saddle.position.set(0, 0.99, -0.28);
+  // Saddle & rear carrier seated accurately under rider's hips
+  const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.26), seatMat);
+  saddle.position.set(0, 0.8, -0.18);
   root.add(saddle);
 
-  const rack = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.03, 0.42), chromeMat);
-  rack.position.set(0, 0.74, -0.58);
+  const rack = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.03, 0.4), chromeMat);
+  rack.position.set(0, 0.68, -0.56);
   root.add(rack);
 
   // Steering column + handlebar + front wicker basket

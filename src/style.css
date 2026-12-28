@@ -1056,6 +1056,8 @@ body,
   font-size: 0.9rem;
   color: #b91c1c;
   min-width: 22px;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .chapter-row-title {
@@ -1492,12 +1494,13 @@ body,
     display: none;
   }
   #title-screen {
-    align-items: center;
-    padding: 10px 16px;
+    align-items: flex-start;
+    overflow-y: auto;
+    padding: 8px 14px;
   }
   .title-layout {
     grid-template-columns: 1fr;
-    gap: 10px;
+    gap: 6px;
     max-width: 100%;
     margin: 0;
   }
@@ -1505,25 +1508,25 @@ body,
     display: none;
   }
   .title-eyebrow {
-    font-size: 0.62rem;
-    margin-bottom: 2px;
+    font-size: 0.58rem;
+    margin-bottom: 1px;
   }
   .title-main {
-    font-size: 1.55rem;
+    font-size: 1.28rem;
     line-height: 1.05;
   }
   .title-sub {
-    font-size: 0.62rem;
-    margin: 2px 0 8px;
+    font-size: 0.58rem;
+    margin: 1px 0 6px;
   }
   .chapter-menu {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
+    gap: 5px;
     border-top: none;
   }
   .chapter-row {
-    padding: 6px 8px;
+    padding: 4px 8px;
     border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: 4px;
     gap: 6px;
@@ -1533,34 +1536,47 @@ body,
     min-width: 0;
   }
   .chapter-num {
-    font-size: 0.78rem;
+    font-size: 0.72rem;
     min-width: 18px;
+    width: auto;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .chapter-mode-stack {
+    gap: 3px;
+  }
+  .chapter-mode-group {
+    gap: 4px;
+  }
+  .mode-tag {
+    font-size: 0.6rem;
+    padding: 2px 5px;
   }
   .chapter-row-title {
-    font-size: 0.82rem;
+    font-size: 0.78rem;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .chapter-row-sub {
-    font-size: 0.64rem;
+    font-size: 0.6rem;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .menu-start-btn {
-    min-height: 36px;
-    padding: 4px 10px;
-    font-size: 0.74rem;
+    min-height: 28px;
+    padding: 2px 8px;
+    font-size: 0.68rem;
     white-space: nowrap;
   }
   .title-footer-links {
-    margin-top: 8px;
+    margin-top: 6px;
     gap: 14px;
   }
   .menu-link-btn {
-    min-height: 34px;
-    font-size: 0.72rem;
+    min-height: 28px;
+    font-size: 0.7rem;
   }
   .title-tag {
     margin-bottom: 6px;
@@ -3145,6 +3161,59 @@ body.mode-3d #touch-interact.has-target {
   body.mode-3d .inv-slot {
     min-width: 38px;
     height: 38px;
+  }
+}
+
+@media (max-height: 540px) and (max-width: 720px) {
+  body.mode-3d .touch-joystick-3d {
+    width: 86px;
+    height: 86px;
+  }
+
+  body.mode-3d .touch-joystick-knob {
+    width: 36px;
+    height: 36px;
+  }
+
+  body.mode-3d .touch-actions {
+    gap: 5px;
+  }
+
+  body.mode-3d .touch-stair-row {
+    gap: 4px;
+  }
+
+  body.mode-3d .touch-stair-row .touch-util {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+  }
+
+  body.mode-3d .touch-stair-row .touch-shoot {
+    height: 36px;
+    min-width: 44px;
+    padding: 0 7px;
+    font-size: 0.68rem;
+  }
+
+  body.mode-3d #touch-interact {
+    width: 52px;
+    min-width: 52px;
+    height: 52px;
+    font-size: 0.72rem;
+  }
+
+  body.mode-3d #inventory-bar {
+    max-width: calc(100vw - 320px);
+    padding: 2px 4px;
+    gap: 3px;
+    left: 24%;
+    transform: translateX(-50%);
+  }
+
+  body.mode-3d .inv-slot {
+    min-width: 34px;
+    height: 34px;
   }
 }
 

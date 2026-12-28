@@ -907,10 +907,10 @@ export function createIsaanParticleSystems(): IsaanParticleSystemsRefs {
       emberMat.uniforms.uTime.value = clock;
       mistMat.uniforms.uTime.value = clock;
 
-      fireflyMat.uniforms.uOpacity.value = isNight ? 0.92 : isDusk ? 0.62 : 0.08;
-      moteMat.uniforms.uOpacity.value = isNight ? 0.22 : isDusk ? 0.46 : 0.36;
-      emberMat.uniforms.uOpacity.value = isNight ? 0.78 : isDusk ? 0.62 : 0.2;
-      mistMat.uniforms.uOpacity.value = isNight ? 0.22 : isDusk ? 0.12 : 0.03;
+      fireflyMat.uniforms.uOpacity.value = isNight ? 0.85 : isDusk ? 0.48 : 0.0;
+      moteMat.uniforms.uOpacity.value = isNight ? 0.14 : isDusk ? 0.24 : 0.08;
+      emberMat.uniforms.uOpacity.value = isNight ? 0.65 : isDusk ? 0.32 : 0.0;
+      mistMat.uniforms.uOpacity.value = isNight ? 0.2 : isDusk ? 0.1 : 0.0;
     },
   };
 }

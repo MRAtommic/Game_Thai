@@ -547,7 +547,10 @@ export class Isaan3DWorld {
     this.mountedBike.root.visible = isRidingBike && !isFirstPerson;
     this.fpBikeBars.visible = isRidingBike && isFirstPerson;
     if (isRidingBike) {
-      this.mountedBike.root.position.set(playerPos.x, playerPos.y, playerPos.z);
+      // Shift mounted bicycle slightly forward along facing so rider sits squarely on the saddle
+      const fwdX = -Math.sin(playerYaw) * 0.16;
+      const fwdZ = -Math.cos(playerYaw) * 0.16;
+      this.mountedBike.root.position.set(playerPos.x + fwdX, playerPos.y, playerPos.z + fwdZ);
       this.mountedBike.root.rotation.y = playerYaw + Math.PI;
       this.mountedBike.frontWheel.rotation.x += bikeSpeed * dt * 2.8;
       this.mountedBike.rearWheel.rotation.x += bikeSpeed * dt * 2.8;

@@ -274,7 +274,7 @@ export class Isaan3DEngine extends BaseChapterEngine {
       setTouchButtonIcon(this.touchFlashlight, 'flashlight', undefined, this.state.flashlightOn);
       this.touchBike?.classList.toggle('active', this.state.ridingBike);
       this.touchCrouch3d.classList.toggle('active', this.isCrouching);
-      this.touchInteract.textContent = 'E';
+      this.touchInteract.textContent = 'สำรวจ';
     } else {
       this.touchFlashlight.classList.add('hidden');
       this.touchBike?.classList.add('hidden');
@@ -642,7 +642,11 @@ export class Isaan3DEngine extends BaseChapterEngine {
     this.touchBike?.classList.add('active');
     this.touchCrouch3d.classList.remove('active');
     this.sound.playBicycleBell();
-    this.showToast('ขึ้นปั่นจักรยาน 3D แล้ว! (กด [B] เพื่อลง)');
+    this.showToast(
+      isTouchControlViewport()
+        ? 'ขึ้นปั่นจักรยาน 3D แล้ว! แตะปุ่มจักรยานเพื่อลง'
+        : 'ขึ้นปั่นจักรยาน 3D แล้ว! (กด [B] เพื่อลง)'
+    );
   }
 
   private take3DPhotoEvidence(): void {
@@ -1251,7 +1255,7 @@ export class Isaan3DEngine extends BaseChapterEngine {
     this.hudSanityVal.textContent = `${Math.round(this.state.sanity)}%`;
     this.hudSanityFill.style.width = `${Math.max(0, Math.min(100, this.state.sanity))}%`;
 
-    const bikeTag = this.state.ridingBike ? ' • ปั่นจักรยาน [B]' : '';
+    const bikeTag = this.state.ridingBike && !isTouchControlViewport() ? ' • ปั่นจักรยาน [B]' : '';
     const objective = this.huntMode
       ? `โหมดล่ากระสือ 3D — ระลอก ${this.huntWave}/5 (กระสุน ${this.state.ammo} นัด • กด [G] ยิง)`
       : !this.state.flags.talkedMomIntro
