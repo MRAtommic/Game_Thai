@@ -116,6 +116,7 @@ export class Isaan3DEngine extends BaseChapterEngine {
   private joyStrafe = 0;
   private joySprint = false;
   private joyTouchId: number | null = null;
+  private joyRawTouchId: number | null = null;
   private stepTimer = 0;
   private autoSaveTimer = 8;
   private rafStarted = false;
@@ -232,6 +233,7 @@ export class Isaan3DEngine extends BaseChapterEngine {
 
   private resetJoystick3d(): void {
     this.joyTouchId = null;
+    this.joyRawTouchId = null;
     this.joyForward = 0;
     this.joyStrafe = 0;
     this.joySprint = false;
@@ -303,13 +305,13 @@ export class Isaan3DEngine extends BaseChapterEngine {
       sig
     );
     this.modalClose.addEventListener('click', () => this.closeBaseModal(), sig);
-    window.addEventListener(
-      'resize',
-      () => {
-        this.syncMobileControls3d(isTouchControlViewport());
-      },
-      sig
-    );
+    const syncLayout = () => {
+      this.syncMobileControls3d(isTouchControlViewport());
+    };
+    window.addEventListener('resize', syncLayout, sig);
+    window.addEventListener('orientationchange', () => setTimeout(syncLayout, 120), sig);
+    window.visualViewport?.addEventListener('resize', syncLayout, sig);
+    window.addEventListener('reuan-touch-controls-changed', syncLayout, sig);
     window.addEventListener(
       'blur',
       () => {
@@ -388,12 +390,46 @@ export class Isaan3DEngine extends BaseChapterEngine {
       }
     };
     this.touchJoystick3d.addEventListener(
-      'touchmove',
+      'touchstart',
       (e) => {
+        if (this.joyTouchId !== null || this.joyRawTouchId !== null) return;
+        const t = e.changedTouches[0];
+        if (!t) return;
         e.preventDefault();
+        e.stopPropagation();
+        this.sound.init();
+        this.joyRawTouchId = t.identifier;
+        updateJoy(t.clientX, t.clientY);
       },
       { signal: this.ac.signal, passive: false }
     );
+    window.addEventListener(
+      'touchmove',
+      (e) => {
+        if (this.joyRawTouchId === null || this.joyTouchId !== null) return;
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const t = e.changedTouches[i];
+          if (t.identifier === this.joyRawTouchId) {
+            e.preventDefault();
+            updateJoy(t.clientX, t.clientY);
+            break;
+          }
+        }
+      },
+      { signal: this.ac.signal, passive: false }
+    );
+    const endRawJoy = (e: TouchEvent) => {
+      if (this.joyRawTouchId === null) return;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === this.joyRawTouchId) {
+          this.resetJoystick3d();
+          break;
+        }
+      }
+    };
+    window.addEventListener('touchend', endRawJoy, sig);
+    window.addEventListener('touchcancel', endRawJoy, sig);
+
     this.touchJoystick3d.addEventListener(
       'pointerdown',
       (e) => {
@@ -401,6 +437,7 @@ export class Isaan3DEngine extends BaseChapterEngine {
         e.preventDefault();
         e.stopPropagation();
         this.sound.init();
+        this.joyRawTouchId = null;
         this.joyTouchId = e.pointerId;
         try {
           this.touchJoystick3d.setPointerCapture(e.pointerId);
@@ -409,12 +446,11 @@ export class Isaan3DEngine extends BaseChapterEngine {
       },
       sig
     );
-    this.touchJoystick3d.addEventListener(
+    window.addEventListener(
       'pointermove',
       (e) => {
         if (this.joyTouchId !== e.pointerId) return;
         e.preventDefault();
-        e.stopPropagation();
         updateJoy(e.clientX, e.clientY);
       },
       sig
@@ -423,8 +459,8 @@ export class Isaan3DEngine extends BaseChapterEngine {
       if (this.joyTouchId !== e.pointerId) return;
       this.resetJoystick3d();
     };
-    this.touchJoystick3d.addEventListener('pointerup', endJoy, sig);
-    this.touchJoystick3d.addEventListener('pointercancel', endJoy, sig);
+    window.addEventListener('pointerup', endJoy, sig);
+    window.addEventListener('pointercancel', endJoy, sig);
     this.touchJoystick3d.addEventListener('lostpointercapture', endJoy, sig);
   }
 
@@ -556,6 +592,9 @@ export class Isaan3DEngine extends BaseChapterEngine {
     this.titleScreen.classList.add('hidden');
     this.hudTop.classList.remove('hidden');
     this.invBar.classList.remove('hidden');
+    this.mobileControls.classList.remove('overlay-paused');
+    this.interactPrompt.classList.remove('overlay-paused');
+    this.invBar.classList.remove('overlay-paused');
     this.syncMobileControls3d(isTouchControlViewport());
     // Position camera cleanly at eye height BEFORE the very first frame (prevents underground spawn view!)
     this.controller.step(0, this.playerPos, { forward: 0, strafe: 0, sprint: false, crouch: false });
@@ -1545,6 +1584,9 @@ export class Isaan3DEngine extends BaseChapterEngine {
       }
     }
     this.movedTouchButtons = [];
+    this.mobileControls.classList.remove('overlay-paused');
+    this.interactPrompt.classList.remove('overlay-paused');
+    this.invBar.classList.remove('overlay-paused');
     this.resetTouchControlsVisibility();
     this.controller.releasePointerLock();
     this.world.destroy();

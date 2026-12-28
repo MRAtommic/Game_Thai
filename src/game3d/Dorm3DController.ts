@@ -32,6 +32,7 @@ export class Dorm3DController {
   private lastDragX = 0;
   private lastDragY = 0;
   private lookTouchId: number | null = null;
+  private lookRawTouchId: number | null = null;
   private lastTouchX = 0;
   private lastTouchY = 0;
 
@@ -96,6 +97,7 @@ export class Dorm3DController {
   public releasePointerLock(): void {
     this.dragLooking = false;
     this.lookTouchId = null;
+    this.lookRawTouchId = null;
     if (document.pointerLockElement === this.canvas) {
       try {
         document.exitPointerLock();
@@ -122,6 +124,7 @@ export class Dorm3DController {
     const clearLookState = () => {
       this.dragLooking = false;
       this.lookTouchId = null;
+      this.lookRawTouchId = null;
     };
 
     window.addEventListener('blur', clearLookState, sig);
@@ -182,6 +185,19 @@ export class Dorm3DController {
     this.canvas.addEventListener('lostpointercapture', endCanvasTouch, sig);
 
     window.addEventListener(
+      'pointermove',
+      (e) => {
+        if (this.lookTouchId !== e.pointerId || !this.canControlLook()) return;
+        const dx = e.clientX - this.lastTouchX;
+        const dy = e.clientY - this.lastTouchY;
+        this.lastTouchX = e.clientX;
+        this.lastTouchY = e.clientY;
+        this.applyLookDelta(dx, dy, 0.0055);
+      },
+      sig
+    );
+
+    window.addEventListener(
       'pointerup',
       (e) => {
         this.dragLooking = false;
@@ -189,6 +205,55 @@ export class Dorm3DController {
       },
       sig
     );
+    window.addEventListener(
+      'pointercancel',
+      (e) => {
+        if (this.lookTouchId === e.pointerId) this.lookTouchId = null;
+      },
+      sig
+    );
+
+    // Raw TouchEvent fallback (bulletproof for iOS Safari & Android in-app WebViews!)
+    const startRawTouchLook = (e: TouchEvent) => {
+      if (!this.canControlLook() || this.lookTouchId !== null || this.lookRawTouchId !== null) return;
+      const t = e.changedTouches[0];
+      if (!t) return;
+      this.lookRawTouchId = t.identifier;
+      this.lastTouchX = t.clientX;
+      this.lastTouchY = t.clientY;
+    };
+    this.canvas.addEventListener('touchstart', startRawTouchLook, { signal: this.signal, passive: true });
+    this.touchLookZone?.addEventListener('touchstart', startRawTouchLook, { signal: this.signal, passive: true });
+    window.addEventListener(
+      'touchmove',
+      (e) => {
+        if (this.lookRawTouchId === null || this.lookTouchId !== null || !this.canControlLook()) return;
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const t = e.changedTouches[i];
+          if (t.identifier === this.lookRawTouchId) {
+            e.preventDefault();
+            const dx = t.clientX - this.lastTouchX;
+            const dy = t.clientY - this.lastTouchY;
+            this.lastTouchX = t.clientX;
+            this.lastTouchY = t.clientY;
+            this.applyLookDelta(dx, dy, 0.0055);
+            break;
+          }
+        }
+      },
+      { signal: this.signal, passive: false }
+    );
+    const endRawTouchLook = (e: TouchEvent) => {
+      if (this.lookRawTouchId === null) return;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === this.lookRawTouchId) {
+          this.lookRawTouchId = null;
+          break;
+        }
+      }
+    };
+    window.addEventListener('touchend', endRawTouchLook, sig);
+    window.addEventListener('touchcancel', endRawTouchLook, sig);
 
     window.addEventListener(
       'mousemove',
@@ -278,6 +343,7 @@ export class Dorm3DController {
     if (!this.canControlLook()) {
       this.dragLooking = false;
       this.lookTouchId = null;
+      this.lookRawTouchId = null;
     }
 
     // Smooth acceleration & grounded deceleration inertia

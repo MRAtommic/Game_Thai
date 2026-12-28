@@ -3011,7 +3011,7 @@ body.mode-3d .hud-nav-row {
 }
 
 body.mode-3d #mobile-controls {
-  bottom: max(12px, env(safe-area-inset-bottom));
+  bottom: max(18px, calc(env(safe-area-inset-bottom) + 12px));
   align-items: flex-end;
 }
 

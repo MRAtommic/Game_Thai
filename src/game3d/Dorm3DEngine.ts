@@ -89,6 +89,7 @@ export class Dorm3DEngine extends BaseChapterEngine {
   private joyStrafe = 0;
   private joySprint = false;
   private joyTouchId: number | null = null;
+  private joyRawTouchId: number | null = null;
   private stepTimer = 0;
   private weatherTimer = 60;
   private autoSaveTimer = 6;
@@ -263,6 +264,7 @@ export class Dorm3DEngine extends BaseChapterEngine {
 
   private resetJoystick3d(): void {
     this.joyTouchId = null;
+    this.joyRawTouchId = null;
     this.joyForward = 0;
     this.joyStrafe = 0;
     this.joySprint = false;
@@ -286,6 +288,9 @@ export class Dorm3DEngine extends BaseChapterEngine {
     document.getElementById('btn-zoom')?.classList.add('hidden');
 
     this.controller.syncModeUi();
+    this.mobileControls.classList.remove('overlay-paused');
+    this.interactPrompt.classList.remove('overlay-paused');
+    this.invBar.classList.remove('overlay-paused');
     this.syncMobileControls3d(isTouchControlViewport());
 
     this.running = true;
@@ -308,6 +313,9 @@ export class Dorm3DEngine extends BaseChapterEngine {
     }
     this.cleanupEngineBase();
     this.resetTouchControlsVisibility();
+    this.mobileControls.classList.remove('overlay-paused');
+    this.interactPrompt.classList.remove('overlay-paused');
+    this.invBar.classList.remove('overlay-paused');
     this.crosshairEl.classList.add('hidden');
     this.touchLookZone.classList.add('hidden');
     this.touchJoystick3d.classList.add('hidden');
@@ -364,6 +372,9 @@ export class Dorm3DEngine extends BaseChapterEngine {
       this.renderInventory();
     };
     window.addEventListener('resize', handleResize, sig);
+    window.addEventListener('orientationchange', () => setTimeout(handleResize, 120), sig);
+    window.visualViewport?.addEventListener('resize', handleResize, sig);
+    window.addEventListener('reuan-touch-controls-changed', handleResize, sig);
     window.addEventListener('blur', () => {
       this.codes.clear();
       this.resetJoystick3d();
@@ -542,18 +553,53 @@ export class Dorm3DEngine extends BaseChapterEngine {
       }
     };
     this.touchJoystick3d.addEventListener(
-      'touchmove',
+      'touchstart',
       (ev) => {
+        if (this.joyTouchId !== null || this.joyRawTouchId !== null) return;
+        const t = ev.changedTouches[0];
+        if (!t) return;
         ev.preventDefault();
+        ev.stopPropagation();
+        this.sound.init();
+        this.joyRawTouchId = t.identifier;
+        updateJoystick(t.clientX, t.clientY);
       },
       { signal: this.ac.signal, passive: false }
     );
+    window.addEventListener(
+      'touchmove',
+      (ev) => {
+        if (this.joyRawTouchId === null || this.joyTouchId !== null) return;
+        for (let i = 0; i < ev.changedTouches.length; i++) {
+          const t = ev.changedTouches[i];
+          if (t.identifier === this.joyRawTouchId) {
+            ev.preventDefault();
+            updateJoystick(t.clientX, t.clientY);
+            break;
+          }
+        }
+      },
+      { signal: this.ac.signal, passive: false }
+    );
+    const endRawJoy = (ev: TouchEvent) => {
+      if (this.joyRawTouchId === null) return;
+      for (let i = 0; i < ev.changedTouches.length; i++) {
+        if (ev.changedTouches[i].identifier === this.joyRawTouchId) {
+          this.resetJoystick3d();
+          break;
+        }
+      }
+    };
+    window.addEventListener('touchend', endRawJoy, sig);
+    window.addEventListener('touchcancel', endRawJoy, sig);
+
     this.touchJoystick3d.addEventListener(
       'pointerdown',
       (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
         this.sound.init();
+        this.joyRawTouchId = null;
         this.joyTouchId = ev.pointerId;
         updateJoystick(ev.clientX, ev.clientY);
         try {
@@ -562,12 +608,11 @@ export class Dorm3DEngine extends BaseChapterEngine {
       },
       sig
     );
-    this.touchJoystick3d.addEventListener(
+    window.addEventListener(
       'pointermove',
       (ev) => {
         if (this.joyTouchId !== ev.pointerId) return;
         ev.preventDefault();
-        ev.stopPropagation();
         updateJoystick(ev.clientX, ev.clientY);
       },
       sig
@@ -576,8 +621,8 @@ export class Dorm3DEngine extends BaseChapterEngine {
       if (this.joyTouchId !== ev.pointerId) return;
       this.resetJoystick3d();
     };
-    this.touchJoystick3d.addEventListener('pointerup', endJoy, sig);
-    this.touchJoystick3d.addEventListener('pointercancel', endJoy, sig);
+    window.addEventListener('pointerup', endJoy, sig);
+    window.addEventListener('pointercancel', endJoy, sig);
     this.touchJoystick3d.addEventListener('lostpointercapture', endJoy, sig);
   }
 

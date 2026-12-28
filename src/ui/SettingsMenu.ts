@@ -2,7 +2,13 @@ import { AudioVolumeSettings, getAudioVolumes, setAudioVolumes } from '../audio/
 import type { SoundEngine } from '../audio/SoundEngine';
 import { isVoiceMuted, setVoiceMuted } from '../audio/VoiceActor';
 import { getSubtitleSize, setSubtitleSize, SubtitleSize } from './DialogueEnhancer';
-import { isDetectiveModeEnabled, setDetectiveModeEnabled } from '../game/SharedGameUtils';
+import {
+  getTouchControlsPref,
+  isDetectiveModeEnabled,
+  setDetectiveModeEnabled,
+  setTouchControlsPref,
+  TouchControlsPref,
+} from '../game/SharedGameUtils';
 
 const UI_TRANS_KEY = 'reuan_chan_ui_transparent';
 const QUALITY_KEY = 'reuan_chan_graphics_quality';
@@ -137,6 +143,7 @@ export function bindSettingsMenu(sound?: SoundEngine, onExitToMenu?: () => void)
   const syncStates = () => {
     markSegmented('seg-quality', getGraphicsQuality());
     markSegmented('seg-ui-trans', document.body.classList.contains('ui-transparent') ? '1' : '0');
+    markSegmented('seg-touch-ui', getTouchControlsPref());
     markSegmented('seg-subtitle', getSubtitleSize());
     markSegmented('seg-dialect', getDialectMode());
     markSegmented('seg-detective', isDetectiveModeEnabled() ? '1' : '0');
@@ -210,6 +217,15 @@ export function bindSettingsMenu(sound?: SoundEngine, onExitToMenu?: () => void)
     if (!btn) return;
     setUiTransparent(btn.dataset.val === '1');
     syncStates();
+  });
+
+  document.getElementById('seg-touch-ui')?.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.seg-btn');
+    const val = btn?.dataset.val;
+    if (val === 'auto' || val === 'on' || val === 'off') {
+      setTouchControlsPref(val as TouchControlsPref);
+      syncStates();
+    }
   });
 
   document.getElementById('seg-subtitle')?.addEventListener('click', (e) => {

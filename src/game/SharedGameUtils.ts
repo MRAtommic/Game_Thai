@@ -11,9 +11,69 @@ export function stripAllUiEmoji(text: string): string {
   return text.replace(ANY_EMOJI_RE, '').replace(/\s{2,}/g, ' ').trim();
 }
 
-/** Return true on touchscreens or narrow mobile viewports that need on-screen controls. */
+const TOUCH_UI_PREF_KEY = 'reuan_chan_touch_controls_v1';
+export type TouchControlsPref = 'auto' | 'on' | 'off';
+
+let sawRuntimeTouchInput = false;
+let touchWatchInstalled = false;
+
+function ensureTouchWatchInstalled(): void {
+  if (touchWatchInstalled || typeof window === 'undefined') return;
+  touchWatchInstalled = true;
+  const markTouch = () => {
+    if (sawRuntimeTouchInput) return;
+    sawRuntimeTouchInput = true;
+    window.dispatchEvent(new CustomEvent('reuan-touch-controls-changed'));
+  };
+  window.addEventListener('touchstart', markTouch, { passive: true, capture: true });
+  window.addEventListener(
+    'pointerdown',
+    (ev) => {
+      if (ev.pointerType === 'touch') markTouch();
+    },
+    { passive: true, capture: true }
+  );
+}
+
+export function getTouchControlsPref(): TouchControlsPref {
+  try {
+    const v = localStorage.getItem(TOUCH_UI_PREF_KEY);
+    if (v === 'on' || v === 'off') return v;
+  } catch {}
+  return 'auto';
+}
+
+export function setTouchControlsPref(pref: TouchControlsPref): void {
+  try {
+    localStorage.setItem(TOUCH_UI_PREF_KEY, pref);
+  } catch {}
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('reuan-touch-controls-changed'));
+  }
+}
+
+/** Return true on touchscreens, mobile browsers, or narrow viewports that need on-screen controls. */
 export function isTouchControlViewport(): boolean {
-  return 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth <= 900;
+  if (typeof window === 'undefined') return false;
+  ensureTouchWatchInstalled();
+  const pref = getTouchControlsPref();
+  if (pref === 'on') return true;
+  if (pref === 'off') return false;
+  if (sawRuntimeTouchInput) return true;
+  const mm = typeof window.matchMedia === 'function' ? window.matchMedia.bind(window) : null;
+  const coarse = Boolean(
+    mm?.('(pointer: coarse)').matches ||
+      mm?.('(any-pointer: coarse)').matches ||
+      mm?.('(hover: none)').matches
+  );
+  const mobileUa = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|Mobile|Tablet/i.test(navigator.userAgent || '');
+  return (
+    coarse ||
+    mobileUa ||
+    'ontouchstart' in window ||
+    (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) ||
+    window.innerWidth <= 960
+  );
 }
 
 /** Strip PC keyboard shortcut badges (e.g. [E], [B], [W]/[S]) on touch viewports so prompts stay clean. */
