@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { PostBloomRenderer } from './PostBloom';
+import { buildSchoolNaturalFX, getNaturalPbrRoad, NaturalWorldFXPack } from './ChapterNaturalFX';
 import { FixedLightPool } from './FixedLightPool';
-import { apply2DBillboardMotion, attachWebGLContextGuards, disposeObject3DTree, setBillboardFacingUV } from './WorldPolish';
+import { apply2DBillboardMotion, attachWebGLContextGuards, createRealisticFlashlightBeamTexture, disposeObject3DTree, setBillboardFacingUV } from './WorldPolish';
 import { getQualityPreset } from '../ui/SettingsMenu';
 import {
   Ch3CharKind,
@@ -152,42 +153,13 @@ export class SchoolWorld {
 
     // Subtle lightning boost uses rimLight spike when storming!
 
-    this.flashlight = new THREE.SpotLight('#fff0c8', 0, 18, Math.PI / 4, 0.55, 1.1);
+    this.flashlight = new THREE.SpotLight('#fff6dc', 0, 32, Math.PI / 3.4, 0.78, 0.95);
     this.flashlightTarget = new THREE.Object3D();
     this.scene.add(this.flashlight, this.flashlightTarget);
     this.flashlight.target = this.flashlightTarget;
 
-    // Soft feathered 2D volumetric flashlight beam cone matching bezel position
-    const beamCanvas = document.createElement('canvas');
-    beamCanvas.width = 256;
-    beamCanvas.height = 128;
-    const bCtx = beamCanvas.getContext('2d')!;
-    const coneGrad = bCtx.createLinearGradient(0, 64, 256, 64);
-    coneGrad.addColorStop(0.0, 'rgba(255, 250, 214, 0.92)');
-    coneGrad.addColorStop(0.18, 'rgba(254, 240, 138, 0.56)');
-    coneGrad.addColorStop(0.55, 'rgba(253, 224, 71, 0.20)');
-    coneGrad.addColorStop(1.0, 'rgba(253, 224, 71, 0)');
-    bCtx.fillStyle = coneGrad;
-    bCtx.fillRect(0, 0, 256, 128);
-    bCtx.globalCompositeOperation = 'destination-in';
-    const vertMask = bCtx.createRadialGradient(0, 64, 4, 108, 64, 152);
-    vertMask.addColorStop(0.0, 'rgba(255,255,255,1)');
-    vertMask.addColorStop(0.5, 'rgba(255,255,255,0.68)');
-    vertMask.addColorStop(1.0, 'rgba(255,255,255,0)');
-    bCtx.fillStyle = vertMask;
-    bCtx.beginPath();
-    bCtx.moveTo(0, 56);
-    bCtx.lineTo(256, 4);
-    bCtx.lineTo(256, 124);
-    bCtx.lineTo(0, 72);
-    bCtx.closePath();
-    bCtx.fill();
-    bCtx.globalCompositeOperation = 'source-over';
-    const beamTex = new THREE.CanvasTexture(beamCanvas);
-    beamTex.generateMipmaps = false;
-    beamTex.minFilter = THREE.LinearFilter;
-    beamTex.magFilter = THREE.LinearFilter;
-    beamTex.needsUpdate = true;
+    // Optically realistic feathered dual-cone LED flashlight beam
+    const beamTex = createRealisticFlashlightBeamTexture();
     const beamGeo = new THREE.PlaneGeometry(5.6, 2.25);
     beamGeo.translate(2.8, 0, 0);
     this.flashlightBeamMesh = new THREE.Mesh(
@@ -330,13 +302,17 @@ export class SchoolWorld {
   private buildCampusGroundAndSky(): void {
     const roadTex = createThaiRoadTexture();
     roadTex.repeat.set(16, 1);
+    void roadTex;
     const road = new THREE.Mesh(
       new THREE.BoxGeometry(80, 0.4, 13.0),
-      new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.72 })
+      getNaturalPbrRoad('asphalt_wet')
     );
     road.position.set(-92, -0.2, 1.4);
     road.receiveShadow = true;
     this.exteriorGroup.add(road);
+
+    this.naturalFX = buildSchoolNaturalFX();
+    this.exteriorGroup.add(this.naturalFX.group);
 
     const campusYard = new THREE.Mesh(
       new THREE.BoxGeometry(190, 0.42, 14.0),
@@ -938,7 +914,7 @@ export class SchoolWorld {
     const bezelY = yBase + (riding ? 0.84 : 1.16);
     this.flashlight.position.set(bezelX, bezelY, pz + 0.16);
     this.flashlightTarget.position.set(px + facing * 6.5, yBase + 0.9, pz - 0.5);
-    this.flashlight.intensity = showTorch ? 18.0 : 0;
+    this.flashlight.intensity = showTorch ? 30.0 : 0;
     this.flashlightBeamMesh.visible = showTorch;
     if (showTorch) {
       this.flashlightBeamMesh.position.set(bezelX, bezelY, pz + 0.04);
@@ -1313,6 +1289,18 @@ export class SchoolWorld {
     this.dustPoints.geometry.attributes.position.needsUpdate = true;
     (this.dustPoints.material as THREE.PointsMaterial).color.set(isNight ? '#f87171' : '#fde68a');
 
+    const isDuskSch = !isNight && (h >= 16.2 || h < 7.2);
+    this.naturalFX?.update(this.animClock, isNight, isDuskSch, this.exteriorGroup.visible);
+    if (this.postBloom) {
+      if (isNight) {
+        this.postBloom.setDynamicGrade({ tint: [0.9, 0.96, 1.06], contrast: 1.09, saturation: 0.96, vignette: 0.36, bloomStrength: 0.38, bloomThreshold: 0.8 });
+      } else if (isDuskSch) {
+        this.postBloom.setDynamicGrade({ tint: [1.08, 0.97, 0.9], contrast: 1.06, saturation: 1.08, vignette: 0.3, bloomStrength: 0.32, bloomThreshold: 0.84 });
+      } else {
+        this.postBloom.setDynamicGrade({ tint: [0.99, 1.0, 1.03], contrast: 1.04, saturation: 1.02, vignette: 0.22, bloomStrength: 0.2, bloomThreshold: 0.9 });
+      }
+    }
+
     const rMat = this.rainLines.material as THREE.LineBasicMaterial;
     const raining = weather === 'rain' || weather === 'storm';
     rMat.opacity = THREE.MathUtils.lerp(rMat.opacity, weather === 'storm' ? 0.56 : weather === 'rain' ? 0.42 : 0, dt * 3);
@@ -1364,6 +1352,7 @@ export class SchoolWorld {
   };
 
   private postBloom?: PostBloomRenderer;
+  private naturalFX?: NaturalWorldFXPack;
   private extLightPool!: FixedLightPool;
   private cleanupContextGuards?: () => void;
 

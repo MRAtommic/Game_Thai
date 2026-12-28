@@ -1,11 +1,22 @@
 import * as THREE from 'three';
 import { PostBloomRenderer } from './PostBloom';
 import { FixedLightPool, HorizontalBandCuller } from './FixedLightPool';
-import { apply2DBillboardMotion, attachWebGLContextGuards, disposeObject3DTree, setBillboardFacingUV } from './WorldPolish';
+import { apply2DBillboardMotion, attachWebGLContextGuards, createRealisticFlashlightBeamTexture, disposeObject3DTree, setBillboardFacingUV } from './WorldPolish';
 import { FloorIndex, RoomId, TimePeriod, WeatherType } from '../types';
 import { getQualityPreset } from '../ui/SettingsMenu';
 import { buildRealisticCar, buildRealisticMotorcycle } from './VehicleModels';
 import { build25DBananaClump, build25DStreetTree } from './NatureModels';
+import {
+  CanalWaterShaderRefs,
+  createDormInstancedFoliage,
+  createDormNoiseHorizon,
+  createDormVolumetricsAndParticles,
+  createLatheWaterTank,
+  createSoi9CanalWaterShader,
+  createSoi9LampsAndPowerLines,
+  DormAtmosphereFXRefs,
+  getDormPbrMaterials,
+} from './DormGraphicsFX';
 import {
   CharacterKind,
   createCharacterTexture,
@@ -70,6 +81,7 @@ export class DormWorld {
   private lightningLight: THREE.DirectionalLight;
   private flashlight: THREE.SpotLight;
   private flashlightTarget: THREE.Object3D;
+  private flashlightBounce!: THREE.PointLight;
 
   private corridorLights: CorridorLightItem[] = [];
   private rainLines: THREE.LineSegments;
@@ -87,6 +99,11 @@ export class DormWorld {
   private exteriorGroup: THREE.Group;
   private extCuller!: HorizontalBandCuller;
   private extLightPool!: FixedLightPool;
+  private canalWaterFX?: CanalWaterShaderRefs;
+  private dormAtmosFX?: DormAtmosphereFXRefs;
+  private soiLampBulbs: THREE.MeshStandardMaterial[] = [];
+  private soiLampCones: THREE.ShaderMaterial[] = [];
+  private dormFxExclude: THREE.Object3D[] = [];
   private roomPoolLights: THREE.PointLight[] = [];
   private boxMatCache = new Map<string, THREE.MeshStandardMaterial>();
   private skyColorScratch = new THREE.Color('#070b16');
@@ -236,56 +253,28 @@ export class DormWorld {
     this.sunMoonLight.shadow.bias = -0.002;
     this.sunMoonLight.shadow.normalBias = 0.04;
     this.scene.add(this.sunMoonLight);
+    this.scene.add(this.sunMoonLight.target);
 
     this.lightningLight = new THREE.DirectionalLight('#cfe2ff', 0);
     this.lightningLight.position.set(-6, 20, 12);
     this.scene.add(this.lightningLight);
 
-    this.flashlight = new THREE.SpotLight('#fff0cc', 0, 14.5, Math.PI / 4.0, 0.62, 1.25);
+    this.flashlight = new THREE.SpotLight('#fff6dc', 0, 32, Math.PI / 3.4, 0.78, 0.95);
     this.flashlightTarget = new THREE.Object3D();
-    this.scene.add(this.flashlight);
-    this.scene.add(this.flashlightTarget);
+    this.flashlightBounce = new THREE.PointLight('#ffecc4', 0, 12.5, 1.15);
+    this.scene.add(this.flashlight, this.flashlightTarget, this.flashlightBounce);
     this.flashlight.target = this.flashlightTarget;
 
-    // Soft feathered 2D volumetric beam for Ch1 handheld flashlight (matches lens bezel)
-    const beamCanvas = document.createElement('canvas');
-    beamCanvas.width = 256;
-    beamCanvas.height = 128;
-    const bCtx = beamCanvas.getContext('2d')!;
-    const coneGrad = bCtx.createLinearGradient(0, 64, 256, 64);
-    coneGrad.addColorStop(0.0, 'rgba(255, 250, 214, 0.92)');
-    coneGrad.addColorStop(0.18, 'rgba(254, 240, 138, 0.56)');
-    coneGrad.addColorStop(0.55, 'rgba(253, 224, 71, 0.20)');
-    coneGrad.addColorStop(1.0, 'rgba(253, 224, 71, 0)');
-    bCtx.fillStyle = coneGrad;
-    bCtx.fillRect(0, 0, 256, 128);
-    bCtx.globalCompositeOperation = 'destination-in';
-    const vertMask = bCtx.createRadialGradient(0, 64, 4, 108, 64, 152);
-    vertMask.addColorStop(0.0, 'rgba(255,255,255,1)');
-    vertMask.addColorStop(0.5, 'rgba(255,255,255,0.68)');
-    vertMask.addColorStop(1.0, 'rgba(255,255,255,0)');
-    bCtx.fillStyle = vertMask;
-    bCtx.beginPath();
-    bCtx.moveTo(0, 56);
-    bCtx.lineTo(256, 4);
-    bCtx.lineTo(256, 124);
-    bCtx.lineTo(0, 72);
-    bCtx.closePath();
-    bCtx.fill();
-    bCtx.globalCompositeOperation = 'source-over';
-    const beamTex = new THREE.CanvasTexture(beamCanvas);
-    beamTex.generateMipmaps = false;
-    beamTex.minFilter = THREE.LinearFilter;
-    beamTex.magFilter = THREE.LinearFilter;
-    beamTex.needsUpdate = true;
-    const beamGeo = new THREE.PlaneGeometry(5.6, 2.25);
-    beamGeo.translate(2.8, 0, 0);
+    // Optically realistic feathered dual-cone LED flashlight beam (zero hard triangle edges!)
+    const beamTex = createRealisticFlashlightBeamTexture();
+    const beamGeo = new THREE.PlaneGeometry(8.6, 3.4);
+    beamGeo.translate(4.3, 0, 0);
     this.flashlightBeamMesh = new THREE.Mesh(
       beamGeo,
       new THREE.MeshBasicMaterial({
         map: beamTex,
         transparent: true,
-        opacity: 0.72,
+        opacity: 0.92,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
@@ -557,6 +546,7 @@ export class DormWorld {
       this.noodleVendorMesh,
       this.extRefs.skytrainGroup,
       this.extRefs.skytrainWestGroup,
+      ...this.dormFxExclude,
       this.extRefs.winMotoMesh,
       this.extRefs.policeMesh,
       this.extRefs.laundryMesh,
@@ -756,16 +746,41 @@ export class DormWorld {
   private buildArchitecture(): void {
     const roadTex = createThaiRoadTexture();
     roadTex.repeat.set(14, 1);
-    const roadMat = new THREE.MeshStandardMaterial({
-      map: roadTex,
-      roughness: 0.72,
-      metalness: 0.12,
-    });
+    const roadMat = getDormPbrMaterials().wetAsphalt;
+    void roadTex;
     // Outer public Soi 9 road stops cleanly outside the dorm gate (x = -115 .. -15.2)
     const road = new THREE.Mesh(new THREE.BoxGeometry(100, 0.4, 13.0), roadMat);
     road.position.set(-65.2, -0.2, 1.45);
     road.receiveShadow = true;
     this.scene.add(road);
+
+    // 10-Technique AAA Graphics FX for Dormitory & Soi 9 (ZERO grass on road/sidewalk!)
+    const noiseHorizon = createDormNoiseHorizon();
+    const soiLamps = createSoi9LampsAndPowerLines();
+    this.soiLampBulbs = soiLamps.bulbMats;
+    this.soiLampCones = soiLamps.volumetricCones;
+    const instFoliage = createDormInstancedFoliage();
+    this.canalWaterFX = createSoi9CanalWaterShader();
+    this.dormAtmosFX = createDormVolumetricsAndParticles();
+    const latheTank = createLatheWaterTank(0.95);
+    latheTank.position.set(1.5, FLOOR_HEIGHT * 4 + 0.25, -1.6);
+
+    this.scene.add(
+      noiseHorizon,
+      soiLamps.group,
+      instFoliage,
+      this.canalWaterFX.mesh,
+      this.dormAtmosFX.group,
+      latheTank
+    );
+    this.dormFxExclude.push(
+      noiseHorizon,
+      soiLamps.group,
+      instFoliage,
+      this.canalWaterFX.mesh,
+      this.dormAtmosFX.group,
+      latheTank
+    );
 
     // Raised Wide Thai Sidewalk / Footpath (ฟุตบาทริมถนนหน้าซอยกว้างขวาง z = -2.35 .. +1.28) with Red-White Curbs!
     [
@@ -2233,12 +2248,14 @@ export class DormWorld {
 
     const bezelX = playerX + playerFacing * 0.62;
     const bezelY = footGroundedY + 0.22;
-    this.flashlight.position.set(bezelX, bezelY, playerZ + 0.16);
-    this.flashlightTarget.position.set(playerX + playerFacing * 5.8, footGroundedY - 0.05, playerZ - 0.5);
-    this.flashlight.intensity = showTorch ? 14.0 : 0;
+    this.flashlight.position.set(bezelX, bezelY + 0.15, playerZ + 1.35);
+    this.flashlightTarget.position.set(playerX + playerFacing * 8.5, footGroundedY - 0.1, playerZ - 1.1);
+    this.flashlight.intensity = showTorch ? 28.0 : 0;
+    this.flashlightBounce.position.set(playerX + playerFacing * 1.4, footGroundedY + 0.35, playerZ + 1.5);
+    this.flashlightBounce.intensity = showTorch ? 6.2 : 0.85;
     this.flashlightBeamMesh.visible = showTorch;
     if (showTorch) {
-      this.flashlightBeamMesh.position.set(bezelX, bezelY, playerZ + 0.04);
+      this.flashlightBeamMesh.position.set(bezelX, bezelY, playerZ + 0.06);
       this.flashlightBeamMesh.scale.set(playerFacing, 1, 1);
       this.flashlightBeamMesh.rotation.z = playerFacing > 0 ? -0.04 : 0.04;
     }
@@ -2447,6 +2464,60 @@ export class DormWorld {
     this.extLightPool.update(playerX, currentRoom === 'outside' ? 1 : 0, this.animClock, 24);
     this.updateWeatherFX(dt, weather);
 
+    // Update ALL 10 AAA Dormitory & Soi 9 FX Systems in real time!
+    const periodDorm = this.getTimePeriod(gameMinutes);
+    const isNightDorm = periodDorm === 'night';
+    const isDuskDorm = periodDorm === 'evening' || periodDorm === 'dawn';
+    const showExtFx = currentRoom === 'outside';
+    for (const fxObj of this.dormFxExclude) fxObj.visible = showExtFx;
+    this.canalWaterFX?.update(this.animClock, isNightDorm, isDuskDorm);
+    this.dormAtmosFX?.update(this.animClock, isNightDorm, isDuskDorm);
+    const lampEmit = isNightDorm ? 2.5 : isDuskDorm ? 1.6 : 0.2;
+    const coneOp = showExtFx ? (isNightDorm ? 0.22 : isDuskDorm ? 0.13 : 0.0) : 0.0;
+    for (const bm of this.soiLampBulbs) bm.emissiveIntensity = lampEmit;
+    for (const cm of this.soiLampCones) cm.uniforms.uOpacity.value = coneOp;
+
+    // Track directional Shadow Mapping frustum smoothly with playerX
+    this.sunMoonLight.position.set(
+      playerX + (isNightDorm ? -6 : 10),
+      isNightDorm ? 20 : 24,
+      14
+    );
+    this.sunMoonLight.target.position.set(playerX, yBase, 0);
+    this.sunMoonLight.target.updateMatrixWorld();
+
+    // Dynamic Bangkok Noir Cinema Bloom + Color Grading
+    if (this.postBloom) {
+      if (isNightDorm) {
+        this.postBloom.setDynamicGrade({
+          tint: [0.94, 0.99, 1.06],
+          contrast: 1.02,
+          saturation: 0.98,
+          vignette: 0.2,
+          bloomStrength: 0.24,
+          bloomThreshold: 0.88,
+        });
+      } else if (isDuskDorm) {
+        this.postBloom.setDynamicGrade({
+          tint: [1.08, 0.97, 0.9],
+          contrast: 1.06,
+          saturation: 1.08,
+          vignette: 0.3,
+          bloomStrength: 0.32,
+          bloomThreshold: 0.84,
+        });
+      } else {
+        this.postBloom.setDynamicGrade({
+          tint: [0.99, 1.0, 1.02],
+          contrast: 1.04,
+          saturation: 1.0,
+          vignette: 0.24,
+          bloomStrength: 0.2,
+          bloomThreshold: 0.92,
+        });
+      }
+    }
+
     // Render Player 3D Pistol, Zombies & Gunshot FX in Drunk Hallucination Mode
     if (drunkMode) {
       const recoil = gunFlashTimer > 0 ? 1 : 0;
@@ -2619,16 +2690,16 @@ export class DormWorld {
       sunInt = THREE.MathUtils.lerp(0.95, THREE.MathUtils.lerp(0.24, 0.44, streetBlend), t);
       sunColor.set('#ff9457').lerp(this.tmpColorScratch.set('#6677aa'), t);
     } else {
-      sky.set('#0a101e').lerp(this.tmpColorScratch.set('#0f182c'), streetBlend);
-      hemiInt = THREE.MathUtils.lerp(0.46, 0.78, streetBlend);
-      sunInt = THREE.MathUtils.lerp(0.34, 0.48, streetBlend);
-      sunColor.set('#89a6e6').lerp(this.tmpColorScratch.set('#ffd7a3'), streetBlend);
+      sky.set('#142038').lerp(this.tmpColorScratch.set('#1c2d4a'), streetBlend);
+      hemiInt = THREE.MathUtils.lerp(0.62, 0.92, streetBlend);
+      sunInt = THREE.MathUtils.lerp(0.46, 0.68, streetBlend);
+      sunColor.set('#9ab8f2').lerp(this.tmpColorScratch.set('#ffd7a3'), streetBlend);
     }
 
     if (weather === 'rain' || weather === 'storm') {
-      sky.multiplyScalar(weather === 'storm' ? 0.55 : 0.72);
-      hemiInt *= THREE.MathUtils.lerp(0.78, 0.9, streetBlend);
-      sunInt *= THREE.MathUtils.lerp(0.6, 0.8, streetBlend);
+      sky.multiplyScalar(weather === 'storm' ? 0.72 : 0.85);
+      hemiInt *= THREE.MathUtils.lerp(0.86, 0.95, streetBlend);
+      sunInt *= THREE.MathUtils.lerp(0.76, 0.88, streetBlend);
     }
 
     if (isBrightStore) {

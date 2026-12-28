@@ -8,6 +8,7 @@ export interface ControllerMoveInput {
   strafe: number;
   sprint: boolean;
   crouch: boolean;
+  speedMultiplier?: number;
 }
 
 /**
@@ -208,7 +209,7 @@ export class Dorm3DController {
       const fNorm = input.forward / moveLen;
       const sNorm = input.strafe / moveLen;
       const analogMag = Math.min(1, moveLen);
-      const speed = (input.crouch ? 2.2 : input.sprint ? 5.6 : 3.55) * analogMag;
+      const speed = (input.crouch ? 2.2 : input.sprint ? 5.6 : 3.55) * analogMag * (input.speedMultiplier ?? 1.0);
 
       // Forward along XZ plane from yaw (camera looks toward -sin(yaw), -cos(yaw))
       const sinY = Math.sin(this.yaw);

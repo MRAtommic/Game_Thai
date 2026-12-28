@@ -16,6 +16,22 @@ import {
   makeAyutthayaSignTex,
 } from './AyutthayaArchitecture';
 import { build25DBananaClump, build25DStreetTree } from './NatureModels';
+import {
+  AngKaewWaterRefs,
+  createAngKaewWaterShader,
+  createExtrudedLannaKalae,
+  createLatheDoiSuthepChedi,
+  createNoiseDisplacedDoiSuthep,
+  createNorthernInstancedFoliage,
+  createNorthernLampsAndWires,
+  createNorthernParticleSystems,
+  createNorthernVolumetricShafts,
+  DoiSuthepRangeRefs,
+  getNorthernPbrMaterials,
+  NorthernFoliageRefs,
+  NorthernParticlesRefs,
+  NorthernShaftsRefs,
+} from './NorthernGraphicsFX';
 
 export interface NorthernBikeHandle {
   group: THREE.Group;
@@ -102,6 +118,13 @@ export interface NorthernLandmarkHandles {
   swayingLanterns: THREE.Group[];
   doiChediGlow: THREE.PointLight;
   candleFlames: THREE.Mesh[];
+  doiRange: DoiSuthepRangeRefs;
+  angKaewWater: AngKaewWaterRefs;
+  instancedFoliage: NorthernFoliageRefs;
+  volumetricShafts: NorthernShaftsRefs;
+  particles: NorthernParticlesRefs;
+  lampBulbs: THREE.MeshStandardMaterial[];
+  lampCones: THREE.ShaderMaterial[];
 }
 
 function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -741,10 +764,11 @@ export function buildNorthernLandmarks(outdoorGroup: THREE.Group): NorthernLandm
   const swayingLanterns: THREE.Group[] = [];
   const candleFlames: THREE.Mesh[] = [];
 
-  // ═══ 1. Ground Terrain, Textured Road & Campus Red-White Curbs ═══
+  // ═══ 1. Ground Terrain (PBR), Textured Road (PBR Wet Asphalt) & Campus Red-White Curbs ═══
+  const pbrMats = getNorthernPbrMaterials();
   const terrain = new THREE.Mesh(
     new THREE.PlaneGeometry(430, 78),
-    new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.96 })
+    pbrMats.grass
   );
   terrain.rotation.x = -Math.PI / 2;
   terrain.position.set(48, -0.02, -4);
@@ -757,7 +781,7 @@ export function buildNorthernLandmarks(outdoorGroup: THREE.Group): NorthernLandm
     const cx = (x1 + x2) / 2;
     const road = new THREE.Mesh(
       new THREE.PlaneGeometry(w, 4.8),
-      new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.9 })
+      pbrMats.road
     );
     road.rotation.x = -Math.PI / 2;
     road.position.set(cx, 0.015, 0.15);
@@ -774,73 +798,49 @@ export function buildNorthernLandmarks(outdoorGroup: THREE.Group): NorthernLandm
   };
   makeRoadSpan(-130, -18.2);
   makeRoadSpan(34.2, 148);
+  void grassTex;
+  void roadTex;
 
-  // ═══ 2. Doi Suthep Mountain Silhouettes & High Peak Glowing Chedi ═══
-  const ridgeDefs = [
-    { x: -72, r: 44, h: 17, z: -26, col: '#1c2b44' },
-    { x: -12, r: 52, h: 21.5, z: -28, col: '#152238' },
-    { x: 54, r: 46, h: 18, z: -26, col: '#1d2d47' },
-    { x: 108, r: 40, h: 15.5, z: -25, col: '#223452' },
-    { x: 168, r: 48, h: 23, z: -28, col: '#192a44' },
-    { x: 222, r: 44, h: 21, z: -26, col: '#1f324d' },
-  ];
-  ridgeDefs.forEach((rd) => {
-    const m = new THREE.Mesh(
-      new THREE.ConeGeometry(rd.r, rd.h, 7),
-      new THREE.MeshStandardMaterial({ color: rd.col, roughness: 1.0 })
-    );
-    m.position.set(rd.x, rd.h * 0.44, rd.z);
-    m.scale.set(1.35, 1, 0.45);
-    outdoorGroup.add(m);
-  });
+  // ═══ 2. Noise-Displaced Doi Suthep Mountain Range & Lathe-Sculpted Glowing Chedi ═══
+  const doiRange = createNoiseDisplacedDoiSuthep();
+  outdoorGroup.add(doiRange.group);
 
-  // Glowing distant Wat Phra That Doi Suthep on the central peak
+  // Glowing distant Wat Phra That Doi Suthep seated EXACTLY on the summit of the noise-displaced ridge!
   const doiGroup = new THREE.Group();
-  doiGroup.position.set(-12, 16.5, -24.5);
-  const doiBase = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.65, 1.4), trimMat);
-  const doiChedi = new THREE.Mesh(new THREE.ConeGeometry(0.65, 2.4, 8), goldMat);
-  doiChedi.position.y = 1.45;
-  const doiChediGlow = new THREE.PointLight('#fbbf24', 1.4, 24);
-  doiChediGlow.position.set(0, 1.6, 1.8);
-  doiGroup.add(doiBase, doiChedi, doiChediGlow);
+  doiGroup.position.set(-12, doiRange.peakY - 0.15, -29.0);
+  const doiBase = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.85, 2.2), trimMat);
+  const doiChedi = createLatheDoiSuthepChedi(0.95);
+  doiChedi.position.y = 0.42;
+  const doiChediGlow = new THREE.PointLight('#fbbf24', 3.2, 34);
+  doiChediGlow.position.set(0, 2.4, 2.2);
+  const doiKalae = createExtrudedLannaKalae(1.0);
+  doiKalae.position.set(0, 1.0, 1.3);
+  doiGroup.add(doiBase, doiChedi, doiChediGlow, doiKalae);
   outdoorGroup.add(doiGroup);
 
-  // ═══ 3. Ang Kaew Reservoir & Iconic Arched Red Bridge (x = -18..+34, center +6) ═══
-  const lakeWater = new THREE.Mesh(
-    new THREE.PlaneGeometry(52.4, 15.5),
-    new THREE.MeshStandardMaterial({
-      map: waterTex,
-      roughness: 0.25,
-      metalness: 0.42,
-    })
-  );
-  lakeWater.rotation.x = -Math.PI / 2;
-  lakeWater.position.set(8, 0.02, 0.4);
-  lakeWater.receiveShadow = true;
-  outdoorGroup.add(lakeWater);
+  // Procedural Overhead Wires & Curved Gooseneck Chiang Mai Streetlamps + Volumetric Haze Cones
+  const lampSys = createNorthernLampsAndWires();
+  outdoorGroup.add(lampSys.group);
+
+  // GPU Instanced Highland Pine Forest, Ang Kaew Lotus Pads/Blooms & Wat Pa Bamboo (ZERO walkway grass!)
+  const instancedFoliage = createNorthernInstancedFoliage();
+  outdoorGroup.add(instancedFoliage.group);
+
+  // Volumetric God Rays & Moonbeam Shafts + Yi Peng Khom Loi Sky Lanterns / Petals / Mist Particles
+  const volumetricShafts = createNorthernVolumetricShafts();
+  outdoorGroup.add(volumetricShafts.group);
+  const particles = createNorthernParticleSystems();
+  outdoorGroup.add(particles.group);
+
+  // ═══ 3. Ang Kaew Reservoir (Custom GLSL Water Shader!) & Iconic Arched Red Bridge (x = -18..+34, center +6) ═══
+  const angKaewWater = createAngKaewWaterShader();
+  outdoorGroup.add(angKaewWater.mesh);
 
   // Concrete embankments framing Ang Kaew edges
   [-18.3, 34.3].forEach((bx) => {
     addPartBox(outdoorGroup, 0.9, 0.55, 8.8, stoneMat, bx, 0.26, -0.2);
   });
   addPartBox(outdoorGroup, 53.6, 0.5, 1.1, stoneMat, 8, 0.24, -4.6);
-
-  // Floating lotus pads & pink lotus blossoms on Ang Kaew
-  const padMat = new THREE.MeshStandardMaterial({ color: '#15803d', roughness: 0.85 });
-  const petalMat = new THREE.MeshStandardMaterial({ color: '#f472b6', emissive: '#831843', emissiveIntensity: 0.25 });
-  for (let i = 0; i < 20; i++) {
-    const lx = -14 + ((i * 2.45) % 44);
-    const lz = i % 2 === 0 ? -2.9 + (i % 3) * 0.4 : 2.8 - (i % 3) * 0.45;
-    if (Math.abs(lx - 6) < 4.2 && Math.abs(lz) < 1.8) continue;
-    const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.42 + (i % 3) * 0.08, 0.42, 0.04, 10), padMat);
-    pad.position.set(lx, 0.045, lz);
-    outdoorGroup.add(pad);
-    if (i % 3 === 0) {
-      const bud = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.24, 6), petalMat);
-      bud.position.set(lx + 0.06, 0.16, lz);
-      outdoorGroup.add(bud);
-    }
-  }
 
   // Red Bridge (สะพานแดงอ่างแก้ว) centered at x = +6 (player walk span -1..+13, pier hiding spot underneath/beside)
   const bridgeGroup = new THREE.Group();
@@ -1937,6 +1937,13 @@ export function buildNorthernLandmarks(outdoorGroup: THREE.Group): NorthernLandm
     swayingLanterns,
     doiChediGlow,
     candleFlames,
+    doiRange,
+    angKaewWater,
+    instancedFoliage,
+    volumetricShafts,
+    particles,
+    lampBulbs: lampSys.bulbMats,
+    lampCones: lampSys.volumetricCones,
   };
 }
 

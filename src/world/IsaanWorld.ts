@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { PostBloomRenderer } from './PostBloom';
 import { FixedLightPool, HorizontalBandCuller, createRadialGlowTexture } from './FixedLightPool';
-import { apply2DBillboardMotion, attachWebGLContextGuards, disposeObject3DTree, setBillboardFacingUV } from './WorldPolish';
+import { apply2DBillboardMotion, attachWebGLContextGuards, createRealisticFlashlightBeamTexture, disposeObject3DTree, setBillboardFacingUV } from './WorldPolish';
 import { TimePeriod, WeatherType } from '../types';
 import { getQualityPreset } from '../ui/SettingsMenu';
 import { Ch2CharacterKind, createCh2BikeRiderTexture, createCh2CharacterTexture } from '../art/Chapter2Sprites';
@@ -17,6 +17,24 @@ import {
 } from '../art/TextureFactory';
 import { build25DBananaClump, build25DStreetTree } from './NatureModels';
 import { mountOptionalGlbModel } from './ModelAssetLoader';
+import { createPbrMaterial } from '../art/PbrTextureFactory';
+import {
+  createAnimatedPondWaterShader,
+  createExtrudedChofah,
+  createInstancedIsaanFoliage,
+  createIsaanParticleSystems,
+  createLatheDragonJar,
+  createLatheGoldenChedi,
+  createNoiseDisplacedPhuphanRange,
+  createPaddyBundStrip,
+  createPowerLinesAndGooseneckLamps,
+  createVolumetricSunShafts,
+  InstancedFoliageRefs,
+  IsaanParticleSystemsRefs,
+  PhuphanRangeRefs,
+  VolumetricShaftsRefs,
+  WaterShaderController,
+} from './IsaanGraphicsFX';
 
 import {
   animateIsaanWorldLife,
@@ -486,6 +504,15 @@ export class IsaanWorld {
   private trafficVehicles: MovingVehicle[] = [];
   private templeFairCtrl!: TempleFairController;
   private ruralActorsCtrl!: RuralActorsController;
+
+  // AAA 10-Point Graphics FX Pipeline (Noise Terrain, PBR, Water Shader, Instanced Foliage, Volumetric, Particles)
+  private phuphanRange!: PhuphanRangeRefs;
+  private pondWaterShader!: WaterShaderController;
+  private instancedFoliage!: InstancedFoliageRefs;
+  private volumetricShafts!: VolumetricShaftsRefs;
+  private particleSystems!: IsaanParticleSystemsRefs;
+  private streetlampBulbs: THREE.MeshStandardMaterial[] = [];
+  private streetlampCones: THREE.ShaderMaterial[] = [];
   private baiSriGroup: THREE.Group = new THREE.Group();
 
   private charFrames: Record<Ch2CharacterKind, THREE.CanvasTexture[]> = {
@@ -540,54 +567,34 @@ export class IsaanWorld {
 
     this.sunMoonLight = new THREE.DirectionalLight('#ffcf96', 1.15);
     this.sunMoonLight.position.set(-10, 22, 14);
-    this.sunMoonLight.castShadow = true;
+    this.sunMoonLight.castShadow = qp.shadows;
     this.sunMoonLight.shadow.mapSize.set(qp.shadowSize, qp.shadowSize);
+    this.sunMoonLight.shadow.camera.near = 2;
+    this.sunMoonLight.shadow.camera.far = 68;
+    this.sunMoonLight.shadow.camera.left = -26;
+    this.sunMoonLight.shadow.camera.right = 26;
+    this.sunMoonLight.shadow.camera.top = 18;
+    this.sunMoonLight.shadow.camera.bottom = -14;
+    this.sunMoonLight.shadow.bias = -0.0009;
+    this.sunMoonLight.shadow.normalBias = 0.035;
     this.scene.add(this.sunMoonLight);
+    this.scene.add(this.sunMoonLight.target);
 
-    this.flashlight = new THREE.SpotLight('#fff0cc', 0, 15, Math.PI / 4, 0.6, 1.2);
+    this.flashlight = new THREE.SpotLight('#fff6dc', 0, 32, Math.PI / 3.4, 0.78, 0.95);
     this.flashlightTarget = new THREE.Object3D();
     this.scene.add(this.flashlight, this.flashlightTarget);
     this.flashlight.target = this.flashlightTarget;
 
-    // Soft feathered 2D volumetric flashlight beam cone matching bezel position
-    const beamCanvas = document.createElement('canvas');
-    beamCanvas.width = 256;
-    beamCanvas.height = 128;
-    const bCtx = beamCanvas.getContext('2d')!;
-    const coneGrad = bCtx.createLinearGradient(0, 64, 256, 64);
-    coneGrad.addColorStop(0.0, 'rgba(255, 250, 214, 0.92)');
-    coneGrad.addColorStop(0.18, 'rgba(254, 240, 138, 0.56)');
-    coneGrad.addColorStop(0.55, 'rgba(253, 224, 71, 0.20)');
-    coneGrad.addColorStop(1.0, 'rgba(253, 224, 71, 0)');
-    bCtx.fillStyle = coneGrad;
-    bCtx.fillRect(0, 0, 256, 128);
-    bCtx.globalCompositeOperation = 'destination-in';
-    const vertMask = bCtx.createRadialGradient(0, 64, 4, 108, 64, 152);
-    vertMask.addColorStop(0.0, 'rgba(255,255,255,1)');
-    vertMask.addColorStop(0.5, 'rgba(255,255,255,0.68)');
-    vertMask.addColorStop(1.0, 'rgba(255,255,255,0)');
-    bCtx.fillStyle = vertMask;
-    bCtx.beginPath();
-    bCtx.moveTo(0, 56);
-    bCtx.lineTo(256, 4);
-    bCtx.lineTo(256, 124);
-    bCtx.lineTo(0, 72);
-    bCtx.closePath();
-    bCtx.fill();
-    bCtx.globalCompositeOperation = 'source-over';
-    const beamTex = new THREE.CanvasTexture(beamCanvas);
-    beamTex.generateMipmaps = false;
-    beamTex.minFilter = THREE.LinearFilter;
-    beamTex.magFilter = THREE.LinearFilter;
-    beamTex.needsUpdate = true;
-    const beamGeo = new THREE.PlaneGeometry(5.6, 2.25);
-    beamGeo.translate(2.8, 0, 0);
+    // Optically realistic feathered dual-cone LED flashlight beam
+    const beamTex = createRealisticFlashlightBeamTexture();
+    const beamGeo = new THREE.PlaneGeometry(8.6, 3.4);
+    beamGeo.translate(4.3, 0, 0);
     this.flashlightBeamMesh = new THREE.Mesh(
       beamGeo,
       new THREE.MeshBasicMaterial({
         map: beamTex,
         transparent: true,
-        opacity: 0.72,
+        opacity: 0.92,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
@@ -1090,27 +1097,54 @@ export class IsaanWorld {
   }
 
   private buildLandscapeAndRiceFields(): void {
-    // Rural laterite earthen sidewalk + wide 2-lane village asphalt highway + lush paddy soil across -132..+148
-    this.addBox(this.scene, 290, 0.4, 9.8, '#4b3b2c', 8, -0.2, 1.45, 0.92);
-    this.addBox(this.scene, 290, 0.36, 16.5, '#23381f', 8, -0.22, -8.8, 0.95);
-    this.addBox(this.scene, 290, 0.04, 2.7, '#272a30', 8, 0.015, 4.0, 0.9); // dark asphalt highway
+    // 1. PBR Materials on Rural Laterite Walkway, Wet Asphalt Highway & Lush Paddy Soil
+    const walkwayGeo = new THREE.BoxGeometry(290, 0.4, 9.8);
+    const walkwayMat = createPbrMaterial('laterite_earth', 42, 2.2, { roughness: 0.9 });
+    const walkwayMesh = new THREE.Mesh(walkwayGeo, walkwayMat);
+    walkwayMesh.position.set(8, -0.2, 1.45);
+    walkwayMesh.receiveShadow = true;
+    this.scene.add(walkwayMesh);
+
+    const paddyGeo = new THREE.BoxGeometry(290, 0.36, 16.5);
+    const paddyMat = createPbrMaterial('paddy_grass', 48, 3.6, { roughness: 0.95 });
+    const paddyMesh = new THREE.Mesh(paddyGeo, paddyMat);
+    paddyMesh.position.set(8, -0.22, -8.8);
+    paddyMesh.receiveShadow = true;
+    this.scene.add(paddyMesh);
+
+    const roadGeo = new THREE.BoxGeometry(290, 0.04, 2.7);
+    const roadMat = createPbrMaterial('asphalt_wet', 38, 1.0, { roughness: 0.62, metalness: 0.14 });
+    const roadMesh = new THREE.Mesh(roadGeo, roadMat);
+    roadMesh.position.set(8, 0.015, 4.0);
+    roadMesh.receiveShadow = true;
+    this.scene.add(roadMesh);
+
     for (let lx = -126; lx <= 138; lx += 5.0) {
-      this.addBox(this.scene, 2.4, 0.05, 0.1, '#facc15', lx, 0.022, 4.0, 0.6);
+      this.addBox(this.scene, 2.4, 0.05, 0.1, '#facc15', lx, 0.024, 4.0, 0.6);
     }
 
-    // Soft distant Phuphan mountain ridges scaled low so daytime sky stays open above houses
-    for (let mx = -125; mx <= 145; mx += 18) {
-      const shade = mx % 36 === 0 ? 0 : 1;
-      const hillMat = new THREE.MeshBasicMaterial({ color: shade === 0 ? '#2b4d57' : '#375d68', fog: true });
-      const hill = new THREE.Mesh(
-        new THREE.SphereGeometry(14, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
-        hillMat
-      );
-      hill.scale.set(1.42, 0.22 + (Math.abs(mx) % 4) * 0.045, 0.45);
-      hill.position.set(mx, 0, shade === 0 ? -25.5 : -22.5);
-      this.hillMeshes.push({ mat: hillMat, shade });
-      this.scene.add(hill);
-    }
+    // 2. Noise-Displaced Phuphan Mountain Range & Undulating Earthen Paddy Bunds (คันนา)
+    this.phuphanRange = createNoiseDisplacedPhuphanRange();
+    this.scene.add(this.phuphanRange.group);
+    this.scene.add(createPaddyBundStrip());
+
+    // 3. Procedural Overhead Utility Power Lines & Curved Gooseneck Streetlamps + Volumetric Haze Cones
+    const lampSys = createPowerLinesAndGooseneckLamps();
+    this.scene.add(lampSys.group);
+    this.streetlampBulbs = lampSys.bulbMats;
+    this.streetlampCones = lampSys.volumetricCones;
+
+    // 4. GPU Instanced Foliage (2,200 swaying rice stalks, 900 grass tufts, lotus pads/blooms, 140 bamboo, wildflowers)
+    this.instancedFoliage = createInstancedIsaanFoliage();
+    this.scene.add(this.instancedFoliage.group);
+
+    // 5. Volumetric Sun / Moon God Ray Shafts
+    this.volumetricShafts = createVolumetricSunShafts();
+    this.scene.add(this.volumetricShafts.group);
+
+    // 6. GPU Particle Systems (Fireflies, Temple Dust/Incense Motes, Rising Embers, Ground Mist)
+    this.particleSystems = createIsaanParticleSystems();
+    this.scene.add(this.particleSystems.group);
 
     // Neighbor elevated stilt houses behind the village road & paddies (clear of Store -89.5 & Fair)
     this.addBackgroundStiltHouse(-107.0, -5.6, '#4c2618', true);
@@ -1131,12 +1165,9 @@ export class IsaanWorld {
     this.addBox(this.scene, 2.4, 0.12, 1.6, '#78502e', -16.8, 1.15, -3.8);
     this.addThaiGableRoof(this.scene, -16.8, 2.75, -3.8, 2.4, 1.7, 0.85, '#6b4f2e');
 
-    // Open Scenic Village Pond & Boat Pier Bay (หนองน้ำบ้านทุ่ง + ท่าเรือไม้ x = 18.2 .. 25.0)
-    const pondMat = new THREE.MeshStandardMaterial({ color: '#0f3b4d', roughness: 0.1, metalness: 0.72 });
-    const pond = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 5.6), pondMat);
-    pond.rotation.x = -Math.PI / 2;
-    pond.position.set(21.6, 0.04, -3.15);
-    this.scene.add(pond);
+    // Open Scenic Village Pond & Boat Pier Bay (หนองน้ำบ้านทุ่ง + Custom GLSL Animated Water Shader!)
+    this.pondWaterShader = createAnimatedPondWaterShader(21.6, -3.15, 7.2, 5.6);
+    this.scene.add(this.pondWaterShader.mesh);
     this.addBox(this.scene, 7.6, 0.12, 0.35, '#5c4632', 21.6, 0.04, -0.38); // pond earthen bank edge
 
     // Traditional Wooden Boat Pier (ท่าเรือไม้ยื่นลงหนองน้ำที่ x = 20.4)
@@ -1690,13 +1721,10 @@ export class IsaanWorld {
     const underMainLight = new THREE.PointLight('#ffbe6b', 3.6, 12, 1.05);
     underMainLight.position.set(-0.6, 1.8, 0.95);
     this.scene.add(mainKratib, underMainBulb, underMainLight);
-    // Twin Thai Dragon Water Jars + Blooming Pink Bougainvillea Pot beside front steps
+    // Twin Lathe-turned Glazed Thai Dragon Water Jars (โอ่งมังกร) + Blooming Pink Bougainvillea Pot
     [3.65, 4.45].forEach((jx) => {
-      const tJar = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.38, 0.28, 0.84, 14),
-        new THREE.MeshStandardMaterial({ color: '#7c2d12', roughness: 0.55 })
-      );
-      tJar.position.set(jx, 0.42, -1.75);
+      const tJar = createLatheDragonJar(1.0, '#6e2a14');
+      tJar.position.set(jx, 0, -1.75);
       this.scene.add(tJar);
     });
     const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.2, 0.38, 10), new THREE.MeshStandardMaterial({ color: '#9a3412' }));
@@ -1927,47 +1955,19 @@ export class IsaanWorld {
     // Authentic Multi-Tier Golden Thai Sri Lanka Bell Chedi (พระเจดีย์สีทองทรงลังกา ฐานปัทม์ 3 ชั้น + มาลัยเถา + องค์ระฆังโค้ง + บัลลังก์ + ปล้องไฉน 8 ชั้น!)
     const cxChedi = 34.4;
     const czChedi = -2.65;
-    const goldMat = new THREE.MeshStandardMaterial({ color: '#eab308', metalness: 0.72, roughness: 0.25 });
-    const brightGoldMat = new THREE.MeshStandardMaterial({ color: '#fde047', metalness: 0.78, roughness: 0.2 });
     // 1) 3-Tier stepped white stucco base plinths with golden lotus mouldings
     this.addBox(this.scene, 2.75, 0.34, 2.75, '#e7e5e4', cxChedi, 0.17, czChedi);
     this.addBox(this.scene, 2.82, 0.08, 2.82, '#ca8a04', cxChedi, 0.36, czChedi);
     this.addBox(this.scene, 2.25, 0.32, 2.25, '#f5f0e6', cxChedi, 0.54, czChedi);
     this.addBox(this.scene, 2.32, 0.08, 2.32, '#eab308', cxChedi, 0.72, czChedi);
     this.addBox(this.scene, 1.75, 0.28, 1.75, '#fafaf9', cxChedi, 0.88, czChedi);
-    // 2) Triple Malai Thao golden lotus rings (มาลัยเถา 3 ชั้น)
-    [1.06, 1.18, 1.3].forEach((ry, ri) => {
-      const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.84 - ri * 0.06, 0.88 - ri * 0.06, 0.12, 18), goldMat);
-      ring.position.set(cxChedi, ry, czChedi);
-      this.scene.add(ring);
-    });
-    // 3) Curved Sri Lanka Bell Dome (องค์ระฆังคว่ำทรงกลมโค้งมน)
-    const bellDome = new THREE.Mesh(new THREE.SphereGeometry(0.78, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.58), goldMat);
-    bellDome.scale.set(1.0, 1.25, 1.0);
-    bellDome.position.set(cxChedi, 1.32, czChedi);
-    this.scene.add(bellDome);
-    // 4) Square Harmika Balustrade (บัลลังก์)
-    this.addBox(this.scene, 0.72, 0.24, 0.72, '#ca8a04', cxChedi, 2.36, czChedi);
-    this.addBox(this.scene, 0.78, 0.07, 0.78, '#fde047', cxChedi, 2.5, czChedi);
-    // 5) 8-Ring Plong Chanai Spire (ปล้องไฉน 8 ชั้นเรียงลดหลั่น) + Plee Yod + Crystal Orb!
-    for (let pi = 0; pi < 8; pi++) {
-      const r = 0.3 - pi * 0.028;
-      const ringSpire = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.86, r, 0.13, 14), pi % 2 === 0 ? brightGoldMat : goldMat);
-      ringSpire.position.set(cxChedi, 2.6 + pi * 0.13, czChedi);
-      this.scene.add(ringSpire);
-    }
-    const chediFinial = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.75, 12), brightGoldMat);
-    chediFinial.position.set(cxChedi, 3.98, czChedi);
-    const chediOrb = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 10), new THREE.MeshBasicMaterial({ color: '#fef9c3' }));
-    chediOrb.position.set(cxChedi, 4.38, czChedi);
-    this.scene.add(chediFinial, chediOrb);
-    // Small incense altar & warm gold spotlight illuminating the Chedi
-    this.addBox(this.scene, 0.65, 0.42, 0.35, '#d6d3d1', cxChedi, 0.21, czChedi + 1.55);
-    const chediPot = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.06, 0.1, 10), goldMat);
-    chediPot.position.set(cxChedi, 0.46, czChedi + 1.55);
-    const chediLight = new THREE.PointLight('#fde68a', 3.4, 9, 1.1);
-    chediLight.position.set(cxChedi, 2.6, czChedi + 1.45);
-    this.scene.add(chediPot, chediLight);
+    // Lathe-Sculpted Golden Thai Bell Chedi (เจดีย์ทรงลังกา) mounted atop stepped stucco plinth
+    const latheChedi = createLatheGoldenChedi();
+    latheChedi.position.set(cxChedi, 0.96, czChedi);
+    this.scene.add(latheChedi);
+    const chediLight = new THREE.PointLight('#fde68a', 3.8, 11, 1.1);
+    chediLight.position.set(cxChedi, 2.8, czChedi + 1.55);
+    this.scene.add(chediLight);
 
     // Festive Isaan Tung Flags (ธงตุงอีสาน) flanking temple plaza
     [28.6, 46.2, 49.4].forEach((tx, ti) => {
@@ -1992,8 +1992,10 @@ export class IsaanWorld {
     this.addThaiGableRoof(this.scene, 40.5, 4.35, -2.35, 11.0, 3.6, 1.55, '#7f1d1d', '#ca8a04', '#eab308');
     this.addThaiGableRoof(this.scene, 40.5, 5.25, -2.35, 8.2, 2.3, 1.25, '#991b1b', '#eab308', '#fef08a');
     [-5.3, 5.3].forEach((cx) => {
-      const chofah = this.addBox(this.scene, 0.14, 0.95, 0.14, '#fde047', 40.5 + cx, 6.2, -2.35, 0.3);
-      chofah.rotation.z = cx > 0 ? -0.35 : 0.35;
+      const chofah = createExtrudedChofah(1.0);
+      chofah.position.set(40.5 + cx, 6.45, -2.35);
+      chofah.scale.x = cx > 0 ? 1 : -1;
+      this.scene.add(chofah);
     });
     // Sacred Sema Boundary Stones (ใบเสมาหินแกะสลักรอบอุโบสถ)
     [35.2, 45.8].forEach((sx) => {
@@ -2793,7 +2795,7 @@ export class IsaanWorld {
     const bezelY = py + (riding ? 0.14 : 0.23);
     this.flashlight.position.set(bezelX, bezelY, playerZ + 0.16);
     this.flashlightTarget.position.set(playerX + playerFacing * 6.0, py - 0.05, playerZ - 0.5);
-    this.flashlight.intensity = flashlightOn ? 18.0 : 0;
+    this.flashlight.intensity = flashlightOn ? 30.0 : 0;
     this.flashlightBeamMesh.visible = flashlightOn;
     if (flashlightOn) {
       this.flashlightBeamMesh.position.set(bezelX, bezelY, playerZ + 0.04);
@@ -3030,6 +3032,73 @@ export class IsaanWorld {
 
     const isDay = h >= 7.0 && h < 17.5;
     const isNight = h >= 19.0 || h < 5.8;
+    const isDusk = !isDay && !isNight;
+    const fxWind = weather === 'storm' ? 2.4 : weather === 'windy' ? 1.85 : raining ? 1.4 : 0.95;
+
+    // Update ALL 10 AAA Graphics FX Systems in real time!
+    this.pondWaterShader?.update(this.animClock, isNight, isDusk, mood === 'lockdown');
+    this.instancedFoliage?.update(this.animClock, fxWind, isNight, isDusk);
+    this.volumetricShafts?.update(this.animClock, isNight, isDusk);
+    this.particleSystems?.update(this.animClock, isNight, isDusk);
+
+    const lampEmissive = isNight ? 2.6 : isDusk ? 1.65 : 0.15;
+    const coneAlpha = isNight ? 0.24 : isDusk ? 0.14 : 0.0;
+    for (let li = 0; li < this.streetlampBulbs.length; li++) {
+      this.streetlampBulbs[li].emissiveIntensity = lampEmissive;
+    }
+    for (let li = 0; li < this.streetlampCones.length; li++) {
+      this.streetlampCones[li].uniforms.uOpacity.value = coneAlpha * (mood === 'lockdown' ? 0.65 : 1.0);
+    }
+
+    // Dynamic Phuphan noise-ridge atmospheric tinting
+    if (this.phuphanRange) {
+      const mCol = isNight ? '#1b2b3d' : raining ? '#3a4a5e' : isDusk ? '#7c4c5c' : '#96b4a6';
+      for (const rm of this.phuphanRange.materials) {
+        rm.color.lerp(this.cloudColorTarget.set(mCol), Math.min(1, dt * 1.4));
+      }
+    }
+
+    // Dynamic Cinema Bloom + Color Grading matched to time of day & horror mood!
+    if (this.postBloom) {
+      if (isNight) {
+        this.postBloom.setDynamicGrade({
+          tint: mood === 'lockdown' ? [0.84, 0.96, 0.94] : [0.88, 0.94, 1.08],
+          contrast: mood === 'lockdown' ? 1.12 : 1.08,
+          saturation: mood === 'lockdown' ? 0.88 : 0.98,
+          vignette: mood === 'lockdown' ? 0.44 : 0.36,
+          bloomStrength: 0.42,
+          bloomThreshold: 0.78,
+        });
+      } else if (isDusk) {
+        this.postBloom.setDynamicGrade({
+          tint: [1.1, 0.97, 0.86],
+          contrast: 1.07,
+          saturation: 1.14,
+          vignette: 0.32,
+          bloomStrength: 0.36,
+          bloomThreshold: 0.82,
+        });
+      } else {
+        this.postBloom.setDynamicGrade({
+          tint: [1.03, 1.01, 0.95],
+          contrast: 1.04,
+          saturation: 1.08,
+          vignette: 0.22,
+          bloomStrength: 0.22,
+          bloomThreshold: 0.9,
+        });
+      }
+    }
+
+    // Keep Directional Shadow Mapping frustum centered cleanly on the player camera
+    this.sunMoonLight.position.set(
+      this.camera.position.x + (isNight ? -10 : Math.cos(sunT * Math.PI) * 18),
+      isNight ? 18 : 22,
+      14
+    );
+    this.sunMoonLight.target.position.set(this.camera.position.x, 0, -2);
+    this.sunMoonLight.target.updateMatrixWorld();
+
     animateIsaanWorldLife(
       dt,
       this.animClock,

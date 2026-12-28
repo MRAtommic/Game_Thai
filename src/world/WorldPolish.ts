@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+﻿import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 export type ChapterVisualPreset = 'ch1' | 'ch2' | 'ch3' | 'ch4' | 'ch5' | 'ch6';
@@ -343,6 +343,7 @@ function addGroundedContactAO(scene: THREE.Scene): void {
   });
 }
 
+
 /**
  * Adds natural idle breathing, walk/run bounce, and subtle lean-into-movement tilt
  * to 2D character billboard planes so they feel fluid inside the 3D scene.
@@ -434,4 +435,62 @@ export function disposeObject3DTree(root: THREE.Object3D): void {
       m.dispose();
     }
   });
+}
+
+let cachedRealBeamTex: THREE.CanvasTexture | null = null;
+
+/**
+ * Generates an optically realistic dual-cone LED flashlight volumetric beam texture:
+ * crisp warm-white central hotspot + wide silky atmospheric outer spill with zero hard edges.
+ */
+export function createRealisticFlashlightBeamTexture(): THREE.CanvasTexture {
+  if (cachedRealBeamTex) return cachedRealBeamTex;
+  const w = 256;
+  const h = 128;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d')!;
+  const img = ctx.createImageData(w, h);
+  const cy = h * 0.5;
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const tx = x / (w - 1);
+      // Expanding cone envelope from tiny LED lens bezel (4px) to wide soft air scatter (60px)
+      const outerHalf = 4.5 + tx * 55.5;
+      const innerHalf = 2.5 + tx * 22.0;
+      const ady = Math.abs(y - cy);
+
+      const outerNorm = Math.min(1, ady / outerHalf);
+      const innerNorm = Math.min(1, ady / innerHalf);
+
+      const outerProfile = Math.pow(Math.cos(outerNorm * Math.PI * 0.5), 2.4) * 0.42;
+      const coreProfile = Math.pow(Math.cos(innerNorm * Math.PI * 0.5), 3.6) * 0.58;
+      // Silky entry right at lens + natural inverse-like distance attenuation to zero at tip
+      const lenEnv = Math.min(1, tx * 18.0 + 0.12) * Math.pow(1 - tx, 1.75);
+      const alpha = Math.max(0, Math.min(1, (outerProfile + coreProfile) * lenEnv * 0.52));
+
+      // Warm-white hotspot tinting cooler/softer amber in outer atmospheric scatter
+      const coreMix = coreProfile / Math.max(0.001, outerProfile + coreProfile);
+      const r = 255;
+      const g = Math.round(234 + coreMix * 20);
+      const b = Math.round(182 + coreMix * 62);
+
+      const idx = (y * w + x) * 4;
+      img.data[idx] = r;
+      img.data[idx + 1] = g;
+      img.data[idx + 2] = b;
+      img.data[idx + 3] = Math.round(alpha * 255);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  cachedRealBeamTex = tex;
+  return tex;
 }

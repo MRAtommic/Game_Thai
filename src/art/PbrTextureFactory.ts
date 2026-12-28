@@ -13,7 +13,13 @@ export type PbrSurfaceKind =
   | 'ceiling_plaster'
   | 'corridor_wall_ext'
   | 'stucco_shop'
-  | 'brick_old';
+  | 'brick_old'
+  | 'laterite_earth'
+  | 'paddy_grass'
+  | 'teak_plank'
+  | 'thatch_roof'
+  | 'temple_stucco'
+  | 'pond_water';
 
 export interface PbrTextureSet {
   map: THREE.CanvasTexture;
@@ -369,6 +375,126 @@ function generateSurfaceData(kind: PbrSurfaceKind): { albedo: HTMLCanvasElement;
         const idx = y * size + x;
         height[idx] = isMortar ? 0.15 : 0.72 + (rand() - 0.5) * 0.14;
         rough[idx] = isMortar ? 0.95 : 0.82 + (rand() - 0.5) * 0.1;
+      }
+    }
+  } else if (kind === 'laterite_earth') {
+    // Organic Isaan red-brown laterite village soil (multi-wave streaks, zero polka-dots)
+    ctx.fillStyle = '#7e5539';
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 6500; i++) {
+      const gx = rand() * size;
+      const gy = rand() * size;
+      const gsz = 1.5 + rand() * 3.5;
+      ctx.fillStyle = rand() > 0.45 ? 'rgba(54,32,18,0.16)' : 'rgba(168,118,76,0.14)';
+      ctx.fillRect(gx, gy, gsz, gsz);
+    }
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const idx = y * size + x;
+        const w1 = Math.sin((x / size) * Math.PI * 6 + Math.cos((y / size) * Math.PI * 4) * 1.4);
+        const w2 = Math.cos((y / size) * Math.PI * 8 + Math.sin((x / size) * Math.PI * 4) * 1.1);
+        const damp = Math.max(0, w1 * 0.5 + w2 * 0.5 - 0.35);
+        height[idx] = 0.48 + (rand() - 0.5) * 0.22 - damp * 0.12;
+        rough[idx] = Math.max(0.45, 0.9 - damp * 0.32 + (rand() - 0.5) * 0.08);
+      }
+    }
+  } else if (kind === 'paddy_grass') {
+    // Rich rural Isaan grass & rice-paddy verge
+    ctx.fillStyle = '#3d5e2b';
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 7500; i++) {
+      const bx = rand() * size;
+      const by = rand() * size;
+      const bh = 4 + rand() * 10;
+      ctx.fillStyle = rand() > 0.5 ? 'rgba(92,134,54,0.28)' : 'rgba(32,52,22,0.28)';
+      ctx.fillRect(bx, by, 2, bh);
+    }
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const idx = y * size + x;
+        height[idx] = 0.45 + Math.sin((x / 18) * Math.PI) * 0.12 + (rand() - 0.5) * 0.24;
+        rough[idx] = 0.88 + (rand() - 0.5) * 0.08;
+      }
+    }
+  } else if (kind === 'teak_plank') {
+    // Authentic Thai-Isaan weathered teak planks for stilt house & kuti
+    ctx.fillStyle = '#5c3c24';
+    ctx.fillRect(0, 0, size, size);
+    const plankH = 64;
+    for (let p = 0; p < size / plankH; p++) {
+      const py = p * plankH;
+      const tone = Math.floor((rand() - 0.5) * 26);
+      ctx.fillStyle = `rgb(${94 + tone}, ${61 + Math.floor(tone * 0.7)}, ${37 + Math.floor(tone * 0.5)})`;
+      ctx.fillRect(0, py + 2, size, plankH - 3);
+      ctx.fillStyle = '#28170b';
+      ctx.fillRect(0, py, size, 3);
+      for (let g = 0; g < 18; g++) {
+        ctx.strokeStyle = rand() > 0.5 ? 'rgba(35,18,8,0.22)' : 'rgba(154,108,68,0.14)';
+        ctx.lineWidth = 1 + rand() * 1.5;
+        ctx.beginPath();
+        const gy = py + 5 + rand() * (plankH - 10);
+        ctx.moveTo(0, gy);
+        ctx.bezierCurveTo(size * 0.33, gy + (rand() - 0.5) * 6, size * 0.66, gy + (rand() - 0.5) * 6, size, gy);
+        ctx.stroke();
+      }
+    }
+    for (let y = 0; y < size; y++) {
+      const py = y % plankH;
+      for (let x = 0; x < size; x++) {
+        const idx = y * size + x;
+        const seam = py < 3;
+        height[idx] = seam ? 0.1 : 0.62 + Math.sin((y / 6) + Math.sin(x / 35) * 1.2) * 0.12 + (rand() - 0.5) * 0.08;
+        rough[idx] = seam ? 0.95 : 0.74 + (rand() - 0.5) * 0.12;
+      }
+    }
+  } else if (kind === 'thatch_roof') {
+    // Dried grass / palm thatch for rice-field huts & midwife hut
+    ctx.fillStyle = '#6c5737';
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 6500; i++) {
+      const sx = rand() * size;
+      const sy = rand() * size;
+      ctx.fillStyle = rand() > 0.5 ? 'rgba(156,130,84,0.34)' : 'rgba(54,42,24,0.34)';
+      ctx.fillRect(sx, sy, 2, 12 + rand() * 18);
+    }
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const idx = y * size + x;
+        height[idx] = 0.45 + Math.sin((x / 5) * Math.PI) * 0.22 + (rand() - 0.5) * 0.2;
+        rough[idx] = 0.94;
+      }
+    }
+  } else if (kind === 'temple_stucco') {
+    // Warm cream-white Thai Ubosot stucco plaster with subtle weather patina
+    ctx.fillStyle = '#e5dcc8';
+    ctx.fillRect(0, 0, size, size);
+    const baseStain = ctx.createLinearGradient(0, size * 0.72, 0, size);
+    baseStain.addColorStop(0, 'rgba(62,54,40,0)');
+    baseStain.addColorStop(1, 'rgba(62,54,40,0.24)');
+    ctx.fillStyle = baseStain;
+    ctx.fillRect(0, size * 0.72, size, size * 0.28);
+    for (let i = 0; i < 3800; i++) {
+      ctx.fillStyle = rand() > 0.5 ? 'rgba(90,78,56,0.06)' : 'rgba(255,252,244,0.08)';
+      ctx.fillRect(rand() * size, rand() * size, 2 + rand() * 3, 2 + rand() * 3);
+    }
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const idx = y * size + x;
+        height[idx] = 0.52 + (rand() - 0.5) * 0.14;
+        rough[idx] = 0.78 + (rand() - 0.5) * 0.08;
+      }
+    }
+  } else if (kind === 'pond_water') {
+    // Organic rippled dark-teal village pond water
+    ctx.fillStyle = '#1b4744';
+    ctx.fillRect(0, 0, size, size);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const idx = y * size + x;
+        const r1 = Math.sin((x / size) * Math.PI * 10 + (y / size) * Math.PI * 4);
+        const r2 = Math.cos((y / size) * Math.PI * 12 - (x / size) * Math.PI * 6);
+        height[idx] = 0.5 + (r1 * 0.5 + r2 * 0.5) * 0.25;
+        rough[idx] = 0.14 + Math.abs(r1) * 0.08;
       }
     }
   } else {

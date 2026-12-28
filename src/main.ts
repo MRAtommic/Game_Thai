@@ -123,6 +123,31 @@ async function launchChapter2(continueSave: boolean): Promise<void> {
   else eng.startNewGame();
 }
 
+async function launchChapter2_3D(continueSave: boolean): Promise<void> {
+  try {
+    sessionStorage.removeItem('reuan_chan_active_session');
+  } catch {}
+  teardownActiveEngines();
+  const canvas = replaceFreshCanvas();
+  const { Isaan3DEngine } = await import('./game3d/Isaan3DEngine');
+  const eng = new Isaan3DEngine(canvas, sharedSound, exitToMainMenu);
+  activeEngine = eng;
+  if (continueSave) eng.continueGame();
+  else eng.startNewGame();
+}
+
+async function launchKrasueHunt3D(): Promise<void> {
+  try {
+    sessionStorage.removeItem('reuan_chan_active_session');
+  } catch {}
+  teardownActiveEngines();
+  const canvas = replaceFreshCanvas();
+  const { Isaan3DEngine } = await import('./game3d/Isaan3DEngine');
+  const eng = new Isaan3DEngine(canvas, sharedSound, exitToMainMenu);
+  activeEngine = eng;
+  eng.startKrasueHuntMode();
+}
+
 async function launchKrasueHunt(): Promise<void> {
   try {
     sessionStorage.removeItem('reuan_chan_active_session');
@@ -200,6 +225,12 @@ document.getElementById('btn-start-krasue-hunt')?.addEventListener('click', () =
 
 const btnStartCh2 = document.getElementById('btn-start-ch2')!;
 const btnContinueCh2 = document.getElementById('btn-continue-ch2')!;
+const btnStartCh2_3D = document.getElementById('btn-start-ch2-3d')!;
+const btnContinueCh2_3D = document.getElementById('btn-continue-ch2-3d')!;
+document.getElementById('btn-start-krasue-hunt-3d')?.addEventListener('click', () => {
+  void tryEnterLandscapeMode();
+  void launchKrasueHunt3D();
+});
 const btnStartCh3 = document.getElementById('btn-start-ch3')!;
 const btnContinueCh3 = document.getElementById('btn-continue-ch3')!;
 const btnStartCh4 = document.getElementById('btn-start-ch4')!;
@@ -216,6 +247,7 @@ function syncTitleButtons(): void {
   const hasCh1 = Boolean(localStorage.getItem('reuan_chan_dorm_save_v1'));
   const hasCh1_3d = Boolean(localStorage.getItem('reuan_chan_dorm3d_save_v1'));
   const hasCh2 = Boolean(localStorage.getItem('reuan_chan_ch2_save_v1'));
+  const hasCh2_3d = Boolean(localStorage.getItem('reuan_chan_ch2_3d_save_v1'));
   const hasCh3 = Boolean(localStorage.getItem('reuan_chan_ch3_save_v1'));
   const hasCh4 = Boolean(localStorage.getItem('reuan_chan_ch4_save_v1'));
   const hasCh5 = Boolean(localStorage.getItem('reuan_chan_ch5_save_v1'));
@@ -223,6 +255,7 @@ function syncTitleButtons(): void {
   btnContinue.classList.toggle('hidden', !hasCh1);
   btnContinue3D.classList.toggle('hidden', !hasCh1_3d);
   btnContinueCh2.classList.toggle('hidden', !hasCh2);
+  btnContinueCh2_3D.classList.toggle('hidden', !hasCh2_3d);
   btnContinueCh3.classList.toggle('hidden', !hasCh3);
   btnContinueCh4.classList.toggle('hidden', !hasCh4);
   btnContinueCh5.classList.toggle('hidden', !hasCh5);
@@ -285,6 +318,14 @@ btnStartCh2.addEventListener('click', () => {
 btnContinueCh2.addEventListener('click', () => {
   void tryEnterLandscapeMode();
   launchChapter2(true);
+});
+btnStartCh2_3D.addEventListener('click', () => {
+  void tryEnterLandscapeMode();
+  launchChapter2_3D(false);
+});
+btnContinueCh2_3D.addEventListener('click', () => {
+  void tryEnterLandscapeMode();
+  launchChapter2_3D(true);
 });
 btnStartCh3.addEventListener('click', () => {
   void tryEnterLandscapeMode();

@@ -2833,6 +2833,12 @@ body.sub-large .choice-btn { font-size: 1.04rem; padding: 10px 14px; }
 /* Title Dual Mode Selector (2.5D / 3D 360) */
 .chapter-row-dual {
   align-items: center;
+  gap: 14px;
+}
+
+.chapter-row-dual .chapter-row-info {
+  flex: 1;
+  min-width: 0;
 }
 
 .chapter-mode-stack {
@@ -2846,17 +2852,34 @@ body.sub-large .choice-btn { font-size: 1.04rem; padding: 10px 14px; }
 .chapter-mode-group {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
 }
 
+.chapter-mode-group .menu-link-btn {
+  font-size: 0.78rem;
+  padding: 2px 4px;
+  white-space: nowrap;
+}
+
+.chapter-mode-group .menu-start-btn {
+  min-width: 96px;
+  text-align: center;
+  padding: 6px 12px;
+  white-space: nowrap;
+}
+
 .mode-tag {
+  min-width: 64px;
+  text-align: center;
   font-size: 0.68rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   color: #94a3b8;
   border: 1px solid rgba(148, 163, 184, 0.28);
-  padding: 2px 6px;
+  padding: 3px 6px;
   border-radius: 2px;
+  white-space: nowrap;
 }
 
 .mode-tag-3d {
@@ -3121,14 +3144,14 @@ body.mode-3d #touch-interact.has-target {
 
 #pointer-lock-hint {
   position: fixed;
-  top: 76px;
+  top: 132px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 16;
-  padding: 6px 14px;
+  z-index: 14;
+  padding: 5px 12px;
   border-radius: 4px;
-  background: rgba(7, 9, 15, 0.84);
-  border: 1px solid rgba(208, 166, 94, 0.35);
+  background: rgba(7, 9, 15, 0.82);
+  border: 1px solid rgba(208, 166, 94, 0.32);
   color: #e7decb;
   font-size: 0.78rem;
   letter-spacing: 0.02em;

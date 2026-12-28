@@ -5,6 +5,7 @@ import { mountOptionalGlbModel } from './ModelAssetLoader';
 import { build25DBananaClump, build25DStreetTree } from './NatureModels';
 import { FixedLightPool, HorizontalBandCuller, createRadialGlowTexture, createVerticalSkyTexture } from './FixedLightPool';
 import { PostBloomRenderer } from './PostBloom';
+import { buildBanDongNaturalFX, getNaturalPbrRoad, NaturalWorldFXPack } from './ChapterNaturalFX';
 import { attachWebGLContextGuards, disposeObject3DTree, setBillboardFacingUV } from './WorldPolish';
 
 export const CH6_MIN_X = -120;
@@ -82,6 +83,7 @@ export class Chapter6World {
   private camera: THREE.PerspectiveCamera;
   private renderer: THREE.WebGLRenderer;
   private postBloom!: PostBloomRenderer;
+  private naturalFX?: NaturalWorldFXPack;
   private animClock = 0;
 
   private exteriorGroup = new THREE.Group();
@@ -158,6 +160,8 @@ export class Chapter6World {
     this.scene.add(this.exteriorGroup, this.morThamRoomGroup);
     this.morThamRoomGroup.visible = false;
     this.extLightPool = new FixedLightPool(this.scene, 8);
+    this.naturalFX = buildBanDongNaturalFX();
+    this.scene.add(this.naturalFX.group);
 
     this.preloadFrames();
     this.buildLights();
@@ -307,11 +311,7 @@ export class Chapter6World {
     dirtTex.repeat.set(38, 1);
     const dirtRoad = new THREE.Mesh(
       new THREE.PlaneGeometry(182, 4.4),
-      new THREE.MeshStandardMaterial({
-        map: dirtTex,
-        normalMap: makeNormalFromCanvas(dirtTex, 2.8),
-        roughness: 0.88,
-      })
+      getNaturalPbrRoad('laterite_earth')
     );
     dirtRoad.rotation.x = -Math.PI / 2;
     dirtRoad.position.set(-34, 0.01, 0.35);
@@ -352,20 +352,14 @@ export class Chapter6World {
     stonePath.receiveShadow = true;
     this.scene.add(stonePath);
 
-    // Dark Creek + Wooden Bridge between Market & Bamboo Forest (x = +12 .. +26)
-    const water = new THREE.Mesh(
-      new THREE.PlaneGeometry(16, 28),
-      new THREE.MeshStandardMaterial({ color: '#081b24', roughness: 0.15, metalness: 0.65 })
-    );
-    water.rotation.x = -Math.PI / 2;
-    water.position.set(19, 0.018, 0);
+    // Dark Creek animated GLSL water shader provided cleanly by ChapterNaturalFX (avoid z-fighting)
     const bridgeDeck = new THREE.Mesh(
       new THREE.BoxGeometry(15.5, 0.18, 3.8),
       new THREE.MeshStandardMaterial({ color: '#452412', roughness: 0.88 })
     );
     bridgeDeck.position.set(19, 0.14, 0.35);
     bridgeDeck.receiveShadow = true;
-    this.scene.add(water, bridgeDeck);
+    this.scene.add(bridgeDeck);
     for (let bx = 12; bx <= 26; bx += 2.8) {
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.95, 0.16), new THREE.MeshStandardMaterial({ color: '#2b180d' }));
       post.position.set(bx, 0.55, -1.45);
@@ -1192,6 +1186,15 @@ export class Chapter6World {
     this.mistMat.opacity = isNight ? 0.30 : isSunset ? 0.20 : 0.11;
 
     this.extLightPool.update(focusX, isInside ? 0 : isNight ? 1.32 : isSunset ? 0.92 : 0.48, this.animClock, 42, 0.12);
+
+    this.naturalFX?.update(this.animClock, isNight, isSunset, !isInside);
+    this.postBloom.setDynamicGrade(
+      isNight
+        ? { tint: [1.04, 0.92, 0.95], contrast: 1.12, saturation: 0.94, vignette: 0.42, bloomStrength: 0.4, bloomThreshold: 0.78 }
+        : isSunset
+          ? { tint: [1.1, 0.94, 0.86], contrast: 1.07, saturation: 1.1, vignette: 0.34, bloomStrength: 0.34, bloomThreshold: 0.82 }
+          : { tint: [1.0, 1.0, 0.96], contrast: 1.04, saturation: 1.02, vignette: 0.24, bloomStrength: 0.2, bloomThreshold: 0.9 }
+    );
 
     if (this.saiSinFlash > 0) this.saiSinFlash = Math.max(0, this.saiSinFlash - dt);
     this.saiSinMat.opacity = Math.min(1, 0.45 + Math.sin(this.animClock * 3) * 0.12 + this.saiSinFlash * 0.4);

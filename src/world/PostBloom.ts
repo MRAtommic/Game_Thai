@@ -54,20 +54,27 @@ const CinematicHorrorShader = {
       float b = texture2D(tDiffuse, vUv - offset).b;
       vec3 col = vec3(r, g, b);
 
-      // Filmic color grading (chapter tint, contrast, saturation)
+      // Filmic perceptual color grading (apply contrast in sRGB-like curve so shadows NEVER crush to pure #000!)
       col *= uTint;
       float luma = dot(col, vec3(0.299, 0.587, 0.114));
       col = mix(vec3(luma), col, uSaturation);
-      col = (col - 0.5) * uContrast + 0.5;
+      vec3 safeCol = max(col, vec3(0.0));
+      // Mild perceptual lift prevents dark rain/night scenes from collapsing into ink-black void
+      vec3 lifted = pow(safeCol + vec3(0.004), vec3(0.92));
+      col = mix(safeCol, lifted, 0.55);
+      // Soft S-curve contrast centered on midtones in gamma space
+      vec3 gCol = pow(max(col, vec3(0.0)), vec3(0.4545));
+      gCol = clamp((gCol - 0.5) * mix(1.0, uContrast, 0.55) + 0.5, 0.0, 1.0);
+      col = pow(gCol, vec3(2.2));
 
       // Subtle 35mm cinema film grain
-      float noise = (rand(vUv + fract(uTime * 1.37)) - 0.5) * uGrain;
+      float noise = (rand(vUv + fract(uTime * 1.37)) - 0.5) * (uGrain * 0.75);
       col += noise;
 
-      // Smooth optical lens vignette
+      // Gentle optical lens vignette (never obscures screen edges)
       float d = distance(vUv, vec2(0.5));
-      float vig = smoothstep(0.9, 0.24, d);
-      col *= mix(1.0 - uVignette, 1.0, vig);
+      float vig = smoothstep(0.98, 0.28, d);
+      col *= mix(1.0 - min(uVignette, 0.28), 1.0, vig);
 
       gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
     }
@@ -103,17 +110,17 @@ export class PostBloomRenderer {
       const h = Math.max(1, window.innerHeight);
       const composer = new EffectComposer(renderer);
       composer.addPass(new RenderPass(scene, camera));
-      // Keep bloom high-threshold & half-res so white interiors/clothing never glow out and GPU stays fast
-      const safeStrength = Math.min(0.2, strength);
-      const safeRadius = Math.min(0.35, radius);
-      const safeThreshold = Math.max(0.95, threshold);
+      // Keep bloom balanced so lanterns/sun glints glow cinematically without washing out white walls
+      const safeStrength = Math.min(0.45, strength);
+      const safeRadius = Math.min(0.48, radius);
+      const safeThreshold = Math.max(0.76, threshold);
       const bloom = new UnrealBloomPass(
         new THREE.Vector2(Math.max(1, Math.floor(w / 2)), Math.max(1, Math.floor(h / 2))),
         safeStrength,
         safeRadius,
         safeThreshold
       );
-      bloom.enabled = this.quality === 'high';
+      bloom.enabled = this.quality !== 'low';
       composer.addPass(bloom);
       const horror = new ShaderPass(CinematicHorrorShader);
       composer.addPass(horror);
@@ -134,7 +141,7 @@ export class PostBloomRenderer {
     this.quality = getQualityPreset().quality;
     this.lowQuality = this.quality === 'low';
     if (this.bloomPass) {
-      this.bloomPass.enabled = this.quality === 'high';
+      this.bloomPass.enabled = this.quality !== 'low';
     }
   };
 
@@ -149,6 +156,26 @@ export class PostBloomRenderer {
     this.horrorPass.uniforms.uTint.value.set(spec.tint[0], spec.tint[1], spec.tint[2]);
     this.horrorPass.uniforms.uContrast.value = spec.contrast;
     this.horrorPass.uniforms.uSaturation.value = spec.saturation;
+  }
+
+  public setDynamicGrade(opts: {
+    tint: [number, number, number];
+    contrast: number;
+    saturation: number;
+    vignette: number;
+    bloomStrength?: number;
+    bloomThreshold?: number;
+  }): void {
+    if (this.horrorPass) {
+      this.horrorPass.uniforms.uTint.value.set(opts.tint[0], opts.tint[1], opts.tint[2]);
+      this.horrorPass.uniforms.uContrast.value = opts.contrast;
+      this.horrorPass.uniforms.uSaturation.value = opts.saturation;
+      this.horrorPass.uniforms.uVignette.value = opts.vignette;
+    }
+    if (this.bloomPass) {
+      if (opts.bloomStrength !== undefined) this.bloomPass.strength = opts.bloomStrength;
+      if (opts.bloomThreshold !== undefined) this.bloomPass.threshold = opts.bloomThreshold;
+    }
   }
 
   public setHorrorPulse(amount: number): void {
@@ -176,15 +203,14 @@ export class PostBloomRenderer {
       this.motes?.update(this.camera.position.x, dt);
     }
 
-    if (this.composer && this.quality === 'high') {
+    if (this.composer && this.quality !== 'low') {
       if (this.horrorPass) {
         const spec = getChapterGradeSpec(this.preset);
         this.pulse = Math.max(0, this.pulse - 0.035);
         const stress = Math.max(this.pulse, this.sanityStress * 0.45);
         this.horrorPass.uniforms.uTime.value = now * 0.001;
         this.horrorPass.uniforms.uAbberation.value = 0.0011 + stress * 0.0085;
-        this.horrorPass.uniforms.uVignette.value = spec.vignette + stress * 0.26;
-        this.horrorPass.uniforms.uSaturation.value = Math.max(0.65, spec.saturation - this.sanityStress * 0.22);
+        this.horrorPass.uniforms.uVignette.value = Math.max(this.horrorPass.uniforms.uVignette.value, spec.vignette) + stress * 0.14;
       }
       this.composer.render();
     } else {

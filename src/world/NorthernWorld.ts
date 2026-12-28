@@ -248,6 +248,11 @@ export class NorthernWorld {
         this.palanquinGroup,
         this.jaoNangMesh,
         this.rothDaengMesh,
+        this.landmarks.doiRange.group,
+        this.landmarks.instancedFoliage.group,
+        this.landmarks.volumetricShafts.group,
+        this.landmarks.particles.group,
+        this.landmarks.angKaewWater.mesh,
         ...this.spiritWisps.map((w) => w.sprite),
         ...this.ambientWalkers.map((w) => w.mesh),
       ]),
@@ -899,6 +904,48 @@ export class NorthernWorld {
 
     const windFactor = weather === 'storm' ? 2.8 : weather === 'windy' ? 2.1 : weather === 'rain' ? 1.5 : 1.0;
     this.landmarks.waterTex.offset.x = (this.animClock * 0.025 * windFactor) % 1;
+    const periodFX = this.getTimePeriod(gameMinutes);
+    this.landmarks.angKaewWater?.update(this.animClock, periodFX);
+    this.landmarks.instancedFoliage?.update(this.animClock);
+    this.landmarks.volumetricShafts?.update(this.animClock, periodFX);
+    this.landmarks.particles?.update(this.animClock, periodFX);
+
+    const lampEmit = periodFX === 'night' ? 2.6 : periodFX === 'evening' || periodFX === 'dawn' ? 1.7 : 0.15;
+    const coneAlpha = periodFX === 'night' ? 0.24 : periodFX === 'evening' || periodFX === 'dawn' ? 0.14 : 0.0;
+    for (const b of this.landmarks.lampBulbs) b.emissiveIntensity = lampEmit;
+    for (const c of this.landmarks.lampCones) c.uniforms.uOpacity.value = coneAlpha;
+
+    // Dynamic Cinema Bloom + Color Grading tuned for Chiang Mai Lanna Highland mood!
+    if (this.postBloom) {
+      if (periodFX === 'night') {
+        this.postBloom.setDynamicGrade({
+          tint: [0.88, 0.96, 1.08],
+          contrast: 1.09,
+          saturation: 1.0,
+          vignette: 0.38,
+          bloomStrength: 0.42,
+          bloomThreshold: 0.78,
+        });
+      } else if (periodFX === 'evening' || periodFX === 'dawn') {
+        this.postBloom.setDynamicGrade({
+          tint: [1.08, 0.96, 0.9],
+          contrast: 1.06,
+          saturation: 1.12,
+          vignette: 0.3,
+          bloomStrength: 0.36,
+          bloomThreshold: 0.82,
+        });
+      } else {
+        this.postBloom.setDynamicGrade({
+          tint: [0.98, 1.01, 1.04],
+          contrast: 1.04,
+          saturation: 1.06,
+          vignette: 0.22,
+          bloomStrength: 0.22,
+          bloomThreshold: 0.9,
+        });
+      }
+    }
     this.landmarks.swayingLanterns.forEach((l, idx) => {
       l.rotation.z = Math.sin(this.animClock * 1.9 * windFactor + idx * 0.8) * (0.075 * Math.min(2.1, windFactor));
     });
@@ -1130,7 +1177,7 @@ export class NorthernWorld {
     const bezelY = (riding ? 0.96 : 1.42) + surfaceY;
     this.flashlight.position.set(bezelX, bezelY + 0.05, 0.85);
     this.flashTarget.position.set(playerX + facing * 10.2, surfaceY + 0.45, -2.6);
-    this.flashlight.intensity = flashlightOn ? 9.5 : 0;
+    this.flashlight.intensity = flashlightOn ? 28.0 : 0;
 
     this.flashlightBeam.visible = flashlightOn;
     this.flashlightLensGlow.visible = flashlightOn;
@@ -1142,6 +1189,7 @@ export class NorthernWorld {
       this.flashlightLensGlow.position.set(bezelX + facing * 0.04, bezelY, 0.49);
     }
     this.playerFillLight.position.set(playerX, 2.1 + surfaceY, 2.3);
+    this.playerFillLight.intensity = flashlightOn ? 5.2 : 1.05;
 
     // Level architectural camera follow (prevents walls/pillars from tilting forward)
     this.smoothCamX += (playerX - this.smoothCamX) * Math.min(1, dt * 8);

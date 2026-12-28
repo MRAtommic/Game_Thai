@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PostBloomRenderer } from './PostBloom';
+import { buildAyutthayaNaturalFX, NaturalWorldFXPack } from './ChapterNaturalFX';
 import { FixedLightPool, HorizontalBandCuller, createRadialGlowTexture } from './FixedLightPool';
 import { apply2DBillboardMotion, attachWebGLContextGuards, disposeObject3DTree, setBillboardFacingUV } from './WorldPolish';
 import { Ch4CharacterKind, drawCh4CharacterCanvas } from '../art/Chapter4Sprites';
@@ -137,6 +138,7 @@ export class AyutthayaWorld {
   private targetCamZ = 14.2;
   private extLightPool: FixedLightPool;
   private extCuller = new HorizontalBandCuller();
+  private naturalFX?: NaturalWorldFXPack;
   private bgColorTarget = new THREE.Color();
   private cloudColorTarget = new THREE.Color();
 
@@ -186,6 +188,8 @@ export class AyutthayaWorld {
     this.fillLight = new THREE.DirectionalLight('#93c5fd', 0.42);
     this.fillLight.position.set(-20, 12, -16);
     this.scene.add(this.hemiLight, this.sunLight, this.sunLight.target, this.fillLight);
+    this.naturalFX = buildAyutthayaNaturalFX();
+    this.scene.add(this.naturalFX.group);
 
     this.torchLight = new THREE.PointLight('#fb923c', 0, 14, 1.1);
     this.torchLight.position.set(-46, 1.7, 1.4);
@@ -872,6 +876,21 @@ export class AyutthayaWorld {
     );
     (this.celestialGlow.material as THREE.MeshBasicMaterial).opacity = weather === 'storm' ? 0.14 : isNight ? 0.52 : 0.84;
     this.extLightPool.update(playerX, isInside ? 0 : isNight ? 1.25 : 0.48, this.animClock, 44);
+
+    const isDuskAy = !isNight && (hr >= 16.0 || hr < 7.2);
+    this.naturalFX?.update(this.animClock, isNight, isDuskAy, !isInside);
+    this.sunLight.position.set(playerX + (isNight ? -10 : 14), isNight ? 20 : 26, 20);
+    this.sunLight.target.position.set(playerX, 0, -2);
+    this.sunLight.target.updateMatrixWorld();
+    if (this.postBloom) {
+      if (isNight) {
+        this.postBloom.setDynamicGrade({ tint: [0.96, 0.94, 1.04], contrast: 1.1, saturation: 0.96, vignette: 0.38, bloomStrength: 0.42, bloomThreshold: 0.78 });
+      } else if (isDuskAy) {
+        this.postBloom.setDynamicGrade({ tint: [1.1, 0.96, 0.85], contrast: 1.07, saturation: 1.12, vignette: 0.32, bloomStrength: 0.36, bloomThreshold: 0.82 });
+      } else {
+        this.postBloom.setDynamicGrade({ tint: [1.03, 1.0, 0.95], contrast: 1.04, saturation: 1.05, vignette: 0.22, bloomStrength: 0.22, bloomThreshold: 0.9 });
+      }
+    }
 
     const windMult = weather === 'windy' ? 2.4 : weather === 'storm' ? 3.2 : weather === 'rain' ? 1.8 : 1.0;
     const cloudCol =
