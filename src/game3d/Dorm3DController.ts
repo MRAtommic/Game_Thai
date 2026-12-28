@@ -95,6 +95,7 @@ export class Dorm3DController {
 
   public releasePointerLock(): void {
     this.dragLooking = false;
+    this.lookTouchId = null;
     if (document.pointerLockElement === this.canvas) {
       try {
         document.exitPointerLock();
@@ -118,12 +119,35 @@ export class Dorm3DController {
 
   private bindEvents(): void {
     const sig = { signal: this.signal };
+    const clearLookState = () => {
+      this.dragLooking = false;
+      this.lookTouchId = null;
+    };
+
+    window.addEventListener('blur', clearLookState, sig);
+    document.addEventListener(
+      'visibilitychange',
+      () => {
+        if (document.hidden) clearLookState();
+      },
+      sig
+    );
 
     this.canvas.addEventListener(
       'pointerdown',
       (e) => {
         if (!this.canControlLook()) return;
-        if (e.pointerType === 'touch') return;
+        if (e.pointerType === 'touch') {
+          if (this.lookTouchId !== null) return;
+          e.preventDefault();
+          this.lookTouchId = e.pointerId;
+          this.lastTouchX = e.clientX;
+          this.lastTouchY = e.clientY;
+          try {
+            this.canvas.setPointerCapture(e.pointerId);
+          } catch {}
+          return;
+        }
         this.dragLooking = true;
         this.lastDragX = e.clientX;
         this.lastDragY = e.clientY;
@@ -136,10 +160,32 @@ export class Dorm3DController {
       sig
     );
 
+    this.canvas.addEventListener(
+      'pointermove',
+      (e) => {
+        if (e.pointerType !== 'touch' || this.lookTouchId !== e.pointerId || !this.canControlLook()) return;
+        e.preventDefault();
+        const dx = e.clientX - this.lastTouchX;
+        const dy = e.clientY - this.lastTouchY;
+        this.lastTouchX = e.clientX;
+        this.lastTouchY = e.clientY;
+        this.applyLookDelta(dx, dy, 0.0055);
+      },
+      sig
+    );
+
+    const endCanvasTouch = (e: PointerEvent) => {
+      if (this.lookTouchId === e.pointerId) this.lookTouchId = null;
+    };
+    this.canvas.addEventListener('pointerup', endCanvasTouch, sig);
+    this.canvas.addEventListener('pointercancel', endCanvasTouch, sig);
+    this.canvas.addEventListener('lostpointercapture', endCanvasTouch, sig);
+
     window.addEventListener(
       'pointerup',
-      () => {
+      (e) => {
         this.dragLooking = false;
+        if (this.lookTouchId === e.pointerId) this.lookTouchId = null;
       },
       sig
     );
@@ -163,10 +209,18 @@ export class Dorm3DController {
 
     if (this.touchLookZone) {
       this.touchLookZone.addEventListener(
+        'touchmove',
+        (e) => {
+          if (this.canControlLook()) e.preventDefault();
+        },
+        { signal: this.signal, passive: false }
+      );
+      this.touchLookZone.addEventListener(
         'pointerdown',
         (e) => {
           if (!this.canControlLook()) return;
           e.preventDefault();
+          e.stopPropagation();
           this.lookTouchId = e.pointerId;
           this.lastTouchX = e.clientX;
           this.lastTouchY = e.clientY;
@@ -181,11 +235,12 @@ export class Dorm3DController {
         (e) => {
           if (this.lookTouchId !== e.pointerId || !this.canControlLook()) return;
           e.preventDefault();
+          e.stopPropagation();
           const dx = e.clientX - this.lastTouchX;
           const dy = e.clientY - this.lastTouchY;
           this.lastTouchX = e.clientX;
           this.lastTouchY = e.clientY;
-          this.applyLookDelta(dx, dy, 0.0052);
+          this.applyLookDelta(dx, dy, 0.0055);
         },
         sig
       );
@@ -194,6 +249,7 @@ export class Dorm3DController {
       };
       this.touchLookZone.addEventListener('pointerup', endTouchLook, sig);
       this.touchLookZone.addEventListener('pointercancel', endTouchLook, sig);
+      this.touchLookZone.addEventListener('lostpointercapture', endTouchLook, sig);
     }
   }
 
@@ -218,15 +274,21 @@ export class Dorm3DController {
       targetVz = (-cosY * fNorm - sinY * sNorm) * speed;
     }
 
+    // If camera isn't allowed to look (dialogue/modal), drop any stale drag/touch capture
+    if (!this.canControlLook()) {
+      this.dragLooking = false;
+      this.lookTouchId = null;
+    }
+
     // Smooth acceleration & grounded deceleration inertia
     const accelRate = hasInput ? 11.5 : 15.0;
-    const alpha = 1 - Math.exp(-accelRate * dt);
+    const alpha = dt > 0 ? 1 - Math.exp(-accelRate * dt) : 1;
     this.velX = THREE.MathUtils.lerp(this.velX, targetVx, alpha);
     this.velZ = THREE.MathUtils.lerp(this.velZ, targetVz, alpha);
 
     const curSpeed = Math.hypot(this.velX, this.velZ);
     const isMoving = curSpeed > 0.12;
-    if (curSpeed > 0.02) {
+    if (curSpeed > 0.02 && dt > 0) {
       const resolved = this.collider.resolveMove(
         playerPos.x,
         playerPos.y,

@@ -25,6 +25,12 @@ import { clearDialogueHistory } from '../ui/DialogueEnhancer';
 import { setTouchButtonIcon } from '../ui/HudIcons';
 import { renderSharedInventoryBar } from '../ui/InventoryBar';
 import { Isaan3DWorld, IsaanVillageMood } from '../world3d/isaan/Isaan3DWorld';
+import {
+  ISAAN3D_MAX_X,
+  ISAAN3D_MIN_X,
+  ISAAN3D_WALK_MAX_Z,
+  ISAAN3D_WALK_MIN_Z,
+} from '../world3d/isaan/Isaan3DShared';
 import { Dorm3DController } from './Dorm3DController';
 
 const SAVE_CH2_3D_KEY = 'reuan_chan_ch2_3d_save_v1';
@@ -138,8 +144,7 @@ export class Isaan3DEngine extends BaseChapterEngine {
   private touchCrouch3d = document.getElementById('touch-crouch-3d')!;
   private pointerLockHint = document.getElementById('pointer-lock-hint')!;
   private scareFlash = document.getElementById('scare-flash')!;
-  private touchFlashlightOrigin: HTMLElement | null = null;
-  private touchFlashlightNext: ChildNode | null = null;
+  private movedTouchButtons: Array<{ el: HTMLElement; parent: HTMLElement; next: ChildNode | null }> = [];
 
   constructor(canvas: HTMLCanvasElement, sharedSound?: SoundEngine, onExitToMenu?: () => void) {
     super(sharedSound ?? new SoundEngine(), onExitToMenu);
@@ -208,12 +213,13 @@ export class Isaan3DEngine extends BaseChapterEngine {
     if (this.activeDialogue.length === 0) return;
     const cur = this.activeDialogue[this.dialogueIndex];
     if (cur?.choices && cur.choices.length > 0) return;
-    cur?.onFinish?.();
+    const finishCb = cur?.onFinish;
     this.dialogueIndex += 1;
     if (this.dialogueIndex >= this.activeDialogue.length) {
-      this.activeDialogue = [];
-      this.dialogueBox.classList.add('hidden');
+      this.closeDialogueBase();
+      finishCb?.();
     } else {
+      finishCb?.();
       this.renderDialogueLine();
     }
   }
@@ -224,28 +230,94 @@ export class Isaan3DEngine extends BaseChapterEngine {
     return 'festive';
   }
 
+  private resetJoystick3d(): void {
+    this.joyTouchId = null;
+    this.joyForward = 0;
+    this.joyStrafe = 0;
+    this.joySprint = false;
+    this.touchJoystick3d.classList.remove('is-sprinting');
+    this.touchJoystickKnob.style.transform = 'translate(0px, 0px)';
+  }
+
+  private moveTouchBtnToRightRow(el: HTMLElement | null): void {
+    const rightRow = this.touchCrouch3d.parentElement;
+    if (!el || !rightRow || el.parentElement === rightRow) return;
+    if (!this.movedTouchButtons.some((m) => m.el === el) && el.parentElement) {
+      this.movedTouchButtons.push({ el, parent: el.parentElement, next: el.nextSibling });
+    }
+    rightRow.insertBefore(el, this.touchCrouch3d);
+  }
+
+  private syncMobileControls3d(isTouch: boolean): void {
+    this.mobileControls.classList.toggle('hidden', !isTouch);
+    this.touchLookZone.classList.toggle('hidden', !isTouch);
+    this.touchJoystick3d.classList.toggle('hidden', !isTouch);
+    this.touchCrouch3d.classList.toggle('hidden', !isTouch);
+    this.touchCamView.classList.add('hidden');
+    this.touchUp.classList.add('hidden');
+    this.touchDown.classList.add('hidden');
+    this.touchSprint.classList.add('hidden');
+
+    if (isTouch) {
+      // Place all active 3D Isaan buttons in the visible right-hand .touch-stair-row (NOT .touch-util-row which CSS hides in mode-3d!)
+      this.moveTouchBtnToRightRow(this.touchFlashlight);
+      this.moveTouchBtnToRightRow(this.touchBike);
+      this.moveTouchBtnToRightRow(this.touchPhoto);
+      this.moveTouchBtnToRightRow(this.touchShoot);
+
+      this.touchFlashlight.classList.remove('hidden');
+      this.touchBike?.classList.remove('hidden');
+      this.touchPhoto?.classList.remove('hidden');
+      const showShoot = this.huntMode || this.state.flags.hasShotgun;
+      this.touchShoot?.classList.toggle('hidden', !showShoot);
+
+      setTouchButtonIcon(this.touchFlashlight, 'flashlight', undefined, this.state.flashlightOn);
+      this.touchBike?.classList.toggle('active', this.state.ridingBike);
+      this.touchCrouch3d.classList.toggle('active', this.isCrouching);
+      this.touchInteract.textContent = 'E';
+    } else {
+      this.touchFlashlight.classList.add('hidden');
+      this.touchBike?.classList.add('hidden');
+      this.touchPhoto?.classList.add('hidden');
+      this.touchShoot?.classList.add('hidden');
+    }
+  }
+
   private setup3DHud(): void {
     document.body.classList.add('mode-3d');
     this.hudExtra?.classList.remove('hidden');
     this.crosshairEl.classList.remove('hidden');
     this.btnCamView.classList.remove('hidden');
-    this.touchCamView.classList.remove('hidden');
-    this.touchLookZone.classList.remove('hidden');
-    this.touchJoystick3d.classList.remove('hidden');
-    this.touchCrouch3d.classList.remove('hidden');
-
-    if (this.touchFlashlight && this.touchCamView?.parentElement) {
-      this.touchFlashlightOrigin = this.touchFlashlight.parentElement;
-      this.touchFlashlightNext = this.touchFlashlight.nextSibling;
-      this.touchCamView.parentElement.appendChild(this.touchFlashlight);
-    }
     this.controller.syncModeUi();
+    this.syncMobileControls3d(isTouchControlViewport());
   }
 
   private bindInputs(): void {
     const sig = { signal: this.ac.signal };
-    this.dialogueBox.addEventListener('click', () => this.advanceDialogueOrClose(), sig);
+    this.dialogueBox.addEventListener(
+      'click',
+      (e) => {
+        if ((e.target as HTMLElement).closest('.choice-btn')) return;
+        this.advanceDialogueOrClose();
+      },
+      sig
+    );
     this.modalClose.addEventListener('click', () => this.closeBaseModal(), sig);
+    window.addEventListener(
+      'resize',
+      () => {
+        this.syncMobileControls3d(isTouchControlViewport());
+      },
+      sig
+    );
+    window.addEventListener(
+      'blur',
+      () => {
+        this.codes.clear();
+        this.resetJoystick3d();
+      },
+      sig
+    );
 
     window.addEventListener(
       'keydown',
@@ -287,37 +359,52 @@ export class Isaan3DEngine extends BaseChapterEngine {
 
     window.addEventListener('keyup', (e) => this.codes.delete(e.code), sig);
 
-    // Virtual Joystick for Mobile 3D
-    const resetJoy = () => {
-      this.joyTouchId = null;
-      this.joyForward = 0;
-      this.joyStrafe = 0;
-      this.joySprint = false;
-      this.touchJoystickKnob.style.transform = 'translate(-50%, -50%)';
-    };
+    // Virtual Joystick for Mobile 3D (matches Dorm3DEngine deadzone + centered knob transform!)
     const updateJoy = (clientX: number, clientY: number) => {
       const rect = this.touchJoystick3d.getBoundingClientRect();
       const cx = rect.left + rect.width * 0.5;
       const cy = rect.top + rect.height * 0.5;
-      const maxR = rect.width * 0.38;
-      let dx = clientX - cx;
-      let dy = clientY - cy;
+      const maxR = Math.max(24, rect.width * 0.42);
+      const dx = clientX - cx;
+      const dy = clientY - cy;
       const dist = Math.hypot(dx, dy);
-      if (dist > maxR) {
-        dx = (dx / dist) * maxR;
-        dy = (dy / dist) * maxR;
+      const clamped = Math.min(maxR, dist);
+      const ang = Math.atan2(dy, dx);
+      const kx = Math.cos(ang) * clamped;
+      const ky = Math.sin(ang) * clamped;
+      this.touchJoystickKnob.style.transform = `translate(${kx.toFixed(1)}px, ${ky.toFixed(1)}px)`;
+
+      const norm = dist / maxR;
+      if (norm < 0.14) {
+        this.joyForward = 0;
+        this.joyStrafe = 0;
+        this.joySprint = false;
+        this.touchJoystick3d.classList.remove('is-sprinting');
+      } else {
+        this.joyStrafe = kx / maxR;
+        this.joyForward = -(ky / maxR);
+        this.joySprint = norm >= 0.78;
+        this.touchJoystick3d.classList.toggle('is-sprinting', this.joySprint);
       }
-      this.touchJoystickKnob.style.transform = `translate(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px))`;
-      this.joyStrafe = dx / maxR;
-      this.joyForward = -dy / maxR;
-      this.joySprint = dist > maxR * 0.86;
     };
+    this.touchJoystick3d.addEventListener(
+      'touchmove',
+      (e) => {
+        e.preventDefault();
+      },
+      { signal: this.ac.signal, passive: false }
+    );
     this.touchJoystick3d.addEventListener(
       'pointerdown',
       (e) => {
         if (this.joyTouchId !== null) return;
+        e.preventDefault();
+        e.stopPropagation();
+        this.sound.init();
         this.joyTouchId = e.pointerId;
-        this.touchJoystick3d.setPointerCapture(e.pointerId);
+        try {
+          this.touchJoystick3d.setPointerCapture(e.pointerId);
+        } catch {}
         updateJoy(e.clientX, e.clientY);
       },
       sig
@@ -325,12 +412,20 @@ export class Isaan3DEngine extends BaseChapterEngine {
     this.touchJoystick3d.addEventListener(
       'pointermove',
       (e) => {
-        if (this.joyTouchId === e.pointerId) updateJoy(e.clientX, e.clientY);
+        if (this.joyTouchId !== e.pointerId) return;
+        e.preventDefault();
+        e.stopPropagation();
+        updateJoy(e.clientX, e.clientY);
       },
       sig
     );
-    this.touchJoystick3d.addEventListener('pointerup', resetJoy, sig);
-    this.touchJoystick3d.addEventListener('pointercancel', resetJoy, sig);
+    const endJoy = (e: PointerEvent) => {
+      if (this.joyTouchId !== e.pointerId) return;
+      this.resetJoystick3d();
+    };
+    this.touchJoystick3d.addEventListener('pointerup', endJoy, sig);
+    this.touchJoystick3d.addEventListener('pointercancel', endJoy, sig);
+    this.touchJoystick3d.addEventListener('lostpointercapture', endJoy, sig);
   }
 
   private bindHudButtons(): void {
@@ -340,16 +435,41 @@ export class Isaan3DEngine extends BaseChapterEngine {
     this.btnMap.addEventListener('click', () => this.openMapModal(), sig);
     this.btnRules.addEventListener('click', () => this.openRulesModal(), sig);
     this.btnCamView.addEventListener('click', () => this.controller.togglePerspective(), sig);
-    this.touchCamView.addEventListener('click', () => this.controller.togglePerspective(), sig);
-    this.touchFlashlight.addEventListener('click', () => this.toggleFlashlight(), sig);
-    this.touchInteract.addEventListener('click', () => this.handleInteract(), sig);
-    this.touchBike?.addEventListener('click', () => this.toggleBicycle(), sig);
-    this.touchPhoto?.addEventListener('click', () => this.take3DPhotoEvidence(), sig);
-    this.touchShoot?.addEventListener('click', () => this.fireRepelWeapon(), sig);
+    this.touchCamView.addEventListener('click', () => {
+      this.sound.init();
+      this.controller.togglePerspective();
+    }, sig);
+    this.touchFlashlight.addEventListener('click', () => {
+      this.sound.init();
+      this.toggleFlashlight();
+    }, sig);
+    this.touchInteract.addEventListener('click', () => {
+      this.sound.init();
+      if (this.activeDialogue.length > 0) this.advanceDialogueOrClose();
+      else this.handleInteract();
+    }, sig);
+    this.interactPrompt.addEventListener('click', () => {
+      this.sound.init();
+      if (this.activeDialogue.length === 0 && !this.modalOpen) this.handleInteract();
+    }, sig);
+    this.touchBike?.addEventListener('click', () => {
+      this.sound.init();
+      this.toggleBicycle();
+    }, sig);
+    this.touchPhoto?.addEventListener('click', () => {
+      this.sound.init();
+      this.take3DPhotoEvidence();
+    }, sig);
+    this.touchShoot?.addEventListener('click', () => {
+      this.sound.init();
+      this.fireRepelWeapon();
+    }, sig);
     this.touchCrouch3d.addEventListener(
       'click',
       () => {
+        this.sound.init();
         this.isCrouching = !this.isCrouching;
+        this.touchCrouch3d.classList.toggle('active', this.isCrouching);
         this.showToast(this.isCrouching ? 'ย่อตัวลงแล้ว' : 'ยืนขึ้นปกติ');
       },
       sig
@@ -396,9 +516,16 @@ export class Isaan3DEngine extends BaseChapterEngine {
         ...parsed,
         flags: { ...DEFAULT_FLAGS(), ...(parsed.flags ?? {}) },
       };
-      this.playerPos.set(this.state.x, this.state.y, this.state.z);
-      this.controller.yaw = this.state.yaw ?? 0;
-      this.controller.pitch = this.state.pitch ?? -0.04;
+      const safeX = Number.isFinite(this.state.x)
+        ? THREE.MathUtils.clamp(this.state.x, ISAAN3D_MIN_X + 1, ISAAN3D_MAX_X - 1)
+        : 0.0;
+      const safeZ = Number.isFinite(this.state.z)
+        ? THREE.MathUtils.clamp(this.state.z, ISAAN3D_WALK_MIN_Z + 1, ISAAN3D_WALK_MAX_Z - 1)
+        : 1.2;
+      const safeY = Number.isFinite(this.state.y) && this.state.y >= 0 ? this.state.y : 0;
+      this.playerPos.set(safeX, safeY, safeZ);
+      this.controller.yaw = Number.isFinite(this.state.yaw) ? this.state.yaw : 0;
+      this.controller.pitch = Number.isFinite(this.state.pitch) ? this.state.pitch : -0.04;
       this.world.setJujubeThornsVisible(this.state.flags.installedJujubeThorns);
     } catch {
       this.state = this.createNewState();
@@ -424,14 +551,14 @@ export class Isaan3DEngine extends BaseChapterEngine {
 
   private bootSession(): void {
     this.sound.init();
+    this.running = true;
+    this.paused = false;
     this.titleScreen.classList.add('hidden');
     this.hudTop.classList.remove('hidden');
     this.invBar.classList.remove('hidden');
-    if (isTouchControlViewport()) {
-      this.mobileControls.classList.remove('hidden');
-      setTouchButtonIcon(this.touchFlashlight, 'flashlight', undefined, this.state.flashlightOn);
-      this.touchInteract.textContent = 'E';
-    }
+    this.syncMobileControls3d(isTouchControlViewport());
+    // Position camera cleanly at eye height BEFORE the very first frame (prevents underground spawn view!)
+    this.controller.step(0, this.playerPos, { forward: 0, strafe: 0, sprint: false, crouch: false });
     this.syncHud();
     this.renderInventory();
     if (!this.rafStarted) {
@@ -494,12 +621,14 @@ export class Isaan3DEngine extends BaseChapterEngine {
     }
     this.state.flashlightOn = !this.state.flashlightOn;
     this.sound.playSwitchClick();
+    setTouchButtonIcon(this.touchFlashlight, 'flashlight', undefined, this.state.flashlightOn);
     this.syncHud();
   }
 
   private toggleBicycle(): void {
     if (this.state.ridingBike) {
       this.state.ridingBike = false;
+      this.touchBike?.classList.remove('active');
       this.sound.playUIClick();
       this.showToast('ลงจากจักรยานแล้ว');
       return;
@@ -510,6 +639,8 @@ export class Isaan3DEngine extends BaseChapterEngine {
     }
     this.state.ridingBike = true;
     this.isCrouching = false;
+    this.touchBike?.classList.add('active');
+    this.touchCrouch3d.classList.remove('active');
     this.sound.playBicycleBell();
     this.showToast('ขึ้นปั่นจักรยาน 3D แล้ว! (กด [B] เพื่อลง)');
   }
@@ -1268,34 +1399,46 @@ export class Isaan3DEngine extends BaseChapterEngine {
     if (this.shootCooldown > 0) this.shootCooldown = Math.max(0, this.shootCooldown - dt);
 
     const blocked = this.isUiBlocked();
-    this.controller.updateHintVisibility(isTouchControlViewport(), blocked);
+    const isTouch = isTouchControlViewport();
+    this.mobileControls.classList.toggle('overlay-paused', blocked);
+    this.interactPrompt.classList.toggle('overlay-paused', blocked);
+    this.invBar.classList.toggle('overlay-paused', blocked);
+    this.controller.updateHintVisibility(isTouch, blocked);
 
-    let isMoving = false;
-    let bikeSpeed = 0;
+    let forward = 0;
+    let strafe = 0;
+    let sprint = false;
+    let crouch = false;
     if (!blocked) {
-      let forward = this.joyForward;
-      let strafe = this.joyStrafe;
+      forward = this.joyForward;
+      strafe = this.joyStrafe;
       if (this.codes.has('KeyW') || this.codes.has('ArrowUp')) forward += 1;
       if (this.codes.has('KeyS') || this.codes.has('ArrowDown')) forward -= 1;
       if (this.codes.has('KeyD') || this.codes.has('ArrowRight')) strafe += 1;
       if (this.codes.has('KeyA') || this.codes.has('ArrowLeft')) strafe -= 1;
 
-      const sprint = (this.codes.has('ShiftLeft') || this.codes.has('ShiftRight') || this.joySprint) && this.state.stamina > 5;
-      const crouch = !this.state.ridingBike && (this.codes.has('ControlLeft') || this.isCrouching);
+      sprint = (this.codes.has('ShiftLeft') || this.codes.has('ShiftRight') || this.joySprint) && this.state.stamina > 5;
+      crouch = !this.state.ridingBike && (this.codes.has('ControlLeft') || this.isCrouching);
 
       if (this.state.ridingBike && this.playerPos.y > 0.35) {
         this.state.ridingBike = false;
+        this.touchBike?.classList.remove('active');
         this.showToast('จอดจักรยานอัตโนมัติก่อนขึ้นบันได');
       }
+    } else {
+      this.resetJoystick3d();
+    }
 
-      isMoving = this.controller.step(dt, this.playerPos, {
-        forward,
-        strafe,
-        sprint: sprint && !this.state.ridingBike,
-        crouch,
-        speedMultiplier: this.state.ridingBike ? 1.85 : 1.0,
-      });
-
+    // ALWAYS step the camera controller (even while dialogue/modal is open) so camera stays at eye height!
+    const isMoving = this.controller.step(dt, this.playerPos, {
+      forward,
+      strafe,
+      sprint: sprint && !this.state.ridingBike,
+      crouch,
+      speedMultiplier: this.state.ridingBike ? 1.85 : 1.0,
+    });
+    let bikeSpeed = 0;
+    if (!blocked) {
       if (isMoving) {
         if (this.isHidden) this.isHidden = false;
         bikeSpeed = this.state.ridingBike ? (forward >= 0 ? 5.5 : -3.5) : 0;
@@ -1317,6 +1460,7 @@ export class Isaan3DEngine extends BaseChapterEngine {
         this.state.battery = Math.max(0, this.state.battery - 0.55 * dt);
         if (this.state.battery <= 0.2) {
           this.state.flashlightOn = false;
+          setTouchButtonIcon(this.touchFlashlight, 'flashlight', undefined, false);
           this.showToast('ถ่านไฟฉายหมดแล้ว!');
         }
       }
@@ -1326,11 +1470,18 @@ export class Isaan3DEngine extends BaseChapterEngine {
 
       this.activeTargetId = this.world.raycastInteract(3.1);
       const meta = this.activeTargetId ? this.getInteractMeta(this.activeTargetId) : null;
+      const hasTarget = Boolean(meta);
+      this.crosshairEl.classList.toggle('has-target', hasTarget);
+      this.touchInteract.classList.toggle('has-target', hasTarget);
       if (meta) {
         this.setInteractPromptLabel(`[E] ${meta.label}`);
         this.interactPrompt.classList.remove('hidden');
       } else {
         this.interactPrompt.classList.add('hidden');
+      }
+
+      if (isTouch && this.touchShoot) {
+        this.touchShoot.classList.toggle('hidden', !(this.huntMode || this.state.flags.hasShotgun));
       }
 
       this.autoSaveTimer -= dt;
@@ -1339,6 +1490,10 @@ export class Isaan3DEngine extends BaseChapterEngine {
         this.saveGame();
       }
       this.syncHud();
+    } else {
+      this.crosshairEl.classList.remove('has-target');
+      this.touchInteract.classList.remove('has-target');
+      this.interactPrompt.classList.add('hidden');
     }
 
     this.world.update({
@@ -1363,20 +1518,30 @@ export class Isaan3DEngine extends BaseChapterEngine {
 
   public destroy(): void {
     this.saveGame();
+    this.running = false;
     cancelAnimationFrame(this.rafId);
     this.ac.abort();
+    this.resetJoystick3d();
     document.body.classList.remove('mode-3d');
     this.hudExtra?.classList.add('hidden');
     this.crosshairEl.classList.add('hidden');
+    this.crosshairEl.classList.remove('has-target');
     this.pointerLockHint.classList.add('hidden');
     this.touchLookZone.classList.add('hidden');
     this.touchJoystick3d.classList.add('hidden');
     this.touchCrouch3d.classList.add('hidden');
+    this.touchCrouch3d.classList.remove('active');
+    this.touchInteract.classList.remove('has-target');
+    this.touchBike?.classList.remove('active');
     this.btnCamView.classList.add('hidden');
     this.touchCamView.classList.add('hidden');
-    if (this.touchFlashlight && this.touchFlashlightOrigin) {
-      this.touchFlashlightOrigin.insertBefore(this.touchFlashlight, this.touchFlashlightNext);
+    for (const m of this.movedTouchButtons) {
+      if (m.el.parentElement !== m.parent) {
+        m.parent.insertBefore(m.el, m.next);
+      }
     }
+    this.movedTouchButtons = [];
+    this.resetTouchControlsVisibility();
     this.controller.releasePointerLock();
     this.world.destroy();
   }

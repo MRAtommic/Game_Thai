@@ -2901,11 +2901,18 @@ body.sub-large .choice-btn { font-size: 1.04rem; padding: 10px 14px; }
 }
 
 /* 3D Mode Reticle, Pointer Lock Prompt & Touch Look Zone */
+body.mode-3d #game-canvas {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
 #touch-look-zone {
   position: fixed;
   inset: 0;
   z-index: 4;
   touch-action: none;
+  pointer-events: auto;
 }
 
 .touch-joystick-3d {
@@ -3001,6 +3008,7 @@ body.mode-3d .touch-actions {
 body.mode-3d .touch-stair-row {
   gap: 6px;
   margin-bottom: 4px;
+  flex-wrap: nowrap;
 }
 
 body.mode-3d .touch-stair-row .touch-util {
@@ -3014,6 +3022,16 @@ body.mode-3d .touch-stair-row .touch-util {
   justify-content: center;
   background: rgba(12, 16, 26, 0.62);
   border: 1.5px solid rgba(208, 166, 94, 0.38);
+}
+
+body.mode-3d .touch-stair-row .touch-shoot {
+  height: 44px;
+  min-width: 56px;
+  padding: 0 10px;
+  border-radius: 22px;
+  font-size: 0.78rem;
+  background: rgba(145, 32, 32, 0.78);
+  border: 1.5px solid rgba(235, 164, 118, 0.65);
 }
 
 body.mode-3d .touch-stair-row .touch-util.active {
@@ -3099,9 +3117,16 @@ body.mode-3d #touch-interact.has-target {
   }
 
   body.mode-3d .touch-stair-row .touch-util {
-    width: 42px;
-    min-width: 42px;
-    height: 42px;
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+  }
+
+  body.mode-3d .touch-stair-row .touch-shoot {
+    height: 40px;
+    min-width: 48px;
+    padding: 0 8px;
+    font-size: 0.72rem;
   }
 
   body.mode-3d #touch-interact {

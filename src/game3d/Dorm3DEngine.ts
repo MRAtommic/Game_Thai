@@ -542,6 +542,13 @@ export class Dorm3DEngine extends BaseChapterEngine {
       }
     };
     this.touchJoystick3d.addEventListener(
+      'touchmove',
+      (ev) => {
+        ev.preventDefault();
+      },
+      { signal: this.ac.signal, passive: false }
+    );
+    this.touchJoystick3d.addEventListener(
       'pointerdown',
       (ev) => {
         ev.preventDefault();
@@ -560,6 +567,7 @@ export class Dorm3DEngine extends BaseChapterEngine {
       (ev) => {
         if (this.joyTouchId !== ev.pointerId) return;
         ev.preventDefault();
+        ev.stopPropagation();
         updateJoystick(ev.clientX, ev.clientY);
       },
       sig
@@ -570,6 +578,7 @@ export class Dorm3DEngine extends BaseChapterEngine {
     };
     this.touchJoystick3d.addEventListener('pointerup', endJoy, sig);
     this.touchJoystick3d.addEventListener('pointercancel', endJoy, sig);
+    this.touchJoystick3d.addEventListener('lostpointercapture', endJoy, sig);
   }
 
   private toggleFlashlight(): void {
