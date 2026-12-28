@@ -1,4 +1,4 @@
-﻿import * as THREE from 'three';
+import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 export type ChapterVisualPreset = 'ch1' | 'ch2' | 'ch3' | 'ch4' | 'ch5' | 'ch6';
@@ -20,7 +20,7 @@ const CHAPTER_GRADES: Record<ChapterVisualPreset, ChapterGradeSpec> = {
     saturation: 0.94,
     vignette: 0.34,
     moteColor: '#fde68a',
-    moteOpacity: 0.36,
+    moteOpacity: 0.0, // Urban Bangkok dorm — no glowing floating firefly-like motes!
     envIntensity: 0.16,
   },
   ch2: {
@@ -38,7 +38,7 @@ const CHAPTER_GRADES: Record<ChapterVisualPreset, ChapterGradeSpec> = {
     saturation: 0.96,
     vignette: 0.32,
     moteColor: '#fef3c7',
-    moteOpacity: 0.34,
+    moteOpacity: 0.08, // School campus — ultra-subtle dust only, no glowing fireflies
     envIntensity: 0.18,
   },
   ch4: {
@@ -56,7 +56,7 @@ const CHAPTER_GRADES: Record<ChapterVisualPreset, ChapterGradeSpec> = {
     saturation: 0.98,
     vignette: 0.32,
     moteColor: '#bae6fd',
-    moteOpacity: 0.38,
+    moteOpacity: 0.14, // Cool subtle mist specks (Yi Peng lanterns handle sky glow)
     envIntensity: 0.2,
   },
   ch6: {
@@ -212,7 +212,7 @@ export function polishWorldScene(
   scene.userData.__worldPolished = true;
 
   const spec = getChapterGradeSpec(preset);
-  if (highDetail) {
+  if (highDetail && spec.moteOpacity > 0.01) {
     try {
       if (!scene.environment) {
         if (!sharedEnvRT || sharedEnvRenderer !== renderer) {

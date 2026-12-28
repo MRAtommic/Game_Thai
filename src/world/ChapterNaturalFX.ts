@@ -377,13 +377,11 @@ export function buildSchoolNaturalFX(): NaturalWorldFXPack {
   const water = buildWaterShader(-70, -4.6, 0.03, 18, 4.2, '#0d2630', '#1d464d');
   group.add(water.mesh);
 
-  // 6. Volumetric shafts + dust motes + low mist + moths
+  // 6. Volumetric shafts + ultra-subtle ground mist (NO fireflies on urban school campus!)
   const shafts = buildVolumetricShafts([-96, -54, -18, 18, 64, 108]);
   group.add(shafts.group);
-  const motes = buildParticleLayer(120, [-120, 120], [0.6, 7.0], [-3.0, 2.0], '#fff0c4', 7.5, 0.32, 0.42, 0, 311);
   const mist = buildParticleLayer(80, [-120, 120], [0.25, 1.3], [-3.0, 2.2], '#a8c2cc', 70.0, 0.13, 0.2, 0, 312);
-  const fireflies = buildParticleLayer(70, [-110, 118], [0.6, 3.8], [-3.5, 1.5], '#d8ff72', 11.0, 0.65, 0.9, 0, 313);
-  group.add(motes.pts, mist.pts, fireflies.pts);
+  group.add(mist.pts);
 
   return {
     group,
@@ -393,11 +391,8 @@ export function buildSchoolNaturalFX(): NaturalWorldFXPack {
       if (!active) return;
       water.mat.uniforms.uTime.value = clock;
       water.mat.uniforms.uSky.value.set(isNight ? '#15243e' : isDusk ? '#9e5d4a' : '#72a6d4');
-      motes.mat.uniforms.uTime.value = clock;
       mist.mat.uniforms.uTime.value = clock;
-      fireflies.mat.uniforms.uTime.value = clock;
-      fireflies.mat.uniforms.uOpacity.value = isNight ? 0.72 : isDusk ? 0.4 : 0.0;
-      mist.mat.uniforms.uOpacity.value = isNight ? 0.17 : isDusk ? 0.12 : 0.04;
+      mist.mat.uniforms.uOpacity.value = isNight ? 0.16 : isDusk ? 0.11 : 0.03;
       for (const b of lamps.bulbs) b.emissiveIntensity = isNight ? 2.4 : isDusk ? 1.55 : 0.15;
       for (const c of lamps.cones) c.uniforms.uOpacity.value = isNight ? 0.2 : isDusk ? 0.12 : 0.0;
       for (const s of shafts.mats) {

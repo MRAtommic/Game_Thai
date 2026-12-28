@@ -142,6 +142,11 @@ export function createSoi9LampsAndPowerLines(): {
 
     const isCool = i % 3 === 1;
     const bulbColor = isCool ? '#d8f3ff' : '#ffd27a';
+    // Emissive lamp hood & glowing bulb seated snugly inside fixture head
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.44), armMat);
+    hood.position.set(px, 5.22, pz + 1.5);
+    group.add(hood);
+
     const bulbMat = new THREE.MeshStandardMaterial({
       color: '#fff8e1',
       emissive: bulbColor,
@@ -149,8 +154,8 @@ export function createSoi9LampsAndPowerLines(): {
       roughness: 0.18,
     });
     bulbMats.push(bulbMat);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), bulbMat);
-    bulb.position.set(px, 5.12, pz + 1.55);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 10), bulbMat);
+    bulb.position.set(px, 5.14, pz + 1.55);
     group.add(bulb);
 
     const coneMat = new THREE.ShaderMaterial({
@@ -440,21 +445,17 @@ export function createDormVolumetricsAndParticles(): DormAtmosphereFXRefs {
     return mat;
   };
 
-  const moteMat = makePts(140, [-126, 42], [0.6, 12.0], [-2.5, 2.5], '#fde68a', 7.5, 0.34, 0.45);
-  const mistMat = makePts(90, [-126, 42], [0.25, 1.3], [-2.5, 2.8], '#94a3b8', 74.0, 0.14, 0.22);
-  const bugMat = makePts(72, [-122, 38], [3.6, 5.8], [-2.0, 0.8], '#ffe49e', 9.0, 0.72, 1.4);
-  const steamMat = makePts(42, [-82, -62], [0.8, 2.8], [-1.5, 0.6], '#e2e8f0', 22.0, 0.24, 0.4, 0.55);
+  // Keep only urban-authentic atmospheric particles (no fireflies or glowing dots in Bangkok dorm/court!)
+  const mistMat = makePts(90, [-126, 42], [0.25, 1.3], [-2.5, 2.8], '#94a3b8', 74.0, 0.12, 0.22);
+  const steamMat = makePts(42, [-82, -62], [0.8, 2.8], [-1.5, 0.6], '#e2e8f0', 22.0, 0.22, 0.4, 0.55);
 
   return {
     group,
     update: (clock, isNight, isDusk) => {
-      moteMat.uniforms.uTime.value = clock;
       mistMat.uniforms.uTime.value = clock;
-      bugMat.uniforms.uTime.value = clock;
       steamMat.uniforms.uTime.value = clock;
 
-      bugMat.uniforms.uOpacity.value = isNight ? 0.78 : isDusk ? 0.45 : 0.0;
-      mistMat.uniforms.uOpacity.value = isNight ? 0.16 : isDusk ? 0.11 : 0.04;
+      mistMat.uniforms.uOpacity.value = isNight ? 0.14 : isDusk ? 0.09 : 0.03;
       for (const sm of shaftMats) {
         if (isNight) {
           sm.uniforms.uColor.value.set('#8db4ff');

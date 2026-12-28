@@ -404,8 +404,9 @@ body,
 }
 
 .inv-slot {
-  min-width: 54px;
-  height: 54px;
+  min-width: 72px;
+  height: 58px;
+  padding: 4px 6px;
   border-radius: 2px;
   background: rgba(255, 245, 224, 0.03);
   border: 1px solid rgba(188, 152, 92, 0.22);
@@ -552,7 +553,7 @@ body,
 .inv-name {
   font-size: 0.62rem;
   color: var(--text-muted);
-  max-width: 50px;
+  max-width: 82px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

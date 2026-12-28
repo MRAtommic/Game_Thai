@@ -1245,7 +1245,7 @@ export class DormWorld {
 
     // Thai Concrete Utility Pole + Hanging Streetlamp + Tangled Overhead Wires!
     this.addBox(this.scene, 0.28, 4.7, 0.28, '#5e6064', -4.8, 2.35, -0.95);
-    this.addBox(this.scene, 1.2, 0.1, 0.1, '#4a4e54', -4.5, 4.1, -0.95);
+    this.addBox(this.scene, 1.2, 0.1, 0.1, '#4a4e54', -4.35, 4.1, -0.95);
     // Transformer drum
     const trans = new THREE.Mesh(
       new THREE.CylinderGeometry(0.24, 0.24, 0.55, 12),
@@ -1254,15 +1254,17 @@ export class DormWorld {
     trans.position.set(-4.8, 3.65, -0.65);
     this.scene.add(trans);
 
+    // Metal lamp hood & bulb seated snugly under arm tip (-3.95, 4.02, -0.95)
+    this.addBox(this.scene, 0.38, 0.08, 0.28, '#334155', -3.95, 4.03, -0.95);
     const poleBulb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.11, 10, 10),
+      new THREE.SphereGeometry(0.095, 10, 10),
       new THREE.MeshBasicMaterial({ color: '#ffd98a' })
     );
-    poleBulb.position.set(-4.0, 3.65, -0.8);
+    poleBulb.position.set(-3.95, 3.94, -0.95);
     this.scene.add(poleBulb);
 
     const streetLight = new THREE.PointLight('#ffcc70', 2.8, 11.5, 1.35);
-    streetLight.position.set(-4.0, 3.55, 1.25);
+    streetLight.position.set(-3.95, 3.75, 1.15);
     this.scene.add(streetLight);
 
     const streetConeMat = new THREE.MeshBasicMaterial({
@@ -1519,8 +1521,8 @@ export class DormWorld {
       this.addBox(this.scene, 0.52, 0.78, 0.52, idx % 2 === 0 ? '#15803d' : '#1d4ed8', bx, 0.39, -1.65);
     });
 
-    // 2.5D Volumetric Thai Street Trees flanking sidewalks cleanly in open gaps
-    [-23.5, -37.0, -45.2, -57.6, -67.0, -78.0].forEach((tx, idx) => {
+    // 2.5D Volumetric Thai Street Trees flanking sidewalks cleanly in open gaps (never blocking graffiti/warning signs!)
+    [-21.8, -37.0, -42.0, -57.6, -70.8, -75.4].forEach((tx, idx) => {
       const tree = build25DStreetTree({ scale: idx % 2 === 0 ? 1.04 : 0.96 });
       tree.position.set(tx, 0, -2.02 - (idx % 2) * 0.08);
       tree.rotation.y = idx * 0.8;

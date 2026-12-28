@@ -1013,7 +1013,8 @@ export class NorthernWorld {
       const sp = m as THREE.Sprite;
       if (sp.material) sp.material.opacity = mistOpacity;
     });
-    this.fireflyPoints.visible = isOut && weather !== 'storm' && (periodNow === 'night' || periodNow === 'evening');
+    // Fireflies only in the deep Wat Pa forest sanctuary (not on city campus/market!)
+    this.fireflyPoints.visible = isOut && playerX > 125 && weather !== 'storm' && (periodNow === 'night' || periodNow === 'evening');
     if (this.fireflyPoints.visible) {
       const arr = (this.fireflyPoints.geometry.attributes.position as THREE.BufferAttribute).array as Float32Array;
       for (let i = 0; i < arr.length; i += 3) {
