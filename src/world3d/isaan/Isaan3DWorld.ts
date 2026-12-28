@@ -85,6 +85,7 @@ export class Isaan3DWorld {
   private flashlight: THREE.SpotLight;
   private flashlightTarget: THREE.Object3D;
   private flashlightFill: THREE.PointLight;
+  private flashlightBeam: THREE.Mesh;
   private fpFlashlightMesh: THREE.Group;
   private fpBikeBars: THREE.Group;
 
@@ -223,6 +224,23 @@ export class Isaan3DWorld {
     this.flashlightFill = new THREE.PointLight('#ffe8be', 0, 12.0, 1.25);
     this.scene.add(this.flashlightFill);
 
+    const beamGeo = new THREE.ConeGeometry(0.62, 3.6, 18, 1, true);
+    beamGeo.translate(0, -1.8, 0);
+    beamGeo.rotateX(Math.PI / 2);
+    this.flashlightBeam = new THREE.Mesh(
+      beamGeo,
+      new THREE.MeshBasicMaterial({
+        color: '#ffe9b8',
+        transparent: true,
+        opacity: 0.04,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      })
+    );
+    this.flashlightBeam.visible = false;
+    this.scene.add(this.flashlightBeam);
+
     this.fpFlashlightMesh = new THREE.Group();
     const torchBody = new THREE.Mesh(
       new THREE.CylinderGeometry(0.028, 0.032, 0.24, 10),
@@ -267,9 +285,13 @@ export class Isaan3DWorld {
 
   private buildTerrainAndSkyline(): void {
     const totalW = 340;
-    const lateriteMat = createPbrMaterial('laterite_earth', 48, 5);
-    const grassMat = createPbrMaterial('paddy_grass', 64, 24);
-    const roadMat = createPbrMaterial('asphalt_wet', 44, 2);
+    const lateriteMat = createPbrMaterial('laterite_earth', 48, 5, { normalScale: new THREE.Vector2(0.35, 0.35) });
+    const grassMat = createPbrMaterial('paddy_grass', 64, 24, { normalScale: new THREE.Vector2(0.32, 0.32) });
+    const roadMat = createPbrMaterial('asphalt_wet', 44, 2, {
+      roughness: 0.84,
+      metalness: 0.04,
+      normalScale: new THREE.Vector2(0.24, 0.24),
+    });
 
     // Main ground platform across full walkable zone
     this.collider.addPlatform(10, -4.0, 268, 32, 0);
@@ -547,9 +569,15 @@ export class Isaan3DWorld {
       this.flashlight.intensity = (isNight || isIndoors ? 32.0 : 4.2) * batScale;
       this.flashlightFill.position.copy(this.tmpVecA).addScaledVector(this.tmpDir, 0.9);
       this.flashlightFill.intensity = (isNight || isIndoors ? 4.5 : 0.65) * batScale;
+      this.flashlightBeam.visible = !isFirstPerson && (isNight || isIndoors);
+      if (this.flashlightBeam.visible) {
+        this.flashlightBeam.position.copy(this.tmpVecA).addScaledVector(this.tmpDir, 0.25);
+        this.flashlightBeam.lookAt(this.flashlightTarget.position);
+      }
     } else {
       this.flashlight.intensity = 0;
       this.flashlightFill.intensity = 0;
+      this.flashlightBeam.visible = false;
     }
 
     // 6. Update Hardware Light Pool
@@ -560,7 +588,9 @@ export class Isaan3DWorld {
     this.riceBladeMat.uniforms.uTime.value = this.animClock;
     this.riceBladeMat.uniforms.uBaseColor.value.set(isNight ? '#0e2217' : isDusk ? '#283a1a' : '#254a1f');
     this.riceBladeMat.uniforms.uTipColor.value.set(isNight ? '#2e5234' : isDusk ? '#b88930' : '#9ab546');
+    this.volumetricShafts.group.visible = !isIndoors;
     this.volumetricShafts.update(this.animClock, isNight, isDusk);
+    this.particleSystems.group.visible = !isIndoors;
     this.particleSystems.update(this.animClock, isNight, isDusk);
     for (const b of this.lampBulbs) b.emissiveIntensity = isNight ? 2.5 : isDusk ? 1.6 : 0.15;
     for (const c of this.lampCones) c.uniforms.uOpacity.value = isNight ? 0.22 : isDusk ? 0.13 : 0.0;

@@ -12,6 +12,7 @@ import {
 } from '../art/TextureFactory';
 import { build25DStreetTree } from '../world/NatureModels';
 import { buildRealisticCar, buildRealisticMotorcycle } from '../world/VehicleModels';
+import { createDorm3DCanalWaterShader, Dorm3DCanalWaterRefs } from './Dorm3DFX';
 import { createLightHaloSprite, Dorm3DLightPool } from './Dorm3DLightPool';
 import { WorldCollider3D } from './WorldCollider3D';
 
@@ -27,6 +28,7 @@ export interface District3DRefs {
   laundryDrums: THREE.Group[];
   courtBall: THREE.Mesh;
   canalRipples: THREE.Mesh[];
+  canalWaterShader: Dorm3DCanalWaterRefs;
   generatorRotor: THREE.Mesh;
 }
 
@@ -85,8 +87,12 @@ export function buildDorm3DDistrict(
   const grp = new THREE.Group();
   scene.add(grp);
 
-  const concreteMat = createPbrMaterial('concrete_dark', 8, 2);
-  const asphaltMat = createPbrMaterial('asphalt_wet', 18, 2);
+  const concreteMat = createPbrMaterial('concrete_dark', 8, 2, { normalScale: new THREE.Vector2(0.32, 0.32) });
+  const asphaltMat = createPbrMaterial('asphalt_wet', 18, 2, {
+    roughness: 0.84,
+    metalness: 0.04,
+    normalScale: new THREE.Vector2(0.24, 0.24),
+  });
   const zincMat = createPbrMaterial('zinc_rust', 6, 2);
   const metalMat = new THREE.MeshStandardMaterial({ color: '#424a56', metalness: 0.55, roughness: 0.45 });
 
@@ -353,26 +359,10 @@ export function buildDorm3DDistrict(
   collider.addBox('pol_booth_col', -104.5, 1.5, 4.2, 4.3, 3.0, 2.2, true, true);
   collider.addBox('pol_car_col', -99.3, 0.85, 6.2, 4.4, 1.7, 1.9, false, true);
 
-  // D) Canal & Bridge (สะพานข้ามคลองซอย 9 at x = -118.5) + Dead-End Road Barriers (-130)
-  const canalWater = new THREE.Mesh(
-    new THREE.PlaneGeometry(8.6, 26.0),
-    new THREE.MeshStandardMaterial({ color: '#0c2733', roughness: 0.12, metalness: 0.72 })
-  );
-  canalWater.rotation.x = -Math.PI * 0.5;
-  canalWater.position.set(-118.5, -0.34, 11.0);
-  grp.add(canalWater);
-
+  // D) Canal & Bridge (สะพานข้ามคลองซอย 9 at x = -118.5) — Custom GLSL Fresnel Ripple Water Shader!
+  const canalWaterShader = createDorm3DCanalWaterShader();
+  grp.add(canalWaterShader.mesh);
   const canalRipples: THREE.Mesh[] = [];
-  [7.0, 11.0, 15.0].forEach((rz, idx) => {
-    const rip = new THREE.Mesh(
-      new THREE.RingGeometry(0.28, 0.38, 16),
-      new THREE.MeshBasicMaterial({ color: '#67e8f9', transparent: true, opacity: 0.35, side: THREE.DoubleSide })
-    );
-    rip.rotation.x = -Math.PI * 0.5;
-    rip.position.set(-118.5 + (idx - 1) * 1.4, -0.31, rz);
-    grp.add(rip);
-    canalRipples.push(rip);
-  });
 
   const bridgeGroup = new THREE.Group();
   const bridgeDeck = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.38, 14.0), new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.8 }));
@@ -554,20 +544,18 @@ export function buildDorm3DDistrict(
   }
   collider.addBox('east_end_col', 45.2, 1.6, 10.5, 0.5, 3.4, 22.0, true, true);
 
-  // Far-West & East Utility Poles with warm volumetric light halos
+  // Far-West & East Utility Poles (procedural gooseneck arms, metal hoods, bulbs, cones & wires come from Dorm3DFX)
   [-118.5, -104.5, -88.6, -72.5, 24.5, 34.5, 43.2].forEach((px, pi) => {
     const pole = new THREE.Mesh(new THREE.BoxGeometry(0.24, 6.4, 0.24), concreteMat);
     pole.position.set(px, 3.2, 10.35);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 1.3), metalMat);
-    arm.position.set(px, 5.4, 11.0);
-    const halo = createLightHaloSprite('#ffd580', 3.4, 0.4);
-    halo.position.set(px, 5.32, 11.6);
-    grp.add(pole, arm, halo);
+    const halo = createLightHaloSprite('#ffd580', 3.4, 0.36);
+    halo.position.set(px, 5.42, 11.83);
+    grp.add(pole, halo);
     lightPool.addNode({
       id: `dist_lamp_${pi}`,
       x: px,
       y: 5.2,
-      z: 11.6,
+      z: 11.8,
       color: '#ffd580',
       baseIntensity: 3.8,
       distance: 18.0,
@@ -576,7 +564,7 @@ export function buildDorm3DDistrict(
       flickerSeed: pi * 1.1,
       corridorBreakerAffected: false,
       haloSprite: halo,
-      haloBaseOpacity: 0.4,
+      haloBaseOpacity: 0.36,
     });
   });
 
@@ -592,6 +580,7 @@ export function buildDorm3DDistrict(
     laundryDrums,
     courtBall,
     canalRipples,
+    canalWaterShader,
     generatorRotor,
   };
 }

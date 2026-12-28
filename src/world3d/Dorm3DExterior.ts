@@ -53,11 +53,15 @@ export function buildDorm3DExterior(
   const grp = new THREE.Group();
   scene.add(grp);
 
-  const concreteMat = createPbrMaterial('concrete_dark', 8, 2);
-  const asphaltMat = createPbrMaterial('asphalt_wet', 18, 2);
+  const concreteMat = createPbrMaterial('concrete_dark', 8, 2, { normalScale: new THREE.Vector2(0.32, 0.32) });
+  const asphaltMat = createPbrMaterial('asphalt_wet', 18, 2, {
+    roughness: 0.84,
+    metalness: 0.04,
+    normalScale: new THREE.Vector2(0.24, 0.24),
+  });
   const zincMat = createPbrMaterial('zinc_rust', 6, 2);
-  const extWallMat = createPbrMaterial('corridor_wall_ext', 4, 1);
-  const shopStuccoMat = createPbrMaterial('stucco_shop', 2, 1);
+  const extWallMat = createPbrMaterial('corridor_wall_ext', 4, 1, { normalScale: new THREE.Vector2(0.35, 0.35) });
+  const shopStuccoMat = createPbrMaterial('stucco_shop', 2, 1, { normalScale: new THREE.Vector2(0.35, 0.35) });
   const metalMat = new THREE.MeshStandardMaterial({ color: '#424a56', metalness: 0.55, roughness: 0.45 });
 
   // ================= 1. SIDEWALKS, COURTYARD, ROAD & SIDE-ALLEY T-JUNCTION =================
@@ -1030,7 +1034,7 @@ export function buildDorm3DExterior(
     haloBaseOpacity: 0.36,
   });
 
-  // ================= 5. STREET UTILITY POLES, TRANSFORMERS & HANGING CABLES =================
+  // ================= 5. STREET UTILITY POLES & TRANSFORMERS (gooseneck hoods/wires mounted by Dorm3DFX) =================
   const polesX = [-56.8, -46.4, -37.6, -31.2, -15.8, -4.8, 6.0, 17.5];
   polesX.forEach((px, pIdx) => {
     const pole = new THREE.Mesh(new THREE.BoxGeometry(0.26, 6.8, 0.26), concreteMat);
@@ -1045,17 +1049,10 @@ export function buildDorm3DExterior(
       grp.add(trans);
     }
 
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 1.5), metalMat);
-    arm.position.set(px, 5.7, 11.1);
     const lampCol = pIdx % 2 === 0 ? '#ffd580' : '#dceeff';
-    const bulb = new THREE.Mesh(
-      new THREE.BoxGeometry(0.32, 0.08, 0.4),
-      new THREE.MeshBasicMaterial({ color: lampCol })
-    );
-    bulb.position.set(px, 5.62, 11.75);
-    const halo = createLightHaloSprite(lampCol, 3.6, 0.42);
-    halo.position.set(px, 5.56, 11.75);
-    grp.add(arm, bulb, halo);
+    const halo = createLightHaloSprite(lampCol, 3.6, 0.38);
+    halo.position.set(px, 5.42, 11.83);
+    grp.add(halo);
 
     lightPool.addNode({
       id: `soi_lamp_${pIdx}`,
@@ -1070,14 +1067,9 @@ export function buildDorm3DExterior(
       flickerSeed: pIdx * 1.4,
       corridorBreakerAffected: false,
       haloSprite: halo,
-      haloBaseOpacity: 0.42,
+      haloBaseOpacity: 0.38,
     });
   });
-
-  for (let i = 0; i < polesX.length - 1; i++) {
-    addHangingWire(grp, new THREE.Vector3(polesX[i], 6.2, 10.35), new THREE.Vector3(polesX[i + 1], 6.2, 10.35), 0.45, 0.022);
-    addHangingWire(grp, new THREE.Vector3(polesX[i], 5.3, 10.35), new THREE.Vector3(polesX[i + 1], 5.3, 10.35), 0.65, 0.026);
-  }
 
   return {
     hangingUniform,

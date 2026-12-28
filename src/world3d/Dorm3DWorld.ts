@@ -15,6 +15,14 @@ import {
   Prim3DRig,
 } from './Dorm3DCharacters';
 import { buildDorm3DDistrict, District3DRefs } from './Dorm3DDistrict';
+import {
+  createDorm3DInstancedFoliage,
+  createDorm3DLampsAndPowerLines,
+  createDorm3DNoiseHorizon,
+  createDorm3DVolumetricsAndParticles,
+  Dorm3DAtmosphereRefs,
+  Dorm3DLampFXRefs,
+} from './Dorm3DFX';
 import { buildDorm3DExterior, Exterior3DRefs } from './Dorm3DExterior';
 import { animateDorm3DLife, buildDorm3DLife, Dorm3DLifeRefs } from './Dorm3DLife';
 import { createLightHaloSprite, Dorm3DLightPool } from './Dorm3DLightPool';
@@ -33,6 +41,8 @@ export class Dorm3DWorld {
   private exterior: Exterior3DRefs;
   private district: District3DRefs;
   private life: Dorm3DLifeRefs;
+  private lampFX: Dorm3DLampFXRefs;
+  private atmosphereFX: Dorm3DAtmosphereRefs;
 
   private hemiLight: THREE.HemisphereLight;
   private sunMoonLight: THREE.DirectionalLight;
@@ -117,6 +127,7 @@ export class Dorm3DWorld {
     this.sunMoonLight.shadow.bias = -0.0018;
     this.sunMoonLight.shadow.normalBias = 0.04;
     this.scene.add(this.sunMoonLight);
+    this.scene.add(this.sunMoonLight.target);
 
     this.lightningLight = new THREE.DirectionalLight('#cfe2ff', 0);
     this.lightningLight.position.set(-10, 22, 18);
@@ -210,6 +221,16 @@ export class Dorm3DWorld {
     this.exterior = buildDorm3DExterior(this.scene, this.collider, this.lightPool);
     this.district = buildDorm3DDistrict(this.scene, this.collider, this.lightPool);
     this.life = buildDorm3DLife(this.scene);
+
+    // Mount all 10 AAA Graphics FX Systems natively for Dorm 3D (NO fireflies, ZERO path grass!)
+    this.scene.add(createDorm3DNoiseHorizon());
+    this.scene.add(createDorm3DInstancedFoliage());
+    this.lampFX = createDorm3DLampsAndPowerLines([
+      -118.5, -104.5, -88.6, -72.5, -56.8, -46.4, -37.6, -31.2, -15.8, -4.8, 6.0, 17.5, 24.5, 34.5, 43.2,
+    ]);
+    this.scene.add(this.lampFX.group);
+    this.atmosphereFX = createDorm3DVolumetricsAndParticles();
+    this.scene.add(this.atmosphereFX.group);
 
     // Build 3D Player & Characters
     this.playerRig = create3DPlayerRig();
@@ -552,9 +573,13 @@ export class Dorm3DWorld {
     this.exterior.spiritCandleLight.intensity = 1.25 + Math.sin(this.animClock * 6.5) * 0.22;
     animateDorm3DLife(this.life, this.district, dt, this.animClock, gameMinutes);
 
-    // 7. Time of Day Sky Dome, Moon, Fog & Physically-Grounded Indoor/Outdoor Lighting
+    // 7. Time of Day Sky Dome, Moon, Fog, Shadow Frustum Tracking & 10 AAA FX Updates
     this.skyDomeMesh.position.set(playerPos.x, 0, playerPos.z);
     this.moonGroup.position.set(playerPos.x - 46, 66, playerPos.z - 105);
+    this.sunMoonLight.position.set(playerPos.x + 16, 24, playerPos.z + 20);
+    this.sunMoonLight.target.position.set(playerPos.x, playerPos.y, playerPos.z);
+    this.sunMoonLight.target.updateMatrixWorld();
+
     const dayScale = this.updateTimeLighting(
       dt,
       gameMinutes,
@@ -564,12 +589,66 @@ export class Dorm3DWorld {
       isInsideRoom,
       breakerTripped
     );
+    const isNight = dayScale < 0.28;
+    const isDusk = dayScale >= 0.28 && dayScale < 0.72;
     this.moonGroup.visible = dayScale < 0.72;
     this.skyDomeMat.color.set('#ffffff').lerp(this.tmpColor.set('#9ec2e8'), dayScale * 0.65);
     this.lightPool.update(playerPos, playerFloor, this.animClock, breakerTripped, dayScale);
+    this.lampFX.update(dayScale, breakerTripped);
+    this.district.canalWaterShader.update(this.animClock, isNight, isDusk);
+    this.atmosphereFX.update(this.animClock, isNight, isDusk);
+    this.atmosphereFX.group.visible = !isInsideDorm;
     this.updateWeatherFX(dt, weather);
 
-    // 8. Post-Processing Sanity Stress & Render
+    // 8. Dynamic Bloom + Perceptual Color Grading (no black crush!) & Render
+    if (this.postBloom) {
+      if (isInsideDorm && breakerTripped) {
+        this.postBloom.setDynamicGrade({
+          tint: [0.88, 0.92, 1.02],
+          contrast: 1.08,
+          saturation: 0.76,
+          vignette: 0.28,
+          bloomStrength: 0.3,
+          bloomThreshold: 0.86,
+        });
+      } else if (isInsideDorm && playerFloor === 3) {
+        this.postBloom.setDynamicGrade({
+          tint: [0.9, 0.96, 0.94],
+          contrast: 1.09,
+          saturation: 0.82,
+          vignette: 0.27,
+          bloomStrength: 0.32,
+          bloomThreshold: 0.85,
+        });
+      } else if (isNight) {
+        this.postBloom.setDynamicGrade({
+          tint: [0.91, 0.95, 1.05],
+          contrast: 1.06,
+          saturation: 0.95,
+          vignette: 0.24,
+          bloomStrength: 0.32,
+          bloomThreshold: 0.84,
+        });
+      } else if (isDusk) {
+        this.postBloom.setDynamicGrade({
+          tint: [1.06, 0.96, 0.9],
+          contrast: 1.05,
+          saturation: 1.06,
+          vignette: 0.21,
+          bloomStrength: 0.28,
+          bloomThreshold: 0.88,
+        });
+      } else {
+        this.postBloom.setDynamicGrade({
+          tint: [1.01, 1.0, 0.97],
+          contrast: 1.03,
+          saturation: 1.04,
+          vignette: 0.16,
+          bloomStrength: 0.18,
+          bloomThreshold: 0.92,
+        });
+      }
+    }
     this.postBloom?.setSanityStress(Math.max(0, (65 - sanity) / 65));
     void playerPitch;
     if (this.postBloom) this.postBloom.render();

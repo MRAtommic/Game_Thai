@@ -322,7 +322,11 @@ export function createPowerLinesAndGooseneckLamps(): {
     const armTube = new THREE.Mesh(new THREE.TubeGeometry(lampCurve, 10, 0.036, 8, false), steelMat);
     group.add(armTube);
 
-    // Emissive lamp hood & glowing bulb
+    // Emissive lamp hood & glowing bulb seated snugly inside fixture head
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.09, 0.46), steelMat);
+    hood.position.set(px, 5.12, pz + 1.5);
+    group.add(hood);
+
     const bulbMat = new THREE.MeshStandardMaterial({
       color: '#fff6d6',
       emissive: '#ffbc54',
@@ -330,7 +334,7 @@ export function createPowerLinesAndGooseneckLamps(): {
       roughness: 0.2,
     });
     bulbMats.push(bulbMat);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 10), bulbMat);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), bulbMat);
     bulb.position.set(px, 5.02, pz + 1.55);
     group.add(bulb);
 

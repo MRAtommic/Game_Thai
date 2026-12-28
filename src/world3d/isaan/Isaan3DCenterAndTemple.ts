@@ -40,6 +40,8 @@ export interface CenterAndTemple3DRefs {
   campfireLight: THREE.Sprite;
   centerNpcs: { rig: ArticulatedIsaanRig; phase: number }[];
   pondWaterShader: WaterShaderController;
+  lotusPads: THREE.InstancedMesh;
+  lotusBlooms: THREE.InstancedMesh;
 }
 
 export function buildIsaan3DCenterAndTemple(
@@ -492,26 +494,63 @@ export function buildIsaan3DCenterAndTemple(
     addInteractHitbox(group, 'paddy_shrine', 17.5, 1.2, -4.2, 2.0, 2.2, 2.0, targets);
   }
 
-  // 5. Village Pond (+18.2 .. +25.0) — Custom GLSL Animated Water Shader!
+  // 5. Village Pond (+18.2 .. +25.0) — Custom GLSL Animated Water Shader + Instanced Lotus & Bamboo!
   const pondWaterShader = createAnimatedPondWaterShader(21.6, -6.2, 8.2, 11.0);
+  let lotusPads!: THREE.InstancedMesh;
+  let lotusBlooms!: THREE.InstancedMesh;
   {
     group.add(pondWaterShader.mesh);
 
-    // Lotus pads & pink blooms
-    const padMat = new THREE.MeshStandardMaterial({ color: '#2b6b36', roughness: 0.75 });
-    const bloomMat = new THREE.MeshStandardMaterial({ color: '#e87aa2', roughness: 0.65 });
-    for (let i = 0; i < 12; i++) {
-      const lx = 18.6 + (i % 4) * 1.9 + (i % 2) * 0.4;
-      const lz = -3.4 - Math.floor(i / 4) * 2.6;
-      const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.03, 10), padMat);
-      pad.position.set(lx, 0.05, lz);
-      group.add(pad);
-      if (i % 3 === 0) {
-        const flower = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.16, 6), bloomMat);
-        flower.position.set(lx, 0.14, lz);
-        group.add(flower);
+    // GPU Instanced Lotus Pads (36) & Pink Lotus Blossoms (12) bobbing gently on the pond
+    const padGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.03, 10, 1, false, 0, Math.PI * 1.86);
+    const padMat = new THREE.MeshStandardMaterial({ color: '#2b6b36', roughness: 0.72 });
+    const bloomGeo = new THREE.ConeGeometry(0.11, 0.16, 7);
+    const bloomMat = new THREE.MeshStandardMaterial({
+      color: '#e87aa2',
+      emissive: '#6e1d3b',
+      emissiveIntensity: 0.2,
+      roughness: 0.58,
+    });
+    lotusPads = new THREE.InstancedMesh(padGeo, padMat, 36);
+    lotusBlooms = new THREE.InstancedMesh(bloomGeo, bloomMat, 12);
+    const dummy = new THREE.Object3D();
+    let bi = 0;
+    for (let i = 0; i < 36; i++) {
+      const lx = 18.2 + ((i * 1.73) % 6.8);
+      const lz = -1.6 - ((i * 2.11) % 8.8);
+      dummy.position.set(lx, 0.09, lz);
+      dummy.rotation.set(0, i * 1.1, 0);
+      const sc = 0.68 + (i % 4) * 0.2;
+      dummy.scale.set(sc, 1, sc);
+      dummy.updateMatrix();
+      lotusPads.setMatrixAt(i, dummy.matrix);
+      if (i % 3 === 0 && bi < 12) {
+        dummy.position.set(lx, 0.165, lz);
+        dummy.rotation.set(Math.PI, i * 0.8, 0);
+        dummy.scale.setScalar(0.85 + (i % 3) * 0.18);
+        dummy.updateMatrix();
+        lotusBlooms.setMatrixAt(bi++, dummy.matrix);
       }
     }
+    lotusPads.instanceMatrix.needsUpdate = true;
+    lotusBlooms.instanceMatrix.needsUpdate = true;
+    group.add(lotusPads, lotusBlooms);
+
+    // GPU Instanced Swaying Bamboo Culms flanking the pond edge (x = 24.4..25.8, z = -10.8..-4.2)
+    const bambooGeo = new THREE.CylinderGeometry(0.05, 0.08, 6.0, 6);
+    bambooGeo.translate(0, 3.0, 0);
+    const bambooMat = new THREE.MeshStandardMaterial({ color: '#3b5c14', roughness: 0.78 });
+    const bambooInst = new THREE.InstancedMesh(bambooGeo, bambooMat, 42);
+    for (let i = 0; i < 42; i++) {
+      dummy.position.set(24.35 + ((i * 0.37) % 1.5), 0, -10.6 + ((i * 0.91) % 6.4));
+      dummy.rotation.set(((i % 5) - 2) * 0.04, i * 0.7, ((i % 3) - 1) * 0.05);
+      const sy = 0.72 + (i % 4) * 0.16;
+      dummy.scale.set(0.9, sy, 0.9);
+      dummy.updateMatrix();
+      bambooInst.setMatrixAt(i, dummy.matrix);
+    }
+    bambooInst.instanceMatrix.needsUpdate = true;
+    group.add(bambooInst);
 
     // Wooden Fishing Pier (+20.4) with safety guardrails
     const pier = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.14, 3.8), teakMat);
@@ -852,6 +891,8 @@ export function buildIsaan3DCenterAndTemple(
     campfireLight,
     centerNpcs,
     pondWaterShader,
+    lotusPads,
+    lotusBlooms,
   };
 }
 
@@ -877,8 +918,11 @@ export function animateCenterAndTemple3D(
   (refs.campfireLight.material as THREE.SpriteMaterial).opacity =
     (isNight ? 0.6 : 0.28) + Math.sin(clock * 9.5) * 0.14;
 
-  // Real-time GLSL Pond Water Shader animation
+  // Real-time GLSL Pond Water Shader animation + gentle lotus bobbing
   refs.pondWaterShader.update(clock, isNight, isDusk, isLockdown);
+  const bob = Math.sin(clock * 1.6) * 0.015;
+  refs.lotusPads.position.y = bob;
+  refs.lotusBlooms.position.y = bob;
 
   for (const n of refs.centerNpcs) {
     animateIsaanHuman(n.rig, clock, n.rig.isSeated ? 'seated' : 'idle', n.phase);

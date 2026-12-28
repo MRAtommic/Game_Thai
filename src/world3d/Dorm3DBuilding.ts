@@ -5,6 +5,7 @@ import {
   createThaiDoorTexture,
   createThaiWindowTexture,
 } from '../art/TextureFactory';
+import { createLatheWaterTank } from '../world/DormGraphicsFX';
 import { createLightHaloSprite, Dorm3DLightPool } from './Dorm3DLightPool';
 import { WorldCollider3D } from './WorldCollider3D';
 
@@ -822,14 +823,10 @@ export function buildDorm3DBuilding(
   tagInteract(roofBackDoor, 'roof_exit');
   grp.add(roofBackDoor);
 
-  // Giant Stainless Water Tank (x = +1.5, z = -2.2) on steel stand
+  // Giant Lathe-turned Stainless Water Tank (x = +1.5, z = -2.2) on steel stand
   const tankStand = makeSolidMesh(grp, collider, 'roof_tank_stand', 2.1, 0.8, 2.1, 1.5, y4 + 0.4, -2.2, railMat);
-  const waterTank = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.05, 1.05, 2.4, 18),
-    new THREE.MeshStandardMaterial({ color: '#94a3b8', metalness: 0.72, roughness: 0.26 })
-  );
-  waterTank.position.set(1.5, y4 + 2.0, -2.2);
-  waterTank.castShadow = true;
+  const waterTank = createLatheWaterTank(1.58);
+  waterTank.position.set(1.5, y4 + 0.8, -2.2);
   grp.add(waterTank);
   tagInteract(waterTank, 'roof_tank');
   tagInteract(tankStand, 'roof_tank');
