@@ -181,7 +181,7 @@ export class Isaan3DEngine extends BaseChapterEngine {
       pitch: -0.04,
       flashlightOn: false,
       ridingBike: false,
-      inventory: ['torch_ch2', 'camera_ch2'],
+      inventory: ['camera', 'inhaler', 'bicycle'],
       clues: [],
       flags: DEFAULT_FLAGS(),
     };
@@ -414,7 +414,7 @@ export class Isaan3DEngine extends BaseChapterEngine {
     this.state.flashlightOn = true;
     this.state.flags.hasShotgun = true;
     this.state.ammo = 15;
-    this.state.inventory = ['torch_ch2', 'shotgun_ch2'];
+    this.state.inventory = ['camera', 'inhaler'];
     this.playerPos.set(14.0, 0, 1.5);
     this.controller.yaw = 0;
     this.bootSession();

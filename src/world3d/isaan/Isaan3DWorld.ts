@@ -4,6 +4,16 @@ import { TimePeriod } from '../../types';
 import { getQualityPreset } from '../../ui/SettingsMenu';
 import { PostBloomRenderer } from '../../world/PostBloom';
 import { attachWebGLContextGuards, disposeObject3DTree } from '../../world/WorldPolish';
+import {
+  createIsaanParticleSystems,
+  createNoiseDisplacedPhuphanRange,
+  createPowerLinesAndGooseneckLamps,
+  createVolumetricSunShafts,
+  fbm2D,
+  IsaanParticleSystemsRefs,
+  PhuphanRangeRefs,
+  VolumetricShaftsRefs,
+} from '../../world/IsaanGraphicsFX';
 import { createLightHaloSprite, Dorm3DLightPool } from '../Dorm3DLightPool';
 import { WorldCollider3D } from '../WorldCollider3D';
 import {
@@ -85,6 +95,13 @@ export class Isaan3DWorld {
 
   private postBloom?: PostBloomRenderer;
   private cleanupContextGuards?: () => void;
+  private phuphanNorth!: PhuphanRangeRefs;
+  private phuphanSouth!: PhuphanRangeRefs;
+  private volumetricShafts!: VolumetricShaftsRefs;
+  private particleSystems!: IsaanParticleSystemsRefs;
+  private lampBulbs: THREE.MeshStandardMaterial[] = [];
+  private lampCones: THREE.ShaderMaterial[] = [];
+  private riceBladeMat!: THREE.ShaderMaterial;
 
   private animClock = 0;
   private raycaster = new THREE.Raycaster();
@@ -196,14 +213,14 @@ export class Isaan3DWorld {
     this.krasueRig.root.visible = false;
     this.scene.add(this.krasueRig.root);
 
-    // Flashlight SpotLight + Close Fill + 1P Handheld Flashlight & 1P Bike Handlebars
-    this.flashlight = new THREE.SpotLight('#fff1d4', 0, 26, Math.PI * 0.24, 0.55, 1.35);
+    // Flashlight SpotLight (bright long-reach LED!) + Close Fill + 1P Handheld Flashlight & 1P Bike Handlebars
+    this.flashlight = new THREE.SpotLight('#fff6dc', 0, 34, Math.PI * 0.28, 0.78, 0.95);
     this.flashlight.castShadow = false;
     this.flashlightTarget = new THREE.Object3D();
     this.scene.add(this.flashlight, this.flashlightTarget);
     this.flashlight.target = this.flashlightTarget;
 
-    this.flashlightFill = new THREE.PointLight('#ffe8be', 0, 6.5, 1.6);
+    this.flashlightFill = new THREE.PointLight('#ffe8be', 0, 12.0, 1.25);
     this.scene.add(this.flashlightFill);
 
     this.fpFlashlightMesh = new THREE.Group();
@@ -296,62 +313,83 @@ export class Isaan3DWorld {
       this.scene.add(dash);
     }
 
-    // Distant Phuphan Hills silhouette around North & South horizon (360° depth)
-    const hillMat = new THREE.MeshStandardMaterial({ color: '#243c2c', roughness: 0.96 });
-    for (let i = 0; i < 18; i++) {
-      const hx = -140 + i * 18;
-      const h = 11 + (i % 4) * 5.5;
-      const hillN = new THREE.Mesh(new THREE.ConeGeometry(19, h, 7), hillMat);
-      hillN.position.set(hx, h * 0.45, -72 - (i % 3) * 14);
-      this.scene.add(hillN);
+    // 1. Noise-Displaced 360° Phuphan Mountain Ranges (North & South!)
+    this.phuphanNorth = createNoiseDisplacedPhuphanRange();
+    this.phuphanNorth.group.position.set(0, 0, -48);
+    this.scene.add(this.phuphanNorth.group);
 
-      const hillS = new THREE.Mesh(new THREE.ConeGeometry(22, h * 0.85, 7), hillMat);
-      hillS.position.set(hx + 6, h * 0.4, 78 + (i % 3) * 12);
-      this.scene.add(hillS);
-    }
+    this.phuphanSouth = createNoiseDisplacedPhuphanRange();
+    this.phuphanSouth.group.rotation.y = Math.PI;
+    this.phuphanSouth.group.position.set(20, 0, 56);
+    this.scene.add(this.phuphanSouth.group);
 
-    // Sugar Palm silhouettes & Village Streetlamps every 18m along walkway edge
-    const poleMat = new THREE.MeshStandardMaterial({ color: '#585c62', roughness: 0.8 });
-    const bulbMatBase = new THREE.MeshStandardMaterial({
-      color: '#ffefc4',
-      emissive: '#ffc25e',
-      emissiveIntensity: 1.5,
+    // 2. Procedural Gooseneck Streetlamps + Sagging Catenary Power Lines + Silky Volumetric Haze Cones
+    const lampSys = createPowerLinesAndGooseneckLamps();
+    lampSys.group.position.z = 6.5;
+    this.scene.add(lampSys.group);
+    this.lampBulbs = lampSys.bulbMats;
+    this.lampCones = lampSys.volumetricCones;
+
+    // 3. GPU Instanced Swaying Rice Paddies (strictly off the walkway & road — ZERO path grass!)
+    this.riceBladeMat = new THREE.ShaderMaterial({
+      side: THREE.DoubleSide,
+      uniforms: {
+        uTime: { value: 0 },
+        uBaseColor: { value: new THREE.Color('#254a1f') },
+        uTipColor: { value: new THREE.Color('#9ab546') },
+      },
+      vertexShader: /* glsl */ `
+        uniform float uTime;
+        varying float vH;
+        void main() {
+          vH = clamp(position.y, 0.0, 1.0);
+          vec4 wb = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+          float sway = sin(uTime * 1.8 + wb.x * 0.4 + wb.z * 0.35) * 0.14;
+          vec3 p = position;
+          p.x += sway * vH * vH;
+          p.z += sway * 0.45 * vH * vH;
+          gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(p, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uBaseColor;
+        uniform vec3 uTipColor;
+        varying float vH;
+        void main() { gl_FragColor = vec4(mix(uBaseColor, uTipColor, pow(vH, 0.85)), 1.0); }
+      `,
     });
+    const bladePos = [-0.14, 0, 0, 0.14, 0, 0, 0, 0.95, 0, 0, 0, -0.14, 0, 0, 0.14, 0, 0.95, 0];
+    const bladeGeo = new THREE.BufferGeometry();
+    bladeGeo.setAttribute('position', new THREE.Float32BufferAttribute(bladePos, 3));
+    const riceCount = 2400;
+    const riceInst = new THREE.InstancedMesh(bladeGeo, this.riceBladeMat, riceCount);
+    riceInst.frustumCulled = false;
+    const dummy = new THREE.Object3D();
+    for (let i = 0; i < riceCount; i++) {
+      const north = i % 2 === 0;
+      const rx = -132 + ((i * 73.17) % 276);
+      const rz = north ? -19.5 - ((i * 19.7) % 42) : 11.4 + ((i * 23.3) % 42);
+      const patch = 0.72 + fbm2D(rx * 0.08, rz * 0.08, 2) * 0.65;
+      dummy.position.set(rx, 0, rz);
+      dummy.rotation.y = (i * 1.3) % (Math.PI * 2);
+      dummy.scale.set(patch, patch, patch);
+      dummy.updateMatrix();
+      riceInst.setMatrixAt(i, dummy.matrix);
+    }
+    riceInst.instanceMatrix.needsUpdate = true;
+    this.scene.add(riceInst);
+
+    // 4. Volumetric Sun/Moon God Rays & GPU Particle Systems (Fireflies, Dust Motes, Embers, Mist)
+    this.volumetricShafts = createVolumetricSunShafts();
+    this.volumetricShafts.group.position.z = -12;
+    this.scene.add(this.volumetricShafts.group);
+
+    this.particleSystems = createIsaanParticleSystems();
+    this.particleSystems.group.position.z = -2;
+    this.scene.add(this.particleSystems.group);
+
+    // Scenic background sugar palms north & south of the road
     for (let x = -112; x <= 130; x += 18) {
-      // Roadside utility lamp pole (skip deep cemetery so cemetery stays scary & dark!)
-      if (x < 104) {
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 5.4, 8), poleMat);
-        pole.position.set(x, 2.7, 2.65);
-        this.scene.add(pole);
-        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 1.15), poleMat);
-        arm.position.set(x, 5.25, 3.15);
-        this.scene.add(arm);
-        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), bulbMatBase.clone());
-        bulb.position.set(x, 5.15, 3.65);
-        this.scene.add(bulb);
-        const halo = createLightHaloSprite('#ffd484', 1.65, 0.45);
-        halo.position.set(x, 5.15, 3.65);
-        this.scene.add(halo);
-
-        this.lightPool.addNode({
-          id: `village_lamp_${x}`,
-          x,
-          y: 5.05,
-          z: 3.65,
-          color: '#ffd078',
-          baseIntensity: 2.8,
-          distance: 18,
-          decay: 1.35,
-          floor: 0,
-          flickerSeed: Math.abs(x) * 0.09,
-          corridorBreakerAffected: false,
-          bulbMat: bulb.material as THREE.MeshStandardMaterial,
-          haloSprite: halo,
-          haloBaseOpacity: 0.45,
-        });
-      }
-
-      // Scenic background sugar palms north & south of the road
       this.scene.add(buildIsaanTree(x + 5, -19.5 - (Math.abs(x) % 5), 8.2, '#234a20', true));
       this.scene.add(buildIsaanTree(x - 4, 15.5 + (Math.abs(x) % 4), 7.6, '#264f22', true));
     }
@@ -506,9 +544,9 @@ export class Isaan3DWorld {
       this.camera.getWorldDirection(this.tmpDir);
       this.flashlight.position.copy(this.tmpVecA).addScaledVector(this.tmpDir, 0.2);
       this.flashlightTarget.position.copy(this.tmpVecA).addScaledVector(this.tmpDir, 10);
-      this.flashlight.intensity = (isNight || isIndoors ? 26.0 : 3.2) * batScale;
+      this.flashlight.intensity = (isNight || isIndoors ? 32.0 : 4.2) * batScale;
       this.flashlightFill.position.copy(this.tmpVecA).addScaledVector(this.tmpDir, 0.9);
-      this.flashlightFill.intensity = (isNight || isIndoors ? 3.2 : 0.45) * batScale;
+      this.flashlightFill.intensity = (isNight || isIndoors ? 4.5 : 0.65) * batScale;
     } else {
       this.flashlight.intensity = 0;
       this.flashlightFill.intensity = 0;
@@ -518,12 +556,30 @@ export class Isaan3DWorld {
     const dayScale = isNight ? 0 : isDusk ? 0.3 : 1.0;
     this.lightPool.update(playerPos, isIndoors ? 1 : 0, this.animClock, false, dayScale);
 
-    // 7. Animate Zones, Living Village & 3D Krasue Boss
+    // 7. Update ALL 10 AAA FX Systems & Animate Zones
+    this.riceBladeMat.uniforms.uTime.value = this.animClock;
+    this.riceBladeMat.uniforms.uBaseColor.value.set(isNight ? '#0e2217' : isDusk ? '#283a1a' : '#254a1f');
+    this.riceBladeMat.uniforms.uTipColor.value.set(isNight ? '#2e5234' : isDusk ? '#b88930' : '#9ab546');
+    this.volumetricShafts.update(this.animClock, isNight, isDusk);
+    this.particleSystems.update(this.animClock, isNight, isDusk);
+    for (const b of this.lampBulbs) b.emissiveIntensity = isNight ? 2.5 : isDusk ? 1.6 : 0.15;
+    for (const c of this.lampCones) c.uniforms.uOpacity.value = isNight ? 0.22 : isDusk ? 0.13 : 0.0;
+
+    if (this.postBloom) {
+      this.postBloom.setDynamicGrade(
+        isNight
+          ? { tint: isLockdown ? [0.88, 0.96, 0.95] : [0.91, 0.96, 1.06], contrast: 1.08, saturation: 0.96, vignette: 0.3, bloomStrength: 0.34, bloomThreshold: 0.84 }
+          : isDusk
+            ? { tint: [1.08, 0.97, 0.88], contrast: 1.06, saturation: 1.1, vignette: 0.24, bloomStrength: 0.3, bloomThreshold: 0.86 }
+            : { tint: [1.02, 1.01, 0.96], contrast: 1.04, saturation: 1.06, vignette: 0.18, bloomStrength: 0.2, bloomThreshold: 0.92 }
+      );
+    }
+
     if (this.westRefs.group.visible) {
       animateWestVillage3D(this.westRefs, this.animClock, isNight, isLockdown);
     }
     if (this.centerRefs.group.visible) {
-      animateCenterAndTemple3D(this.centerRefs, this.animClock, isNight);
+      animateCenterAndTemple3D(this.centerRefs, this.animClock, isNight, isDusk, isLockdown);
     }
     if (this.eastRefs.group.visible) {
       animateEastFairAndCemetery3D(this.eastRefs, this.animClock, isNight, isLockdown);

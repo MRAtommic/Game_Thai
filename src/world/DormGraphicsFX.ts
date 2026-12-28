@@ -20,8 +20,8 @@ export function createDormNoiseHorizon(): THREE.Group {
   geo.rotateX(-Math.PI * 0.5);
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const colors = new Float32Array(pos.count * 3);
-  const cBase = new THREE.Color('#141c24');
-  const cTop = new THREE.Color('#24303d');
+  const cBase = new THREE.Color('#22303e');
+  const cTop = new THREE.Color('#34485c');
   const cTmp = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
@@ -473,6 +473,10 @@ export function createDormVolumetricsAndParticles(): DormAtmosphereFXRefs {
 
 export function getDormPbrMaterials() {
   return {
-    wetAsphalt: createPbrMaterial('asphalt_wet', 18, 1.6, { roughness: 0.54, metalness: 0.16 }),
+    wetAsphalt: createPbrMaterial('asphalt_wet', 18, 1.6, {
+      roughness: 0.84,
+      metalness: 0.04,
+      normalScale: new THREE.Vector2(0.24, 0.24),
+    }),
   };
 }

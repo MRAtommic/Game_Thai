@@ -807,7 +807,7 @@ export class DormWorld {
       m.position.set(x, 0.014, z);
       this.scene.add(m);
     };
-    addMainRoadMark(83.8, 0.12, '#e2e8f0', -73.1, 1.55); // near curb white line (left of alley)
+    addMainRoadMark(83.8, 0.12, '#6b7a8c', -73.1, 1.55); // soft weathered curb white line (left of alley)
     addMainRoadMark(7.8, 0.12, '#e2e8f0', -19.1, 1.55);  // near curb white line (right of alley)
     addMainRoadMark(99.8, 0.12, '#e2e8f0', -65.2, 5.45); // far edge white line
     for (let rx = -114.0; rx <= -16.5; rx += 4.4) {

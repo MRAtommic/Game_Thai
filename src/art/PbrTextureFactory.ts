@@ -246,9 +246,9 @@ function generateSurfaceData(kind: PbrSurfaceKind): { albedo: HTMLCanvasElement;
       ctx.fillStyle = `rgba(18, 24, 34, ${bandAlpha.toFixed(3)})`;
       ctx.fillRect(0, y, size, 1);
     }
-    for (let i = 0; i < 9000; i++) {
-      ctx.fillStyle = rand() > 0.45 ? 'rgba(255,255,255,0.075)' : 'rgba(0,0,0,0.16)';
-      ctx.fillRect(rand() * size, rand() * size, 2, 2);
+    for (let i = 0; i < 4200; i++) {
+      ctx.fillStyle = rand() > 0.45 ? 'rgba(255,255,255,0.032)' : 'rgba(0,0,0,0.08)';
+      ctx.fillRect(rand() * size, rand() * size, 3, 3);
     }
     // Subtle tar repair cracks along asphalt
     ctx.strokeStyle = 'rgba(14, 18, 24, 0.42)';
@@ -544,7 +544,7 @@ export function createPbrMaterial(
   return new THREE.MeshStandardMaterial({
     map: prep(data.albedo, true),
     normalMap: prep(normalCanvas, false),
-    normalScale: new THREE.Vector2(0.85, 0.85),
+    normalScale: new THREE.Vector2(kind === 'asphalt_wet' ? 0.32 : 0.72, kind === 'asphalt_wet' ? 0.32 : 0.72),
     roughnessMap: prep(roughCanvas, false),
     roughness: 1.0,
     metalness: kind === 'zinc_rust' ? 0.42 : 0.05,

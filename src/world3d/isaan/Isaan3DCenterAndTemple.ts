@@ -1,6 +1,13 @@
 import * as THREE from 'three';
 import { createPbrMaterial } from '../../art/PbrTextureFactory';
 import { mountOptionalGlbModel } from '../../world/ModelAssetLoader';
+import {
+  createAnimatedPondWaterShader,
+  createExtrudedChofah,
+  createLatheDragonJar,
+  createLatheGoldenChedi,
+  WaterShaderController,
+} from '../../world/IsaanGraphicsFX';
 import { createLightHaloSprite, Dorm3DLightPool } from '../Dorm3DLightPool';
 import { WorldCollider3D } from '../WorldCollider3D';
 import {
@@ -32,7 +39,7 @@ export interface CenterAndTemple3DRefs {
   nangTaniRig: ArticulatedIsaanRig;
   campfireLight: THREE.Sprite;
   centerNpcs: { rig: ArticulatedIsaanRig; phase: number }[];
-  pondWater: THREE.Mesh;
+  pondWaterShader: WaterShaderController;
 }
 
 export function buildIsaan3DCenterAndTemple(
@@ -52,7 +59,6 @@ export function buildIsaan3DCenterAndTemple(
   const zincMat = createPbrMaterial('zinc_rust', 2, 1);
   const thatchMat = createPbrMaterial('thatch_roof', 2, 1);
   const stuccoMat = createPbrMaterial('temple_stucco', 2, 2);
-  const pondMat = createPbrMaterial('pond_water', 4, 4, { roughness: 0.16, metalness: 0.12 });
   const goldMat = new THREE.MeshStandardMaterial({
     color: '#e5b842',
     emissive: '#593d08',
@@ -213,49 +219,63 @@ export function buildIsaan3DCenterAndTemple(
       haloBaseOpacity: 0.55,
     });
 
-    // Two glazed Dragon Jars (+3.65, +4.45) — Hiding Spot!
-    const jarMat = new THREE.MeshStandardMaterial({ color: '#4d2b18', roughness: 0.36, metalness: 0.12 });
+    // Two Lathe-turned Glazed Dragon Jars (+3.65, +4.45) — Hiding Spot!
     for (const jx of [3.65, 4.45]) {
-      const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.28, 0.92, 12), jarMat);
-      jar.position.set(jx, 0.46, -4.4);
-      jar.castShadow = true;
+      const jar = createLatheDragonJar(1.08, '#6e2a14');
+      jar.position.set(jx, 0, -4.4);
       group.add(jar);
     }
     addInteractHitbox(group, 'hide_dragon_jars', 4.05, 0.8, -4.4, 1.9, 1.6, 1.5, targets);
 
-    // Upper floor teak deck (main room + front veranda)
-    const upperFloor = new THREE.Mesh(new THREE.BoxGeometry(hw, 0.18, hd + 1.8), teakMat);
-    upperFloor.position.set(hx, floorY - 0.09, hz + 0.9);
+    // Upper floor teak deck (main room + open front veranda Z = -4.2 .. -2.2)
+    const upperFloor = new THREE.Mesh(new THREE.BoxGeometry(hw, 0.18, hd + 1.9), teakMat);
+    upperFloor.position.set(hx, floorY - 0.09, hz + 0.95);
     upperFloor.receiveShadow = true;
     upperFloor.castShadow = true;
     group.add(upperFloor);
-    collider.addPlatform(hx, hz + 0.9, hw, hd + 1.8, floorY);
+    collider.addPlatform(hx, hz + 0.95, hw, hd + 1.9, floorY);
 
-    // Walkable Wooden Staircase on East side (+5.2 .. +6.3) from Z=-2.0 up to Z=-4.2
-    const stairX = 5.45;
+    // FIXED Walkable Front-Veranda Wooden Staircase on East Side (X = 5.55)
+    // Climbs straight north from ground (Z = +0.55, Y = 0) up to open landing (Z = -2.25, Y = 2.35)
+    // Landing sits FLUSH beside open front veranda (Z = -4.2 .. -2.2) with ZERO wall blocking entry!
+    const stairX = 5.55;
     const stairSteps = 10;
-    const stairStartZ = -1.6;
-    const stairEndZ = -4.2;
+    const stairStartZ = 0.55;
+    const stairEndZ = -2.25;
     for (let s = 0; s < stairSteps; s++) {
       const t = (s + 0.5) / stairSteps;
-      const step = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.12, 0.32), teakMat);
+      const step = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.12, 0.34), teakMat);
       step.position.set(stairX, t * floorY, THREE.MathUtils.lerp(stairStartZ, stairEndZ, t));
       step.castShadow = true;
       step.receiveShadow = true;
       group.add(step);
     }
-    // Landing platform connecting top of stairs to veranda
-    const landing = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.16, 1.6), teakMat);
-    landing.position.set(stairX, floorY - 0.08, -5.0);
+    // Sloped stair stringers & handrails on left/right sides ONLY (bottom & top completely OPEN!)
+    for (const side of [-0.84, 0.84]) {
+      const stringer = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.18, 3.65), darkWoodMat);
+      stringer.position.set(stairX + side, floorY * 0.5, (stairStartZ + stairEndZ) * 0.5);
+      stringer.rotation.x = 0.7;
+      group.add(stringer);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 3.65), teakMat);
+      rail.position.set(stairX + side, floorY * 0.5 + 0.85, (stairStartZ + stairEndZ) * 0.5);
+      rail.rotation.x = 0.7;
+      group.add(rail);
+    }
+
+    // Open upper landing connecting top of stairs flush into the front veranda (X = 4.65 .. 6.45, Z = -4.25 .. -2.2)
+    const landing = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.18, 2.05), teakMat);
+    landing.position.set(stairX, floorY - 0.09, -3.22);
+    landing.castShadow = true;
+    landing.receiveShadow = true;
     group.add(landing);
-    collider.addPlatform(stairX, -5.0, 1.65, 1.6, floorY);
+    collider.addPlatform(stairX, -3.22, 1.8, 2.05, floorY);
 
     collider.addRamp({
       id: 'stilt_house_stairs',
-      minX: stairX - 0.85,
-      maxX: stairX + 0.85,
+      minX: stairX - 0.88,
+      maxX: stairX + 0.88,
       minZ: stairEndZ - 0.25,
-      maxZ: stairStartZ + 0.25,
+      maxZ: stairStartZ + 0.3,
       axis: 'z',
       startCoord: stairStartZ,
       endCoord: stairEndZ,
@@ -263,14 +283,15 @@ export function buildIsaan3DCenterAndTemple(
       endY: floorY,
       active: true,
     });
-    // Staircase outer guardrails so player NEVER falls off the stairs!
-    collider.addBox('stilt_stair_rail_e', stairX + 0.88, floorY * 0.65, -2.9, 0.18, floorY + 1.1, 3.0, false, true);
-    collider.addBox('stilt_stair_rail_w', stairX - 0.88, floorY * 0.65, -2.9, 0.18, floorY + 1.1, 3.0, false, true);
+    // Outer stair guardrails span ONLY along the sloped stairs (Z = -2.25 .. +0.55) so landing->veranda is 100% OPEN!
+    collider.addBox('stilt_stair_rail_e', stairX + 0.92, floorY * 0.6, -0.85, 0.16, floorY + 1.0, 2.8, false, true);
+    collider.addBox('stilt_stair_rail_w', stairX - 0.92, floorY * 0.6, -0.85, 0.16, floorY + 1.0, 2.8, false, true);
 
-    // Open Veranda Railings (Ledge-Drop Guard around all exposed edges!)
-    addOpenDeckRailing(group, collider, 'stilt_rail_front', -4.7, hz + 4.9, 4.7, hz + 4.9, floorY);
-    addOpenDeckRailing(group, collider, 'stilt_rail_west', -4.7, hz + 3.1, -4.7, hz + 4.9, floorY);
-    addOpenDeckRailing(group, collider, 'stilt_rail_east_landing', stairX + 0.78, -5.8, stairX + 0.78, -4.2, floorY);
+    // Open Veranda Railings (Ledge-Drop Guard around exposed edges ONLY — East veranda entrance OPEN!)
+    addOpenDeckRailing(group, collider, 'stilt_rail_front', -4.7, -2.2, 4.7, -2.2, floorY);
+    addOpenDeckRailing(group, collider, 'stilt_rail_west', -4.7, -4.2, -4.7, -2.2, floorY);
+    addOpenDeckRailing(group, collider, 'stilt_rail_east_landing', stairX + 0.86, -4.2, stairX + 0.86, -2.2, floorY);
+    addOpenDeckRailing(group, collider, 'stilt_rail_north_landing', 4.7, -4.2, stairX + 0.86, -4.2, floorY);
 
     // Upper House Walls (Walk-in enclosed interior Z = -10.3 to -4.1, Doorway at X = 1.6, Z = -4.1)
     const wallH = 3.0;
@@ -471,13 +492,10 @@ export function buildIsaan3DCenterAndTemple(
     addInteractHitbox(group, 'paddy_shrine', 17.5, 1.2, -4.2, 2.0, 2.2, 2.0, targets);
   }
 
-  // 5. Village Pond (+18.2 .. +25.0) + Wooden Pier (+20.4) + Footbridge (+23.2) + Bamboo Hide (+23.5)
-  const pondWater = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 11.0), pondMat);
+  // 5. Village Pond (+18.2 .. +25.0) — Custom GLSL Animated Water Shader!
+  const pondWaterShader = createAnimatedPondWaterShader(21.6, -6.2, 8.2, 11.0);
   {
-    pondWater.rotation.x = -Math.PI * 0.5;
-    pondWater.position.set(21.6, 0.03, -6.2);
-    pondWater.receiveShadow = true;
-    group.add(pondWater);
+    group.add(pondWaterShader.mesh);
 
     // Lotus pads & pink blooms
     const padMat = new THREE.MeshStandardMaterial({ color: '#2b6b36', roughness: 0.75 });
@@ -569,18 +587,16 @@ export function buildIsaan3DCenterAndTemple(
     group.add(threadLoop);
     addInteractHitbox(group, 'sai_sin_circle', 31.8, 0.9, -1.2, 3.4, 1.8, 3.4, targets);
 
-    // Golden Sri Lanka Bell Chedi (+34.4)
+    // Golden Sri Lanka Bell Chedi (+34.4) — Sculpted LatheGeometry!
     const cx = 34.4;
     const cz = -9.6;
     const cBase = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.2, 3.6), stuccoMat);
     cBase.position.set(cx, 0.6, cz);
     group.add(cBase);
-    const cBell = new THREE.Mesh(new THREE.SphereGeometry(1.35, 16, 14), goldMat);
-    cBell.position.set(cx, 2.35, cz);
-    group.add(cBell);
-    const cSpire = new THREE.Mesh(new THREE.ConeGeometry(0.65, 3.8, 12), goldMat);
-    cSpire.position.set(cx, 5.1, cz);
-    group.add(cSpire);
+    const latheChedi = createLatheGoldenChedi();
+    latheChedi.position.set(cx, 1.2, cz);
+    latheChedi.scale.setScalar(1.38);
+    group.add(latheChedi);
     collider.addBox('temple_chedi', cx, 2.0, cz, 3.8, 4.0, 3.8, true, true);
 
     // GRAND UBOSOT (+40.5, UBOSOT_FLOOR_Y = 1.1m) — SEAMLESS WALK-IN INTERIOR!
@@ -671,6 +687,9 @@ export function buildIsaan3DCenterAndTemple(
     uRoofTop.position.set(ux, uY + uWallH + 1.6, uz);
     uRoofTop.rotation.y = Math.PI * 0.25;
     group.add(uRoofTop);
+    const ubosotChofah = createExtrudedChofah(1.25);
+    ubosotChofah.position.set(ux, uY + uWallH + 3.25, uz);
+    group.add(ubosotChofah);
 
     // Glowing Golden Phra Prathan Altar inside Ubosot
     const altarBase = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.05, 1.5), goldMat);
@@ -832,14 +851,16 @@ export function buildIsaan3DCenterAndTemple(
     nangTaniRig,
     campfireLight,
     centerNpcs,
-    pondWater,
+    pondWaterShader,
   };
 }
 
 export function animateCenterAndTemple3D(
   refs: CenterAndTemple3DRefs,
   clock: number,
-  isNight: boolean
+  isNight: boolean,
+  isDusk = false,
+  isLockdown = false
 ): void {
   // Nang Tani appears eerily at banana clump at night
   refs.nangTaniRig.root.visible = isNight;
@@ -856,12 +877,8 @@ export function animateCenterAndTemple3D(
   (refs.campfireLight.material as THREE.SpriteMaterial).opacity =
     (isNight ? 0.6 : 0.28) + Math.sin(clock * 9.5) * 0.14;
 
-  // Pond water gentle UV shimmer
-  const pondMat = refs.pondWater.material as THREE.MeshStandardMaterial;
-  if (pondMat.map) {
-    pondMat.map.offset.x = Math.sin(clock * 0.25) * 0.08;
-    pondMat.map.offset.y = clock * 0.015;
-  }
+  // Real-time GLSL Pond Water Shader animation
+  refs.pondWaterShader.update(clock, isNight, isDusk, isLockdown);
 
   for (const n of refs.centerNpcs) {
     animateIsaanHuman(n.rig, clock, n.rig.isSeated ? 'seated' : 'idle', n.phase);

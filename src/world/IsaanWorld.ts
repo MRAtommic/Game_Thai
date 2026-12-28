@@ -699,7 +699,14 @@ export class IsaanWorld {
     this.celestialGlow.position.set(0, 15, -33.5);
     this.exteriorGroup.add(this.celestialOrb, this.celestialGlow);
 
-    this.cloudMat = new THREE.MeshStandardMaterial({ color: '#fffbf0', roughness: 0.96, metalness: 0.0, fog: false });
+    this.cloudMat = new THREE.MeshStandardMaterial({
+      color: '#fffbf0',
+      emissive: '#cbd5e1',
+      emissiveIntensity: 0.42,
+      roughness: 1.0,
+      metalness: 0.0,
+      fog: false,
+    });
     for (let ci = 0; ci < 16; ci++) {
       const cg = new THREE.Group();
       const scale = 0.85 + (ci % 4) * 0.3;
@@ -1097,23 +1104,27 @@ export class IsaanWorld {
   }
 
   private buildLandscapeAndRiceFields(): void {
-    // 1. PBR Materials on Rural Laterite Walkway, Wet Asphalt Highway & Lush Paddy Soil
-    const walkwayGeo = new THREE.BoxGeometry(290, 0.4, 9.8);
-    const walkwayMat = createPbrMaterial('laterite_earth', 42, 2.2, { roughness: 0.9 });
+    // 1. PBR Materials on Rural Laterite Walkway (extended forward to eliminate bottom-edge sky gap!), Wet/Dry Asphalt & Paddy Soil
+    const walkwayGeo = new THREE.BoxGeometry(300, 0.4, 18.0);
+    const walkwayMat = createPbrMaterial('laterite_earth', 42, 3.6, { roughness: 0.92 });
     const walkwayMesh = new THREE.Mesh(walkwayGeo, walkwayMat);
-    walkwayMesh.position.set(8, -0.2, 1.45);
+    walkwayMesh.position.set(8, -0.2, 5.2);
     walkwayMesh.receiveShadow = true;
     this.scene.add(walkwayMesh);
 
-    const paddyGeo = new THREE.BoxGeometry(290, 0.36, 16.5);
-    const paddyMat = createPbrMaterial('paddy_grass', 48, 3.6, { roughness: 0.95 });
+    const paddyGeo = new THREE.BoxGeometry(300, 0.36, 18.5);
+    const paddyMat = createPbrMaterial('paddy_grass', 48, 3.8, { roughness: 0.95 });
     const paddyMesh = new THREE.Mesh(paddyGeo, paddyMat);
-    paddyMesh.position.set(8, -0.22, -8.8);
+    paddyMesh.position.set(8, -0.22, -9.6);
     paddyMesh.receiveShadow = true;
     this.scene.add(paddyMesh);
 
-    const roadGeo = new THREE.BoxGeometry(290, 0.04, 2.7);
-    const roadMat = createPbrMaterial('asphalt_wet', 38, 1.0, { roughness: 0.62, metalness: 0.14 });
+    const roadGeo = new THREE.BoxGeometry(300, 0.04, 2.7);
+    const roadMat = createPbrMaterial('asphalt_wet', 38, 1.0, {
+      roughness: 0.92,
+      metalness: 0.03,
+      normalScale: new THREE.Vector2(0.24, 0.24),
+    });
     const roadMesh = new THREE.Mesh(roadGeo, roadMat);
     roadMesh.position.set(8, 0.015, 4.0);
     roadMesh.receiveShadow = true;
@@ -3023,6 +3034,8 @@ export class IsaanWorld {
     const windMult = weather === 'windy' ? 2.4 : weather === 'storm' ? 3.2 : weather === 'rain' ? 1.8 : 1.0;
     const cloudCol = raining ? '#64748b' : isNightSky ? '#334155' : h >= 16.5 ? '#fed7aa' : '#fffdf7';
     this.cloudMat.color.lerp(this.cloudColorTarget.set(cloudCol), Math.min(1, dt * 2.0));
+    this.cloudMat.emissive.lerp(this.cloudColorTarget.set(cloudCol), Math.min(1, dt * 2.0));
+    this.cloudMat.emissiveIntensity = isNightSky ? 0.16 : 0.42;
     this.cloudClusters.forEach((cl) => {
       cl.x += cl.speed * windMult * dt;
       if (cl.x > CH2_MAX_X + 14) cl.x = CH2_MIN_X - 14;
