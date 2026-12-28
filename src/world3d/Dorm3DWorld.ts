@@ -26,6 +26,15 @@ import {
 import { buildDorm3DExterior, Exterior3DRefs } from './Dorm3DExterior';
 import { animateDorm3DLife, buildDorm3DLife, Dorm3DLifeRefs } from './Dorm3DLife';
 import { createLightHaloSprite, Dorm3DLightPool } from './Dorm3DLightPool';
+import {
+  createDynamicSkyDomeShader,
+  createGroundLampPoolDecals,
+  createWetRoadSheenOverlay,
+  DynamicSkyDomeRefs,
+  GroundLampPoolsRefs,
+  WetRoadSheenRefs,
+} from './ShaderUpgrade3D';
+import { buildDorm3DSceneDressing } from './SceneDressing3D';
 import { buildDorm3DRooms, Rooms3DRefs } from './Dorm3DRooms';
 import { WorldCollider3D } from './WorldCollider3D';
 
@@ -43,11 +52,14 @@ export class Dorm3DWorld {
   private life: Dorm3DLifeRefs;
   private lampFX: Dorm3DLampFXRefs;
   private atmosphereFX: Dorm3DAtmosphereRefs;
+  private skyDome!: DynamicSkyDomeRefs;
+  private wetRoadSheen!: WetRoadSheenRefs;
+  private lampPools!: GroundLampPoolsRefs;
+  private dressing!: { group: THREE.Group; update: (clock: number, isNight: boolean, isDusk: boolean) => void };
 
   private hemiLight: THREE.HemisphereLight;
   private sunMoonLight: THREE.DirectionalLight;
   private lightningLight: THREE.DirectionalLight;
-  private skyDomeMat: THREE.MeshBasicMaterial;
   private skyDomeMesh: THREE.Mesh;
   private moonGroup: THREE.Group;
   private flashlight: THREE.SpotLight;
@@ -133,44 +145,9 @@ export class Dorm3DWorld {
     this.lightningLight.position.set(-10, 22, 18);
     this.scene.add(this.lightningLight);
 
-    // 360-degree Atmospheric Bangkok Night/Dusk Sky Dome + Glowing Moon & Halo
-    const skyCanvas = document.createElement('canvas');
-    skyCanvas.width = 512;
-    skyCanvas.height = 256;
-    const sctx = skyCanvas.getContext('2d')!;
-    const skyGrad = sctx.createLinearGradient(0, 0, 0, 256);
-    skyGrad.addColorStop(0.0, '#091024');
-    skyGrad.addColorStop(0.36, '#15223d');
-    skyGrad.addColorStop(0.56, '#2b3650');
-    skyGrad.addColorStop(0.68, '#4a3d46'); // subtle Bangkok sodium horizon glow
-    skyGrad.addColorStop(0.82, '#181e2c');
-    skyGrad.addColorStop(1.0, '#0c101a');
-    sctx.fillStyle = skyGrad;
-    sctx.fillRect(0, 0, 512, 256);
-    // Faint drifting night cloud bands
-    for (let ci = 0; ci < 22; ci++) {
-      const cx = ((ci * 73) % 512);
-      const cy = 62 + ((ci * 31) % 74);
-      const cg = sctx.createRadialGradient(cx, cy, 4, cx, cy, 44 + (ci % 4) * 16);
-      cg.addColorStop(0, 'rgba(170, 192, 224, 0.14)');
-      cg.addColorStop(1, 'rgba(170, 192, 224, 0)');
-      sctx.fillStyle = cg;
-      sctx.beginPath();
-      sctx.ellipse(cx, cy, 62, 16, 0, 0, Math.PI * 2);
-      sctx.fill();
-    }
-    // Crisp subtle starfield in upper sky
-    for (let si = 0; si < 90; si++) {
-      const sx = (si * 97 + 19) % 512;
-      const sy = 10 + ((si * 43) % 92);
-      const a = 0.25 + ((si % 5) * 0.12);
-      sctx.fillStyle = `rgba(235, 242, 255, ${a.toFixed(2)})`;
-      sctx.fillRect(sx, sy, si % 4 === 0 ? 2 : 1.2, si % 4 === 0 ? 2 : 1.2);
-    }
-    const skyTex = new THREE.CanvasTexture(skyCanvas);
-    skyTex.colorSpace = THREE.SRGBColorSpace;
-    this.skyDomeMat = new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false });
-    this.skyDomeMesh = new THREE.Mesh(new THREE.SphereGeometry(165, 28, 18), this.skyDomeMat);
+    // Procedural 360° Dynamic Bangkok Night/Dusk Sky Dome (FBM Storm Clouds + Sodium Horizon + Stars)
+    this.skyDome = createDynamicSkyDomeShader(172);
+    this.skyDomeMesh = this.skyDome.mesh;
     this.scene.add(this.skyDomeMesh);
 
     this.moonGroup = new THREE.Group();
@@ -225,12 +202,20 @@ export class Dorm3DWorld {
     // Mount all 10 AAA Graphics FX Systems natively for Dorm 3D (NO fireflies, ZERO path grass!)
     this.scene.add(createDorm3DNoiseHorizon());
     this.scene.add(createDorm3DInstancedFoliage());
-    this.lampFX = createDorm3DLampsAndPowerLines([
+    const soiPoleXs = [
       -118.5, -104.5, -88.6, -72.5, -56.8, -46.4, -37.6, -31.2, -15.8, -4.8, 6.0, 17.5, 24.5, 34.5, 43.2,
-    ]);
+    ];
+    this.lampFX = createDorm3DLampsAndPowerLines(soiPoleXs);
     this.scene.add(this.lampFX.group);
     this.atmosphereFX = createDorm3DVolumetricsAndParticles();
     this.scene.add(this.atmosphereFX.group);
+
+    // GLSL Wet-Road Fresnel Puddle Sheen & Volumetric Ground Lamp Glow Pools along Soi 9
+    this.wetRoadSheen = createWetRoadSheenOverlay(176, 7.6, -42, 14.8, -0.02);
+    this.scene.add(this.wetRoadSheen.mesh);
+    this.lampPools = createGroundLampPoolDecals(soiPoleXs, 12.6, 0.008, true);
+    this.scene.add(this.lampPools.group);
+    this.dressing = buildDorm3DSceneDressing(this.scene);
 
     // Build 3D Player & Characters
     this.playerRig = create3DPlayerRig();
@@ -591,10 +576,20 @@ export class Dorm3DWorld {
     );
     const isNight = dayScale < 0.28;
     const isDusk = dayScale >= 0.28 && dayScale < 0.72;
-    this.moonGroup.visible = dayScale < 0.72;
-    this.skyDomeMat.color.set('#ffffff').lerp(this.tmpColor.set('#9ec2e8'), dayScale * 0.65);
+    this.moonGroup.visible = false;
+    this.tmpDir.set(-0.38, isNight ? 0.42 : isDusk ? 0.18 : 0.65, -0.88).normalize();
+    this.skyDome.update(
+      this.animClock,
+      playerPos,
+      isNight ? 'night' : isDusk ? 'dusk' : 'day',
+      this.tmpDir,
+      0.85
+    );
     this.lightPool.update(playerPos, playerFloor, this.animClock, breakerTripped, dayScale);
     this.lampFX.update(dayScale, breakerTripped);
+    this.lampPools.update(isNight ? 0.26 : isDusk ? 0.18 : 0.02);
+    this.wetRoadSheen.update(this.animClock, isNight, isDusk);
+    this.dressing.update(this.animClock, isNight, isDusk);
     this.district.canalWaterShader.update(this.animClock, isNight, isDusk);
     this.atmosphereFX.update(this.animClock, isNight, isDusk);
     this.atmosphereFX.group.visible = !isInsideDorm;

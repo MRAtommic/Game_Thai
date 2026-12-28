@@ -172,7 +172,7 @@ export class Isaan3DEngine extends BaseChapterEngine {
   private createNewState(): Ch2SaveState3D {
     return {
       day: 1,
-      timePeriod: 'morning',
+      timePeriod: 'evening',
       sanity: 100,
       baht: 120,
       stamina: 100,

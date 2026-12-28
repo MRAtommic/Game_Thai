@@ -316,6 +316,7 @@ export function buildIsaan3DLifeAndTraffic(scene: THREE.Scene): Isaan3DLifeRefs 
     const fz = -3.0 - (i % 4) * 2.6;
     const sp = createLightHaloSprite('#d8ff72', 0.32, 0.55);
     sp.position.set(fx, fy, fz);
+    sp.visible = false; // strictly night-only — never show green blobs in daytime!
     group.add(sp);
     fireflies.push(sp);
     fireflySeeds.push({ x: fx, y: fy, z: fz, phase: i * 1.13 });

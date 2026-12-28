@@ -14,6 +14,13 @@ import {
   PhuphanRangeRefs,
   VolumetricShaftsRefs,
 } from '../../world/IsaanGraphicsFX';
+import {
+  createDynamicSkyDomeShader,
+  createGroundLampPoolDecals,
+  DynamicSkyDomeRefs,
+  GroundLampPoolsRefs,
+} from '../ShaderUpgrade3D';
+import { buildIsaan3DSceneDressing } from '../SceneDressing3D';
 import { createLightHaloSprite, Dorm3DLightPool } from '../Dorm3DLightPool';
 import { WorldCollider3D } from '../WorldCollider3D';
 import {
@@ -76,8 +83,9 @@ export class Isaan3DWorld {
 
   private hemiLight: THREE.HemisphereLight;
   private sunMoonLight: THREE.DirectionalLight;
-  private skyDomeMat: THREE.MeshBasicMaterial;
-  private skyDomeMesh: THREE.Mesh;
+  private skyDome!: DynamicSkyDomeRefs;
+  private lampPools!: GroundLampPoolsRefs;
+  private dressing!: { group: THREE.Group; update: (clock: number, isNight: boolean, isDusk: boolean) => void };
   private celestialGroup: THREE.Group;
   private moonMesh: THREE.Mesh;
   private moonHalo: THREE.Sprite;
@@ -151,33 +159,28 @@ export class Isaan3DWorld {
     this.sunMoonLight.castShadow = qp.shadows;
     this.sunMoonLight.shadow.mapSize.set(qp.shadowSize, qp.shadowSize);
     this.sunMoonLight.shadow.camera.near = 2;
-    this.sunMoonLight.shadow.camera.far = 95;
-    this.sunMoonLight.shadow.camera.left = -28;
-    this.sunMoonLight.shadow.camera.right = 28;
-    this.sunMoonLight.shadow.camera.top = 28;
-    this.sunMoonLight.shadow.camera.bottom = -12;
-    this.sunMoonLight.shadow.bias = -0.0018;
-    this.sunMoonLight.shadow.normalBias = 0.04;
+    this.sunMoonLight.shadow.camera.far = 85;
+    this.sunMoonLight.shadow.camera.left = -22;
+    this.sunMoonLight.shadow.camera.right = 22;
+    this.sunMoonLight.shadow.camera.top = 22;
+    this.sunMoonLight.shadow.camera.bottom = -14;
+    this.sunMoonLight.shadow.bias = -0.0012;
+    this.sunMoonLight.shadow.normalBias = 0.035;
     this.scene.add(this.sunMoonLight);
     this.scene.add(this.sunMoonLight.target);
 
-    // 360° Sky Dome + Moon/Sun
-    this.skyDomeMat = new THREE.MeshBasicMaterial({
-      color: '#6ca4d6',
-      side: THREE.BackSide,
-      fog: false,
-      depthWrite: false,
-    });
-    this.skyDomeMesh = new THREE.Mesh(new THREE.SphereGeometry(210, 24, 16), this.skyDomeMat);
-    this.scene.add(this.skyDomeMesh);
+    // Procedural 360° Dynamic Sky Dome (Rayleigh + Drifting FBM Clouds + Sun/Moon Halo + Stars)
+    this.skyDome = createDynamicSkyDomeShader(215);
+    this.scene.add(this.skyDome.mesh);
 
     this.celestialGroup = new THREE.Group();
     this.moonMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(5.5, 16, 16),
+      new THREE.SphereGeometry(4.6, 16, 16),
       new THREE.MeshBasicMaterial({ color: '#fff8dc', fog: false })
     );
-    this.moonHalo = createLightHaloSprite('#ffeebb', 24, 0.55);
+    this.moonHalo = createLightHaloSprite('#ffeebb', 24, 0.52);
     this.celestialGroup.add(this.moonMesh, this.moonHalo);
+    this.celestialGroup.visible = false;
     this.scene.add(this.celestialGroup);
 
     // World Collider & Hardware Light Pool (8 PointLights max)
@@ -285,13 +288,35 @@ export class Isaan3DWorld {
 
   private buildTerrainAndSkyline(): void {
     const totalW = 340;
-    const lateriteMat = createPbrMaterial('laterite_earth', 48, 5, { normalScale: new THREE.Vector2(0.35, 0.35) });
-    const grassMat = createPbrMaterial('paddy_grass', 64, 24, { normalScale: new THREE.Vector2(0.32, 0.32) });
-    const roadMat = createPbrMaterial('asphalt_wet', 44, 2, {
-      roughness: 0.84,
-      metalness: 0.04,
-      normalScale: new THREE.Vector2(0.24, 0.24),
-    });
+    const maxAniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy() || 1);
+    const applyAniso = (mat: THREE.MeshStandardMaterial) => {
+      if (mat.map) mat.map.anisotropy = maxAniso;
+      if (mat.normalMap) mat.normalMap.anisotropy = maxAniso;
+      if (mat.roughnessMap) mat.roughnessMap.anisotropy = maxAniso;
+      return mat;
+    };
+
+    const lateriteMat = applyAniso(
+      createPbrMaterial('laterite_earth', 96, 8, {
+        color: '#b88d68',
+        normalScale: new THREE.Vector2(0.24, 0.24),
+        roughness: 0.92,
+      })
+    );
+    const grassMat = applyAniso(
+      createPbrMaterial('paddy_grass', 84, 30, {
+        color: '#52783e',
+        normalScale: new THREE.Vector2(0.26, 0.26),
+        roughness: 0.92,
+      })
+    );
+    const roadMat = applyAniso(
+      createPbrMaterial('asphalt_wet', 54, 2, {
+        roughness: 0.78,
+        metalness: 0.06,
+        normalScale: new THREE.Vector2(0.22, 0.22),
+      })
+    );
 
     // Main ground platform across full walkable zone
     this.collider.addPlatform(10, -4.0, 268, 32, 0);
@@ -319,12 +344,43 @@ export class Isaan3DWorld {
     walkway.receiveShadow = true;
     this.scene.add(walkway);
 
-    // Rural 2-Lane Asphalt Highway (Z = 6.2, width = 6.6)
+    // Undulating Noise-Displaced Earthen Paddy Bunds (คันนา) framing North & South borders!
+    const buildBund = (zCenter: number, seed: number) => {
+      const geo = new THREE.PlaneGeometry(290, 2.6, 160, 6);
+      geo.rotateX(-Math.PI * 0.5);
+      const pos = geo.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i);
+        const vz = pos.getZ(i);
+        const env = Math.max(0, 1 - Math.pow(vz / 1.3, 2));
+        const n = fbm2D(vx * 0.14 + seed, vz * 0.5, 3);
+        pos.setY(i, env * (0.18 + n * 0.36) - 0.05);
+      }
+      geo.computeVertexNormals();
+      const m = new THREE.Mesh(geo, lateriteMat);
+      m.position.set(10, 0.0, zCenter);
+      m.receiveShadow = true;
+      m.castShadow = true;
+      return m;
+    };
+    this.scene.add(buildBund(-18.8, 2.1));
+    this.scene.add(buildBund(10.1, 7.4));
+
+    // Rural 2-Lane Asphalt Highway (Z = 6.2, width = 6.6) + subtle gravel shoulders
     const road = new THREE.Mesh(new THREE.PlaneGeometry(310, ISAAN3D_ROAD_WIDTH), roadMat);
     road.rotation.x = -Math.PI * 0.5;
     road.position.set(10, 0.015, ISAAN3D_ROAD_Z);
     road.receiveShadow = true;
     this.scene.add(road);
+
+    const shoulderMat = new THREE.MeshStandardMaterial({ color: '#786c5c', roughness: 0.96 });
+    for (const sz of [ISAAN3D_ROAD_Z - ISAAN3D_ROAD_WIDTH * 0.5 - 0.25, ISAAN3D_ROAD_Z + ISAAN3D_ROAD_WIDTH * 0.5 + 0.25]) {
+      const sh = new THREE.Mesh(new THREE.PlaneGeometry(310, 0.55), shoulderMat);
+      sh.rotation.x = -Math.PI * 0.5;
+      sh.position.set(10, 0.009, sz);
+      sh.receiveShadow = true;
+      this.scene.add(sh);
+    }
 
     // Dashed yellow center lane markings
     const dashMat = new THREE.MeshBasicMaterial({ color: '#e6c24a' });
@@ -345,31 +401,44 @@ export class Isaan3DWorld {
     this.phuphanSouth.group.position.set(20, 0, 56);
     this.scene.add(this.phuphanSouth.group);
 
-    // 2. Procedural Gooseneck Streetlamps + Sagging Catenary Power Lines + Silky Volumetric Haze Cones
+    // 2. Procedural Gooseneck Streetlamps + Sagging Catenary Power Lines + Ground Glow Pools
     const lampSys = createPowerLinesAndGooseneckLamps();
     lampSys.group.position.z = 6.5;
     this.scene.add(lampSys.group);
     this.lampBulbs = lampSys.bulbMats;
     this.lampCones = lampSys.volumetricCones;
 
-    // 3. GPU Instanced Swaying Rice Paddies (strictly off the walkway & road — ZERO path grass!)
+    const lampXs: number[] = [];
+    for (let lx = -112; lx <= 102; lx += 18) lampXs.push(lx);
+    this.lampPools = createGroundLampPoolDecals(lampXs, 4.2, 0.028, false);
+    this.scene.add(this.lampPools.group);
+    this.dressing = buildIsaan3DSceneDressing(this.scene);
+
+    // 3. Dense Lush GPU Instanced Rice Paddies (6,000 multi-blade curved clusters — ZERO path grass!)
     this.riceBladeMat = new THREE.ShaderMaterial({
       side: THREE.DoubleSide,
       uniforms: {
         uTime: { value: 0 },
-        uBaseColor: { value: new THREE.Color('#254a1f') },
-        uTipColor: { value: new THREE.Color('#9ab546') },
+        uBaseColor: { value: new THREE.Color('#1d3d1c') },
+        uTipColor: { value: new THREE.Color('#6f9638') },
       },
       vertexShader: /* glsl */ `
         uniform float uTime;
         varying float vH;
+        varying vec3 vTint;
         void main() {
           vH = clamp(position.y, 0.0, 1.0);
           vec4 wb = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-          float sway = sin(uTime * 1.8 + wb.x * 0.4 + wb.z * 0.35) * 0.14;
+          float sway = sin(uTime * 1.7 + wb.x * 0.35 + wb.z * 0.3) * 0.16;
+          sway += sin(uTime * 2.9 + wb.x * 0.85) * 0.05;
           vec3 p = position;
           p.x += sway * vH * vH;
           p.z += sway * 0.45 * vH * vH;
+          #ifdef USE_INSTANCING_COLOR
+            vTint = instanceColor;
+          #else
+            vTint = vec3(1.0);
+          #endif
           gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(p, 1.0);
         }
       `,
@@ -377,29 +446,64 @@ export class Isaan3DWorld {
         uniform vec3 uBaseColor;
         uniform vec3 uTipColor;
         varying float vH;
-        void main() { gl_FragColor = vec4(mix(uBaseColor, uTipColor, pow(vH, 0.85)), 1.0); }
+        varying vec3 vTint;
+        void main() {
+          vec3 col = mix(uBaseColor, uTipColor, pow(vH, 0.78)) * vTint;
+          gl_FragColor = vec4(col, 1.0);
+        }
       `,
     });
-    const bladePos = [-0.14, 0, 0, 0.14, 0, 0, 0, 0.95, 0, 0, 0, -0.14, 0, 0, 0.14, 0, 0.95, 0];
+    // 4-blade crossed leaning rice tuft cluster for lush natural volume from any angle
+    const bladePos = [
+      -0.18, 0, 0, 0.18, 0, 0, 0.06, 0.92, 0.04,
+      0, 0, -0.18, 0, 0, 0.18, -0.05, 0.88, 0.06,
+      -0.13, 0, -0.13, 0.13, 0, 0.13, 0.1, 0.76, -0.08,
+      -0.13, 0, 0.13, 0.13, 0, -0.13, -0.08, 0.74, -0.1,
+    ];
     const bladeGeo = new THREE.BufferGeometry();
     bladeGeo.setAttribute('position', new THREE.Float32BufferAttribute(bladePos, 3));
-    const riceCount = 2400;
+    bladeGeo.computeVertexNormals();
+    const riceCount = 6000;
     const riceInst = new THREE.InstancedMesh(bladeGeo, this.riceBladeMat, riceCount);
     riceInst.frustumCulled = false;
     const dummy = new THREE.Object3D();
+    const cTmp = new THREE.Color();
     for (let i = 0; i < riceCount; i++) {
       const north = i % 2 === 0;
-      const rx = -132 + ((i * 73.17) % 276);
-      const rz = north ? -19.5 - ((i * 19.7) % 42) : 11.4 + ((i * 23.3) % 42);
-      const patch = 0.72 + fbm2D(rx * 0.08, rz * 0.08, 2) * 0.65;
-      dummy.position.set(rx, 0, rz);
-      dummy.rotation.y = (i * 1.3) % (Math.PI * 2);
-      dummy.scale.set(patch, patch, patch);
+      const rx = -132 + ((i * 37.91) % 276);
+      const rz = north ? -19.2 - ((i * 13.73) % 42) : 10.9 + ((i * 15.17) % 40);
+      const patch = 0.78 + fbm2D(rx * 0.09, rz * 0.09, 2) * 0.68;
+      dummy.position.set(rx, -0.04, rz);
+      dummy.rotation.set(((i % 7) - 3) * 0.04, (i * 1.7) % (Math.PI * 2), ((i % 5) - 2) * 0.04);
+      dummy.scale.set(patch * 1.25, patch * 1.05, patch * 1.25);
       dummy.updateMatrix();
       riceInst.setMatrixAt(i, dummy.matrix);
+      const gold = fbm2D(rx * 0.07 + 4.1, rz * 0.07, 2);
+      cTmp.setRGB(0.84 + gold * 0.28, 0.9 + (i % 5) * 0.03, 0.65 + gold * 0.15);
+      riceInst.setColorAt(i, cTmp);
     }
     riceInst.instanceMatrix.needsUpdate = true;
+    if (riceInst.instanceColor) riceInst.instanceColor.needsUpdate = true;
     this.scene.add(riceInst);
+
+    // Instanced lush hedgerow bushes framing the North & South earthen paddy bunds (breaks flat straight line!)
+    const bushGeo = new THREE.DodecahedronGeometry(0.62, 1);
+    const bushMat = new THREE.MeshStandardMaterial({ color: '#2b4f26', roughness: 0.9 });
+    const bushInst = new THREE.InstancedMesh(bushGeo, bushMat, 220);
+    for (let i = 0; i < 220; i++) {
+      const north = i % 2 === 0;
+      const bx = -126 + (i * 2.42);
+      const bz = north ? -19.2 - (i % 3) * 0.65 : 10.6 + (i % 3) * 0.55;
+      dummy.position.set(bx, 0.34, bz);
+      dummy.rotation.set(i * 0.5, i * 1.1, i * 0.3);
+      const sx = 0.85 + (i % 4) * 0.26;
+      const sy = 0.62 + (i % 3) * 0.24;
+      dummy.scale.set(sx, sy, sx * 0.85);
+      dummy.updateMatrix();
+      bushInst.setMatrixAt(i, dummy.matrix);
+    }
+    bushInst.instanceMatrix.needsUpdate = true;
+    this.scene.add(bushInst);
 
     // 4. Volumetric Sun/Moon God Rays & GPU Particle Systems (Fireflies, Dust Motes, Embers, Mist)
     this.volumetricShafts = createVolumetricSunShafts();
@@ -481,48 +585,50 @@ export class Isaan3DWorld {
     const inCemetery = playerPos.x > 103.5;
     const isIndoors = inStiltHouse || inUbosot || inKuti || inMidwifeHut;
 
-    // 1. Realistic Sky, Fog, Sun/Moon & Indoor-vs-Outdoor Contrast
+    // 1. Realistic Sky Dome Shader, Atmospheric Fog, Sun/Moon & Indoor-vs-Outdoor Contrast
+    const skyMode: 'day' | 'dusk' | 'night' = isNight ? 'night' : isDusk ? 'dusk' : 'day';
     if (isNight) {
-      this.skyColor.set(isLockdown ? '#060a14' : '#0b1426');
-      this.skyDomeMat.color.copy(this.skyColor);
+      this.skyColor.set(isLockdown ? '#070b16' : '#0c1528');
       this.scene.background = this.skyColor;
       (this.scene.fog as THREE.FogExp2).color.copy(this.skyColor);
-      (this.scene.fog as THREE.FogExp2).density = isIndoors ? 0.022 : inCemetery ? 0.017 : isLockdown ? 0.014 : 0.0095;
+      (this.scene.fog as THREE.FogExp2).density = isIndoors ? 0.02 : inCemetery ? 0.015 : isLockdown ? 0.012 : 0.0085;
 
-      // Indoors & deep cemetery are genuinely dark at night so flashlight [F] is essential; outdoors is moonlit!
-      this.hemiLight.color.set('#6482b8');
-      this.hemiLight.groundColor.set('#182028');
-      this.hemiLight.intensity = isIndoors ? 0.14 : inCemetery ? 0.24 : isLockdown ? 0.34 : 0.5;
-      this.sunMoonLight.color.set('#a8c4ff');
-      this.sunMoonLight.intensity = isIndoors ? 0.08 : inCemetery ? 0.26 : 0.56;
+      this.hemiLight.color.set('#6d8dc4');
+      this.hemiLight.groundColor.set('#1e2630');
+      this.hemiLight.intensity = isIndoors ? 0.16 : inCemetery ? 0.28 : isLockdown ? 0.36 : 0.56;
+      this.sunMoonLight.color.set('#a8c8ff');
+      this.sunMoonLight.intensity = isIndoors ? 0.08 : inCemetery ? 0.3 : 0.65;
     } else if (isDusk) {
-      this.skyColor.set('#c46e48');
-      this.skyDomeMat.color.copy(this.skyColor);
+      this.skyColor.set('#b86e54');
       this.scene.background = this.skyColor;
-      (this.scene.fog as THREE.FogExp2).color.set('#9e5d44');
-      (this.scene.fog as THREE.FogExp2).density = isIndoors ? 0.012 : 0.0072;
-      this.hemiLight.color.set('#ffba82');
-      this.hemiLight.groundColor.set('#44342a');
-      this.hemiLight.intensity = isIndoors ? 0.42 : 0.78;
-      this.sunMoonLight.color.set('#ff9b52');
-      this.sunMoonLight.intensity = isIndoors ? 0.3 : 1.05;
+      (this.scene.fog as THREE.FogExp2).color.set('#c48466');
+      (this.scene.fog as THREE.FogExp2).density = isIndoors ? 0.011 : 0.0058;
+      this.hemiLight.color.set('#ffcf9e');
+      this.hemiLight.groundColor.set('#4c382c');
+      this.hemiLight.intensity = isIndoors ? 0.45 : 0.82;
+      this.sunMoonLight.color.set('#ffad62');
+      this.sunMoonLight.intensity = isIndoors ? 0.3 : 1.42;
     } else {
-      this.skyColor.set('#84b8e2');
-      this.skyDomeMat.color.copy(this.skyColor);
+      this.skyColor.set('#7fb2dc');
       this.scene.background = this.skyColor;
-      (this.scene.fog as THREE.FogExp2).color.set('#a4cce8');
-      (this.scene.fog as THREE.FogExp2).density = 0.0042;
-      this.hemiLight.color.set('#dceeff');
-      this.hemiLight.groundColor.set('#665c42');
+      (this.scene.fog as THREE.FogExp2).color.set('#c8d8e6');
+      (this.scene.fog as THREE.FogExp2).density = 0.0038;
+      this.hemiLight.color.set('#e2f0ff');
+      this.hemiLight.groundColor.set('#6b5e46');
       this.hemiLight.intensity = isIndoors ? 0.55 : 0.96;
       this.sunMoonLight.color.set('#fff3d4');
-      this.sunMoonLight.intensity = isIndoors ? 0.35 : 1.3;
+      this.sunMoonLight.intensity = isIndoors ? 0.35 : 1.38;
     }
 
-    // Keep sky dome, moon & shadow frustum centered on player across the 259m world!
-    this.skyDomeMesh.position.set(playerPos.x, 0, playerPos.z);
-    this.celestialGroup.position.set(playerPos.x - 45, isNight ? 62 : isDusk ? 26 : 78, playerPos.z - 95);
-    this.sunMoonLight.position.set(playerPos.x + 22, isNight ? 28 : 36, playerPos.z + 24);
+    // Update dynamic GLSL Sky Dome & Sun/Moon shadow frustum centered smoothly on player
+    this.tmpDir.set(-0.42, isNight ? 0.46 : isDusk ? 0.2 : 0.68, -0.82).normalize();
+    this.skyDome.update(this.animClock, playerPos, skyMode, this.tmpDir, 0);
+    this.celestialGroup.visible = false;
+    this.sunMoonLight.position.set(
+      playerPos.x + (isDusk ? -22 : 18),
+      isNight ? 24 : isDusk ? 15 : 30,
+      playerPos.z + (isDusk ? -14 : 18)
+    );
     this.sunMoonLight.target.position.set(playerPos.x, 0, playerPos.z);
     this.sunMoonLight.target.updateMatrixWorld();
 
@@ -589,14 +695,16 @@ export class Isaan3DWorld {
 
     // 7. Update ALL 10 AAA FX Systems & Animate Zones
     this.riceBladeMat.uniforms.uTime.value = this.animClock;
-    this.riceBladeMat.uniforms.uBaseColor.value.set(isNight ? '#0e2217' : isDusk ? '#283a1a' : '#254a1f');
-    this.riceBladeMat.uniforms.uTipColor.value.set(isNight ? '#2e5234' : isDusk ? '#b88930' : '#9ab546');
+    this.riceBladeMat.uniforms.uBaseColor.value.set(isNight ? '#0e2217' : isDusk ? '#263a19' : '#1d3d1c');
+    this.riceBladeMat.uniforms.uTipColor.value.set(isNight ? '#2e5234' : isDusk ? '#bf8d32' : '#73983a');
     this.volumetricShafts.group.visible = !isIndoors;
     this.volumetricShafts.update(this.animClock, isNight, isDusk);
     this.particleSystems.group.visible = !isIndoors;
     this.particleSystems.update(this.animClock, isNight, isDusk);
-    for (const b of this.lampBulbs) b.emissiveIntensity = isNight ? 2.5 : isDusk ? 1.6 : 0.15;
-    for (const c of this.lampCones) c.uniforms.uOpacity.value = isNight ? 0.22 : isDusk ? 0.13 : 0.0;
+    this.dressing.update(this.animClock, isNight, isDusk);
+    this.lampPools.update(isNight ? 0.28 : isDusk ? 0.18 : 0.0);
+    for (const b of this.lampBulbs) b.emissiveIntensity = isNight ? 2.6 : isDusk ? 1.9 : 0.15;
+    for (const c of this.lampCones) c.uniforms.uOpacity.value = isNight ? 0.24 : isDusk ? 0.16 : 0.0;
 
     if (this.postBloom) {
       this.postBloom.setDynamicGrade(

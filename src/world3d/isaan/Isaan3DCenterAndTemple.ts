@@ -8,6 +8,7 @@ import {
   createLatheGoldenChedi,
   WaterShaderController,
 } from '../../world/IsaanGraphicsFX';
+import { Campfire3DRefs, createRealisticCampfire3D } from '../ShaderUpgrade3D';
 import { createLightHaloSprite, Dorm3DLightPool } from '../Dorm3DLightPool';
 import { WorldCollider3D } from '../WorldCollider3D';
 import {
@@ -38,6 +39,7 @@ export interface CenterAndTemple3DRefs {
   saiSinGlowRing: THREE.Mesh;
   nangTaniRig: ArticulatedIsaanRig;
   campfireLight: THREE.Sprite;
+  campfire3D: Campfire3DRefs;
   centerNpcs: { rig: ArticulatedIsaanRig; phase: number }[];
   pondWaterShader: WaterShaderController;
   lotusPads: THREE.InstancedMesh;
@@ -56,8 +58,8 @@ export function buildIsaan3DCenterAndTemple(
   const doors: HingedDoor3D[] = [];
   const centerNpcs: { rig: ArticulatedIsaanRig; phase: number }[] = [];
 
-  const teakMat = createPbrMaterial('teak_plank', 2, 2);
-  const darkWoodMat = createPbrMaterial('wood_dark', 2, 2);
+  const teakMat = createPbrMaterial('teak_plank', 2, 2, { normalScale: new THREE.Vector2(0.28, 0.28), roughness: 0.78 });
+  const darkWoodMat = createPbrMaterial('wood_dark', 2, 2, { normalScale: new THREE.Vector2(0.28, 0.28), roughness: 0.82 });
   const zincMat = createPbrMaterial('zinc_rust', 2, 1);
   const thatchMat = createPbrMaterial('thatch_roof', 2, 1);
   const stuccoMat = createPbrMaterial('temple_stucco', 2, 2);
@@ -170,6 +172,7 @@ export function buildIsaan3DCenterAndTemple(
   // 3. GRAND THAI-ISAAN TEAK STILT HOUSE (-6.2 .. +6.2) — SEAMLESS 2-LEVEL WALK-IN!
   const jujubeThornsMesh = new THREE.Group();
   const campfireLight = createLightHaloSprite('#ff8c38', 1.4, 0.55);
+  const campfire3D = createRealisticCampfire3D(-2.4, 0, -3.5);
   {
     const hx = 0.0;
     const hz = -7.2;
@@ -196,14 +199,9 @@ export function buildIsaan3DCenterAndTemple(
     group.add(bambooBed);
     collider.addBox('under_stilt_bed', -1.8, 0.4, -6.2, 2.2, 0.8, 1.3, false, true);
 
-    // Campfire pit
-    const embers = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.42, 0.5, 0.12, 10),
-      new THREE.MeshStandardMaterial({ color: '#3b2416', emissive: '#ff5218', emissiveIntensity: 1.4 })
-    );
-    embers.position.set(-2.4, 0.06, -3.5);
-    group.add(embers);
-    campfireLight.position.set(-2.4, 0.55, -3.5);
+    // Realistic Procedural 3D Stone-Ring Campfire Pit + GLSL Flames & Rising Sparks!
+    group.add(campfire3D.group);
+    campfireLight.position.set(-2.4, 0.62, -3.5);
     group.add(campfireLight);
     lightPool.addNode({
       id: 'home_campfire',
@@ -889,6 +887,7 @@ export function buildIsaan3DCenterAndTemple(
     saiSinGlowRing,
     nangTaniRig,
     campfireLight,
+    campfire3D,
     centerNpcs,
     pondWaterShader,
     lotusPads,
@@ -914,9 +913,10 @@ export function animateCenterAndTemple3D(
   (refs.saiSinGlowRing.material as THREE.MeshBasicMaterial).opacity =
     (isNight ? 0.55 : 0.26) + Math.sin(clock * 2.8) * 0.14;
 
-  // Campfire flicker
+  // Campfire GLSL flames, sparks & soft ambient glow flicker
+  refs.campfire3D.update(clock);
   (refs.campfireLight.material as THREE.SpriteMaterial).opacity =
-    (isNight ? 0.6 : 0.28) + Math.sin(clock * 9.5) * 0.14;
+    (isNight ? 0.58 : isDusk ? 0.42 : 0.22) + Math.sin(clock * 9.5) * 0.1;
 
   // Real-time GLSL Pond Water Shader animation + gentle lotus bobbing
   refs.pondWaterShader.update(clock, isNight, isDusk, isLockdown);
