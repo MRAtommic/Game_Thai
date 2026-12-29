@@ -97,6 +97,15 @@ export abstract class BaseChapterEngine {
   }
 
   protected openModal(title: string, html: string): void {
+    const prevCleanup = this.miniGameCleanup;
+    this.miniGameCleanup = null;
+    try {
+      prevCleanup?.();
+    } catch (err) {
+      console.error('Previous mini-game cleanup failed:', err);
+    }
+    this.codes.clear();
+    this.touchMoveDir = 0;
     this.modalTitle.textContent = title;
     this.modalBody.innerHTML = html;
     this.modalBackdrop.classList.remove('hidden');
@@ -108,10 +117,22 @@ export abstract class BaseChapterEngine {
   }
 
   protected closeBaseModal(onEndingRestore?: () => void): void {
-    this.miniGameCleanup?.();
+    const cleanup = this.miniGameCleanup;
     this.miniGameCleanup = null;
-    this.modalBackdrop.classList.add('hidden');
-    this.modalOpen = false;
+    try {
+      cleanup?.();
+    } catch (err) {
+      console.error('Modal cleanup failed:', err);
+    } finally {
+      this.modalBackdrop.classList.add('hidden');
+      this.modalOpen = false;
+      this.codes.clear();
+      this.touchMoveDir = 0;
+      const active = document.activeElement as HTMLElement | null;
+      if (active && this.modalBackdrop.contains(active)) {
+        active.blur();
+      }
+    }
     if (this.endingModalActive) {
       this.endingModalActive = false;
       this.paused = false;
@@ -190,18 +211,29 @@ export abstract class BaseChapterEngine {
     this.dialogueSpeaker.textContent = speaker;
     this.dialogueRole.textContent = role;
     this.dialogueText.textContent = text;
-    speakDialogueLine(line.speaker, line.role, text, line.portrait, this.sound.isMuted(), line.text);
+    try {
+      speakDialogueLine(line.speaker, line.role, text, line.portrait, this.sound.isMuted(), line.text);
+    } catch (err) {
+      console.error('Voice playback failed:', err);
+    }
 
-    const ctx = this.dialoguePortrait.getContext('2d')!;
-    ctx.clearRect(0, 0, 96, 96);
-    hooks.drawPortrait(ctx, line);
+    const ctx = this.dialoguePortrait.getContext('2d');
+    if (ctx) {
+      ctx.clearRect(0, 0, 96, 96);
+      try {
+        hooks.drawPortrait(ctx, line);
+      } catch (err) {
+        console.error('Portrait draw failed:', err);
+        this.drawDocumentPortrait(ctx);
+      }
+    }
 
     this.dialogueChoices.innerHTML = '';
-    if (line.choices && line.choices.length > 0) {
+    const availableChoices = (line.choices ?? []).filter((ch) => !ch.condition || ch.condition());
+    if (availableChoices.length > 0) {
       this.dialogueContinue.classList.add('hidden');
       const prefix = hooks.choicePrefix ?? '> ';
-      line.choices.forEach((ch) => {
-        if (ch.condition && !ch.condition()) return;
+      availableChoices.forEach((ch) => {
         const btn = document.createElement('button');
         btn.className = 'choice-btn';
         const label = dialect ? formatDialectText(ch.label, dialect) : ch.label;
@@ -224,9 +256,14 @@ export abstract class BaseChapterEngine {
 
   protected advanceDialogueBase(finishBeforeRender = false): void {
     const cur = this.activeDialogue[this.dialogueIndex];
-    if (cur?.choices && cur.choices.length > 0) return;
+    if (!cur) {
+      this.closeDialogueBase();
+      return;
+    }
+    const availableChoices = (cur.choices ?? []).filter((ch) => !ch.condition || ch.condition());
+    if (availableChoices.length > 0) return;
     this.sound.playUIClick();
-    const finishCb = cur?.onFinish;
+    const finishCb = cur.onFinish;
     this.dialogueIndex++;
     if (this.dialogueIndex >= this.activeDialogue.length) {
       this.closeDialogueBase();

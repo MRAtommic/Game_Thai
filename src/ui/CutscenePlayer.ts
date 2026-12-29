@@ -361,6 +361,7 @@ export class CutscenePlayer {
   private rafId = 0;
   private playing = false;
   private skipHandler: (() => void) | null = null;
+  private keyListener: ((e: KeyboardEvent) => void) | null = null;
 
   private ch1Cache = new Map<string, HTMLCanvasElement>();
   private ch2Cache = new Map<string, HTMLCanvasElement>();
@@ -437,11 +438,12 @@ export class CutscenePlayer {
 
     const finish = () => {
       if (!this.playing) return;
-      this.playing = false;
-      cancelAnimationFrame(this.rafId);
-      window.removeEventListener('keydown', keyHandler, true);
       this.cleanupDom();
-      onComplete?.();
+      try {
+        onComplete?.();
+      } catch (err) {
+        console.error('Cutscene onComplete failed:', err);
+      }
     };
     this.skipHandler = finish;
 
@@ -452,6 +454,7 @@ export class CutscenePlayer {
         finish();
       }
     };
+    this.keyListener = keyHandler;
     window.addEventListener('keydown', keyHandler, true);
     el.querySelector('#cs-skip')?.addEventListener('click', finish);
     el.querySelector('.cutscene-stage')?.addEventListener('click', finish);
@@ -466,7 +469,13 @@ export class CutscenePlayer {
       if (subEl.textContent !== meta.captions[capIdx]) {
         subEl.textContent = meta.captions[capIdx];
       }
-      this.drawFrame(ctx, canvas.width, canvas.height, id, p, elapsed / 1000);
+      try {
+        this.drawFrame(ctx, canvas.width, canvas.height, id, p, elapsed / 1000);
+      } catch (err) {
+        console.error(`Cutscene "${id}" render error:`, err);
+        finish();
+        return;
+      }
       if (p >= 1) {
         finish();
         return;
@@ -478,6 +487,10 @@ export class CutscenePlayer {
 
   private cleanupDom(): void {
     cancelAnimationFrame(this.rafId);
+    if (this.keyListener) {
+      window.removeEventListener('keydown', this.keyListener, true);
+      this.keyListener = null;
+    }
     this.overlay?.remove();
     this.overlay = null;
     this.playing = false;

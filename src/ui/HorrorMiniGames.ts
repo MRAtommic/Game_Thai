@@ -89,29 +89,57 @@ export function launchHorrorMiniGame(opts: HorrorMiniGameOptions): () => void {
   modalBackdrop.classList.remove('hidden');
 
   let stopped = false;
+  let finalized = false;
   let rafId = 0;
+  let pendingTimer = 0;
   const ac = new AbortController();
 
-  const cleanup = () => {
-    if (stopped) return;
-    stopped = true;
+  const stopLoopAndInputs = () => {
     cancelAnimationFrame(rafId);
     ac.abort();
   };
 
+  const cleanup = () => {
+    if (stopped) return;
+    stopped = true;
+    if (pendingTimer) {
+      window.clearTimeout(pendingTimer);
+      pendingTimer = 0;
+    }
+    stopLoopAndInputs();
+  };
+
   const finishSuccess = (delayMs = 420) => {
-    cleanup();
-    window.setTimeout(() => {
+    if (stopped || finalized) return;
+    finalized = true;
+    stopLoopAndInputs();
+    pendingTimer = window.setTimeout(() => {
+      pendingTimer = 0;
+      if (stopped) return;
+      stopped = true;
       modalBackdrop.classList.add('hidden');
-      onSuccess();
+      try {
+        onSuccess();
+      } catch (err) {
+        console.error('Mini-game onSuccess failed:', err);
+      }
     }, delayMs);
   };
 
   const finishFail = (delayMs = 520) => {
-    cleanup();
-    window.setTimeout(() => {
+    if (stopped || finalized) return;
+    finalized = true;
+    stopLoopAndInputs();
+    pendingTimer = window.setTimeout(() => {
+      pendingTimer = 0;
+      if (stopped) return;
+      stopped = true;
       modalBackdrop.classList.add('hidden');
-      onFail?.();
+      try {
+        onFail?.();
+      } catch (err) {
+        console.error('Mini-game onFail failed:', err);
+      }
     }, delayMs);
   };
 

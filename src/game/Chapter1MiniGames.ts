@@ -76,6 +76,7 @@ export function launchCanalLockboxMiniGame(host: Ch1MiniGameHost, onSuccess: () 
     rafCanal = requestAnimationFrame(stepCanal);
   };
   rafCanal = requestAnimationFrame(stepCanal);
+  let resolved = false;
     const onKey = (e: KeyboardEvent) => {
       if (e.code === 'Space' || e.code === 'Enter') {
         e.preventDefault();
@@ -84,16 +85,19 @@ export function launchCanalLockboxMiniGame(host: Ch1MiniGameHost, onSuccess: () 
     };
     window.addEventListener('keydown', onKey);
     host.setCleanup(() => {
+      resolved = true;
       cancelAnimationFrame(rafCanal);
       window.removeEventListener('keydown', onKey);
     });
 
     const triggerHook = () => {
+      if (resolved) return;
       if (pos < 38 || pos > 62) {
         host.sound.playSwitchClick();
         host.showToast('เกี่ยวพลาด! โดนแต่กอผักตบชวา ลองกดให้ตรงแนวกล่องเหล็กอีกที', true);
         return;
       }
+      resolved = true;
       cancelAnimationFrame(rafCanal);
       window.removeEventListener('keydown', onKey);
       host.closeModal();
@@ -137,7 +141,10 @@ export function launchDormBasketballMiniGame(host: Ch1MiniGameHost, onShotResult
     rafBball = requestAnimationFrame(stepBall);
   };
   rafBball = requestAnimationFrame(stepBall);
+  let resolved = false;
   const triggerShoot = () => {
+    if (resolved) return;
+    resolved = true;
     cancelAnimationFrame(rafBball);
     window.removeEventListener('keydown', onKey);
     host.closeModal();
@@ -151,6 +158,7 @@ export function launchDormBasketballMiniGame(host: Ch1MiniGameHost, onShotResult
   };
   window.addEventListener('keydown', onKey);
   host.setCleanup(() => {
+    resolved = true;
     cancelAnimationFrame(rafBball);
     window.removeEventListener('keydown', onKey);
   });
@@ -165,6 +173,7 @@ export function launchKeypadModal(
   onSuccess: () => void
 ): void {
   let code = '';
+  let resolved = false;
   host.openModal(
     title,
     `
@@ -172,30 +181,81 @@ export function launchKeypadModal(
     <div class="keypad-display" id="kp-disp">---</div>
     <div class="keypad-grid">
       ${[1, 2, 3, 4, 5, 6, 7, 8, 9, 'C', 0, 'ตกลง']
-        .map((k) => `<button class="keypad-btn" data-kp="${k}">${k}</button>`)
+        .map((k) => `<button type="button" class="keypad-btn" data-kp="${k}">${k}</button>`)
         .join('')}
     </div>
     `
   );
-  const disp = document.getElementById('kp-disp')!;
-  host.modalBody.querySelectorAll('[data-kp]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      host.sound.playSwitchClick();
-      const val = (btn as HTMLElement).dataset.kp!;
-      if (val === 'C') {
-        code = '';
-      } else if (val === 'ตกลง') {
-        if (code === answer) {
-          host.closeModal();
+  const disp = document.getElementById('kp-disp');
+  const maxLen = Math.max(3, answer.length);
+
+  const updateDisp = () => {
+    if (disp) disp.textContent = code.padEnd(maxLen, '-');
+  };
+  updateDisp();
+
+  const handleKeyInput = (val: string) => {
+    if (resolved || !host.isModalOpen()) return;
+    host.sound.playSwitchClick();
+    if (val === 'C') {
+      code = '';
+    } else if (val === 'BACK') {
+      code = code.slice(0, -1);
+    } else if (val === 'ตกลง') {
+      if (code === answer) {
+        resolved = true;
+        cleanup();
+        host.closeModal();
+        try {
           onSuccess();
-          return;
+        } catch (err) {
+          console.error('Keypad onSuccess failed:', err);
         }
-        host.showToast('รหัสไม่ถูกต้อง!', true);
-        code = '';
-      } else if (code.length < 3) {
-        code += val;
+        return;
       }
-      disp.textContent = code.padEnd(3, '-');
+      host.showToast('รหัสไม่ถูกต้อง!', true);
+      code = '';
+    } else if (code.length < maxLen) {
+      code += val;
+    }
+    updateDisp();
+  };
+
+  const onKey = (e: KeyboardEvent) => {
+    if (resolved || !host.isModalOpen()) return;
+    const digitMatch = /^Digit([0-9])$/.exec(e.code) ?? /^Numpad([0-9])$/.exec(e.code);
+    if (digitMatch) {
+      e.preventDefault();
+      e.stopPropagation();
+      handleKeyInput(digitMatch[1]);
+    } else if (e.code === 'Backspace') {
+      e.preventDefault();
+      e.stopPropagation();
+      handleKeyInput('BACK');
+    } else if (e.code === 'KeyC') {
+      e.preventDefault();
+      e.stopPropagation();
+      handleKeyInput('C');
+    } else if (e.code === 'Enter') {
+      e.preventDefault();
+      e.stopPropagation();
+      handleKeyInput('ตกลง');
+    }
+  };
+
+  const cleanup = () => {
+    window.removeEventListener('keydown', onKey);
+  };
+  window.addEventListener('keydown', onKey);
+  host.setCleanup(() => {
+    resolved = true;
+    cleanup();
+  });
+
+  host.modalBody.querySelectorAll<HTMLButtonElement>('[data-kp]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      btn.blur();
+      handleKeyInput(btn.dataset.kp ?? '');
     });
   });
 }

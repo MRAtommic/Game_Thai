@@ -209,6 +209,7 @@ export class GameEngine extends BaseChapterEngine {
   private playCutscene(id: IsaanCutsceneId, after?: () => void): void {
     this.codes.clear();
     this.touchMoveDir = 0;
+    this.touchMoveZ = 0;
     this.cutscene.play(id, after);
   }
 
@@ -325,6 +326,7 @@ export class GameEngine extends BaseChapterEngine {
 
     window.addEventListener('keydown', (e) => {
       if (!this.running) return;
+      if (this.cutscene.isPlaying()) return;
       const code = e.code;
       this.codes.add(code);
 
@@ -505,6 +507,7 @@ export class GameEngine extends BaseChapterEngine {
 
     document.getElementById('touch-interact')!.addEventListener('click', () => {
       this.sound.init();
+      if (this.cutscene.isPlaying() || this.modalOpen) return;
       if (this.activeDialogue.length > 0) {
         this.advanceDialogue();
       } else {
@@ -595,7 +598,7 @@ export class GameEngine extends BaseChapterEngine {
     );
     this.interactPrompt.addEventListener('click', () => {
       this.sound.init();
-      if (this.activeDialogue.length > 0 || this.modalOpen) return;
+      if (this.activeDialogue.length > 0 || this.modalOpen || this.cutscene.isPlaying()) return;
       this.tryInteract();
     }, sig);
     document.getElementById('btn-sober-up')?.addEventListener('click', () => {
@@ -1351,9 +1354,11 @@ export class GameEngine extends BaseChapterEngine {
         x: 3.0,
         range: 1.8,
         getLabel: () =>
-          this.state.flags.room204BoxUnlocked
-            ? 'ดูก่อนกล่องเหล็กใต้เตียงพี่ต้อม'
-            : 'ไขรหัสกล่องเหล็กใต้เตียงพี่ต้อม',
+          this.state.flags.gotVoiceRecorder
+            ? 'ดูกล่องเหล็กใต้เตียงพี่ต้อม'
+            : this.state.flags.room204BoxUnlocked
+              ? 'กู้ไฟล์เสียงจากเครื่องอัดในกล่องเหล็ก'
+              : 'ไขรหัสกล่องเหล็กใต้เตียงพี่ต้อม',
         label: 'ค้นกล่องเหล็กใต้เตียงพี่ต้อม',
         onInteract: () => this.collectTomRecorder(),
       },
@@ -1928,6 +1933,7 @@ export class GameEngine extends BaseChapterEngine {
         this.state.flags.gotStorageKey = true;
         this.addItem('storage_key');
         this.addClue('threat_letter');
+        this.saveGame();
         this.startDialogue([
           {
             speaker: 'ต้น',
@@ -1948,7 +1954,6 @@ export class GameEngine extends BaseChapterEngine {
             text: 'คำขู่ลงชื่อย่อว่า "ต." ตอนสี่ทุ่ม... หมายถึงใครกันแน่? ต้องเข้าไปค้นห้องเก็บของชั้น 1 ดูแฟ้มเก่าหน่อยแล้ว',
           },
         ]);
-        this.saveGame();
       }
     );
   }
@@ -2176,52 +2181,63 @@ export class GameEngine extends BaseChapterEngine {
       return;
     }
 
+    const startTapeTune = () => {
+      this.runHorrorMiniGame(
+        'tape_tune',
+        'กู้ไฟล์เสียงจากเครื่องอัดหน้าจอแตก',
+        'เทปโดนความชื้นจนมีเสียงฝนซ่าแทรก! ขยับแถบความเร็วให้ตรงจุดสีทองเพื่อฟังคำพูดคืนเกิดเหตุ',
+        () => {
+          f.room204BoxUnlocked = true;
+          f.confrontedTomNight = true;
+          f.gotVoiceRecorder = true;
+          this.addItem('voice_recorder');
+          this.addClue('tom_recording');
+          this.saveGame();
+          this.playCutscene('dorm_tom_confront', () => {
+            this.startDialogue([
+              {
+                speaker: 'ต้น',
+                role: 'ภายในห้อง 204',
+                portrait: 'player',
+                text: 'ปรับจูนเสียงจนชัดแล้ว... นี่มันเสียงบันทึกวันที่ 14 ตุลาฯ จริงๆ ด้วย!',
+              },
+              {
+                speaker: 'เสียงจากเครื่องอัดเสียง',
+                role: 'ไฟล์บันทึก 14 ต.ค.',
+                portrait: 'narrator',
+                text: '[เสียงฝนตกซ่า...] "มึงคิดจะเอาเรื่องชมรมไปแจ้งความเหรอพริม! ส่งโทรศัพท์มานี่!" — [เสียงตบตี ผลักกระแทกพื้น และเสียงสะอื้นก่อนเงียบหายไป...]',
+              },
+              {
+                speaker: 'เสียงประตูห้อง 204',
+                role: 'หลังจากเงียบไปครู่หนึ่ง...',
+                portrait: 'narrator',
+                text: '[เสียงฝีเท้าคนวิ่งลงบันไดตึงตัง... แต่ 5 นาทีถัดมากลับมีเสียงรองเท้าบูทหนักๆ อีกคู่เดินขึ้นมาทางชั้น 3 แทน]',
+              },
+              {
+                speaker: 'ต้น',
+                role: 'ภายในห้อง 204',
+                portrait: 'player',
+                text: 'เดี๋ยวนะ... ทำไมช่วงท้ายเทปถึงมีเสียงรองเท้าเดินขึ้นไปชั้น 3 อีกรอบหลังพี่ต้อมวิ่งหนีลงไปแล้วล่ะ?! ต้องรีบสืบเรื่องนี้ให้ถึงที่สุด!',
+              },
+            ]);
+          });
+        }
+      );
+    };
+
+    if (f.room204BoxUnlocked) {
+      startTapeTune();
+      return;
+    }
+
     this.openKeypadModal(
       'กล่องเหล็กใต้เตียงห้อง 204',
       'รหัส 3 หลัก = เวลาที่นัด (กี่ทุ่ม 1 หลัก) + วันที่คืนเกิดเหตุ (2 หลัก)',
       '414',
       () => {
-        this.runHorrorMiniGame(
-          'tape_tune',
-          'กู้ไฟล์เสียงจากเครื่องอัดหน้าจอแตก',
-          'เทปโดนความชื้นจนมีเสียงฝนซ่าแทรก! ขยับแถบความเร็วให้ตรงจุดสีทองเพื่อฟังคำพูดคืนเกิดเหตุ',
-          () => {
-            f.room204BoxUnlocked = true;
-            f.confrontedTomNight = true;
-            f.gotVoiceRecorder = true;
-            this.addItem('voice_recorder');
-            this.addClue('tom_recording');
-            this.saveGame();
-            this.playCutscene('dorm_tom_confront', () => {
-              this.startDialogue([
-                {
-                  speaker: 'ต้น',
-                  role: 'ภายในห้อง 204',
-                  portrait: 'player',
-                  text: 'ปรับจูนเสียงจนชัดแล้ว... นี่มันเสียงบันทึกวันที่ 14 ตุลาฯ จริงๆ ด้วย!',
-                },
-                {
-                  speaker: 'เสียงจากเครื่องอัดเสียง',
-                  role: 'ไฟล์บันทึก 14 ต.ค.',
-                  portrait: 'narrator',
-                  text: '[เสียงฝนตกซ่า...] "มึงคิดจะเอาเรื่องชมรมไปแจ้งความเหรอพริม! ส่งโทรศัพท์มานี่!" — [เสียงตบตี ผลักกระแทกพื้น และเสียงสะอื้นก่อนเงียบหายไป...]',
-                },
-                {
-                  speaker: 'เสียงประตูห้อง 204',
-                  role: 'หลังจากเงียบไปครู่หนึ่ง...',
-                  portrait: 'narrator',
-                  text: '[เสียงฝีเท้าคนวิ่งลงบันไดตึงตัง... แต่ 5 นาทีถัดมากลับมีเสียงรองเท้าบูทหนักๆ อีกคู่เดินขึ้นมาทางชั้น 3 แทน]',
-                },
-                {
-                  speaker: 'ต้น',
-                  role: 'ภายในห้อง 204',
-                  portrait: 'player',
-                  text: 'เดี๋ยวนะ... ทำไมช่วงท้ายเทปถึงมีเสียงรองเท้าเดินขึ้นไปชั้น 3 อีกรอบหลังพี่ต้อมวิ่งหนีลงไปแล้วล่ะ?! ต้องรีบสืบเรื่องนี้ให้ถึงที่สุด!',
-                },
-              ]);
-            });
-          }
-        );
+        f.room204BoxUnlocked = true;
+        this.saveGame();
+        startTapeTune();
       }
     );
   }
@@ -3290,6 +3306,7 @@ export class GameEngine extends BaseChapterEngine {
   }
 
   private tryInteract(): void {
+    if (this.modalOpen || this.activeDialogue.length > 0 || this.cutscene.isPlaying()) return;
     const found = this.getNearestInteractable();
     if (found) {
       found.onInteract();
@@ -3390,6 +3407,7 @@ export class GameEngine extends BaseChapterEngine {
   }
 
   private closeModal(): void {
+    this.touchMoveZ = 0;
     this.closeBaseModal(() => {
       this.state.flags.endingReached = null;
       if (this.state.sanity <= 0) this.state.sanity = 60;
